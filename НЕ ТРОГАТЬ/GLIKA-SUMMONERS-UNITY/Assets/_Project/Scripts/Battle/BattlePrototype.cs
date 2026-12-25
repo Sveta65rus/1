@@ -255,8 +255,20 @@ namespace Glika.Summoners
             }
             var lightObject=new GameObject("Emerald Key Light");
             var light=lightObject.AddComponent<Light>();
-            light.type=LightType.Directional; light.intensity=1.45f;
+            light.type=LightType.Directional;
+            light.intensity=1.25f;
+            light.color=frozen ? new Color(.72f,.86f,1f) :
+                deepwood ? new Color(.78f,1f,.76f) : new Color(1f,.86f,.68f);
+            light.shadows=LightShadows.Soft;
+            light.shadowStrength=.72f;
             lightObject.transform.rotation=Quaternion.Euler(48,-28,0);
+            var fillObject=new GameObject("Arena Ambient Fill");
+            var fill=fillObject.AddComponent<Light>();
+            fill.type=LightType.Point;
+            fill.range=15f;
+            fill.intensity=.8f;
+            fill.color=beaconColor;
+            fill.transform.position=new Vector3(0,4f,1f);
 
             var root = new GameObject("Campaign Arena");
             arenaRoot = root.transform;
@@ -382,7 +394,10 @@ namespace Glika.Summoners
             var camera=go.GetComponent<Camera>()??go.AddComponent<Camera>();
             camera.transform.position=new Vector3(0,12.5f,-15.5f);
             camera.transform.rotation=Quaternion.Euler(38,0,0);
-            camera.fieldOfView=48;camera.clearFlags=CameraClearFlags.SolidColor;
+            camera.fieldOfView=46;
+            camera.clearFlags=CameraClearFlags.SolidColor;
+            camera.allowHDR=true;
+            camera.allowMSAA=true;
             camera.backgroundColor=currentStage!=null&&currentStage.ArenaId=="frozen_ruins"?new Color(.015f,.045f,.085f):currentStage!=null&&currentStage.ArenaId=="deepwood"?new Color(.012f,.045f,.02f):new Color(.008f,.025f,.022f);
         }
 
@@ -1213,7 +1228,21 @@ namespace Glika.Summoners
         {
             var renderer=target.GetComponent<Renderer>();if(renderer==null)return;
             var shader=Shader.Find("Universal Render Pipeline/Lit")??Shader.Find("Standard")??Shader.Find("Unlit/Color");
-            if(shader!=null){renderer.material=new Material(shader);renderer.material.color=color;}
+            if(shader!=null)
+            {
+                var material=new Material(shader);
+                material.color=color;
+                if(material.HasProperty("_Metallic")) material.SetFloat("_Metallic",.22f);
+                if(material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness",.68f);
+                if(color.maxColorComponent>.55f && material.HasProperty("_EmissionColor"))
+                {
+                    material.EnableKeyword("_EMISSION");
+                    material.SetColor("_EmissionColor",color*.28f);
+                }
+                renderer.material=material;
+                renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
+                renderer.receiveShadows=true;
+            }
         }
     }
 
