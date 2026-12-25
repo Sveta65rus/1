@@ -548,19 +548,19 @@ namespace Glika.Summoners
             if(battleOver||active==null||active.IsAlly)return;
             bool bossTurn = currentStage != null && currentStage.IsBossStage &&
                             active.Lane == currentStage.EnemyIds.Length - 1;
-            if (bossTurn && round > 0 && round % 3 == 2)
+            if (bossTurn && active.BossAbilityPrimed)
+            {
+                // Resolve the warned attack on the boss's next actual turn.
+                // A stun/freeze must delay the ability, not silently cancel it.
+                ExecuteBossAbility(active);
+                active.BossAbilityPrimed = false;
+            }
+            else if (bossTurn && round > 0 && round % 3 == 2)
             {
                 active.BossAbilityPrimed = true;
                 WriteLog(active.Name + " is charging " + BossAbilityName(currentStage.BossId) + ". BRACE FOR IMPACT!");
                 if (visuals.TryGetValue(active, out var bossVisual))
                     SpawnImpact(bossVisual.transform.position, new Color(1f,.22f,.12f));
-            }
-            else if (bossTurn && round > 0 && round % 3 == 0)
-            {
-                if (!active.BossAbilityPrimed)
-                    WriteLog(active.Name + " unleashes its signature ability!");
-                ExecuteBossAbility(active);
-                active.BossAbilityPrimed = false;
             }
             else
             {
