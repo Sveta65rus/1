@@ -1,6 +1,5 @@
 #if UNITY_EDITOR
 using System;
-using System.IO;
 using UnityEditor;
 using UnityEngine;
 
@@ -48,7 +47,7 @@ namespace Glika.Summoners.Editor
         private static void CreateSkill(string file, string title, string description, SkillEffect effect, int power, int cooldown, int duration)
         {
             string path = Root + "/Skills/" + file + ".asset";
-            if (File.Exists(path)) return;
+            if (AssetDatabase.LoadAssetAtPath<SkillDefinition>(path) != null) return;
             var asset = ScriptableObject.CreateInstance<SkillDefinition>();
             Set(asset, "displayName", title);
             Set(asset, "description", description);
@@ -62,7 +61,7 @@ namespace Glika.Summoners.Editor
         private static void CreateCreature(string id, CreatureElement element, CreatureRole role, int hp, int attack, int defense, int speed, Color color, string skillName, string lore)
         {
             string path = Root + "/Creatures/Creature_" + id + ".asset";
-            if (File.Exists(path)) return;
+            if (AssetDatabase.LoadAssetAtPath<CreatureDefinition>(path) != null) return;
             var asset = ScriptableObject.CreateInstance<CreatureDefinition>();
             Set(asset, "creatureId", id);
             Set(asset, "displayName", id);
