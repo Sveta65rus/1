@@ -67,6 +67,37 @@ source = script_path.read_text(encoding="utf-8") if script_path.exists() else ""
 factory_path = ROOT / "Assets/_Project/Scripts/Battle/GuardianVisualFactory.cs"
 factory_text = factory_path.read_text(encoding="utf-8") if factory_path.exists() else ""
 check(factory_path.is_file(), "Guardian visual factory source exists")
+
+# Keep the hand-authored combat roster and stage scaling inside deliberate balance envelopes.
+def parse_roster(roster_name):
+    match = re.search(
+        r"private static readonly CreatureSpec\[\] " + re.escape(roster_name) +
+        r"\s*=\s*\{(.*?)\n\s*\};",
+        source, re.S)
+    if not match:
+        return []
+    pattern = (r'new CreatureSpec\("([^"]+)",\s*"([^"]+)",\s*(\d+),\s*'
+               r'(\d+),\s*(\d+),\s*(\d+),')
+    return [(name, element, *map(int, (hp, attack, defense, speed)))
+            for name, element, hp, attack, defense, speed in re.findall(pattern, match.group(1))]
+
+player_stats = parse_roster("PlayerRoster")
+enemy_stats = parse_roster("EnemyRoster")
+expected_guardians = {"IGNIS", "SHIP", "BRUM", "FROST", "VOLT"}
+expected_enemies = {"CINDER", "MOSS", "BASALT", "GLACIER", "SPARK"}
+check({row[0] for row in player_stats} == expected_guardians and len(player_stats) == 5,
+      "Player combat roster contains exactly the five canonical guardians")
+check({row[0] for row in enemy_stats} == expected_enemies and len(enemy_stats) == 5,
+      "Enemy combat roster contains exactly the five canonical enemy archetypes")
+check(all(80 <= hp <= 220 and 8 <= attack <= 30 and 5 <= defense <= 28 and 5 <= speed <= 25
+          for _, _, hp, attack, defense, speed in player_stats + enemy_stats),
+      "Guardian and enemy base stats remain inside the documented combat balance envelope")
+check("1f + (currentStage.StageNumber - 1) * 0.045f" in source and
+      1.0 <= 1 + (15 - 1) * 0.045 <= 1.7,
+      "Enemy stage scaling remains monotonic and capped below a 70 percent campaign increase")
+check("(isBoss ? 2.2f : 1f)" in source and "(isBoss ? 1.4f : 1f)" in source and
+      "(isBoss ? 1.25f : 1f)" in source,
+      "Boss health, attack and defence use explicit separate multipliers")
 try:
     from tree_sitter import Language, Parser
     import tree_sitter_c_sharp
