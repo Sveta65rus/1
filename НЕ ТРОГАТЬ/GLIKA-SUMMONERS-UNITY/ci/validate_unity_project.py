@@ -94,10 +94,10 @@ check({row[0] for row in enemy_stats} == expected_enemies and len(enemy_stats) =
 check(all(80 <= hp <= 220 and 8 <= attack <= 30 and 5 <= defense <= 28 and 5 <= speed <= 25
           for _, _, hp, attack, defense, speed in player_stats + enemy_stats),
       "Guardian and enemy base stats remain inside the documented combat balance envelope")
-check("1f + (currentStage.StageNumber - 1) * 0.045f" in source and
-      1.0 <= 1 + (15 - 1) * 0.045 <= 1.7,
-      "Enemy stage scaling remains monotonic and capped below a 70 percent campaign increase")
-check("(isBoss ? 2.2f : 1f)" in source and "(isBoss ? 1.4f : 1f)" in source and
+check("1f + (currentStage.StageNumber - 1) * 0.05f" in source and
+      1.0 <= 1 + (15 - 1) * 0.05 <= 1.7,
+      "Enemy stage scaling remains monotonic and reaches a 70 percent campaign increase")
+check("(isBoss ? 2.3f : 1f)" in source and "(isBoss ? 1.45f : 1f)" in source and
       "(isBoss ? 1.25f : 1f)" in source,
       "Boss health, attack and defence use explicit separate multipliers")
 try:
