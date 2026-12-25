@@ -379,8 +379,8 @@ namespace Glika.Summoners
             var es=new GameObject("EventSystem");es.AddComponent<UnityEngine.EventSystems.EventSystem>();
             es.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
             statusText=MakeText(safeAreaRoot,"GLIKA  //  SUMMONERS",new Vector2(0,1),new Vector2(0,1),new Vector2(38,-28),30,TextAnchor.UpperLeft,new Color(.3f,1,.65f));
-            turnText=MakeText(canvas.transform,"ROUND 1",new Vector2(1,1),new Vector2(1,1),new Vector2(-38,-28),24,TextAnchor.UpperRight,Color.white);
-            stageInfoText=MakeText(canvas.transform,"",Vector2.zero,Vector2.zero,new Vector2(38,150),20,TextAnchor.UpperLeft,new Color(.72f,1f,.82f));
+            turnText=MakeText(safeAreaRoot,"ROUND 1",new Vector2(1,1),new Vector2(1,1),new Vector2(-38,-28),24,TextAnchor.UpperRight,Color.white);
+            stageInfoText=MakeText(safeAreaRoot,"",Vector2.zero,Vector2.zero,new Vector2(38,150),20,TextAnchor.UpperLeft,new Color(.72f,1f,.82f));
             stageInfoText.rectTransform.sizeDelta=new Vector2(820,150);
             MakeButton(safeAreaRoot,"PAUSE",new Vector2(.50f,.92f),new Vector2(150,54),PauseBattle,out pauseButton);
             pauseButton.gameObject.SetActive(false);
@@ -396,34 +396,34 @@ namespace Glika.Summoners
             MakeButton(pausePanel.transform,"RESUME",new Vector2(.5f,.58f),new Vector2(300,66),ResumeBattle,out resumeButton);
             MakeButton(pausePanel.transform,"RETURN TO CAMPAIGN",new Vector2(.5f,.34f),new Vector2(360,66),ReturnToCampaign,out returnToCampaignButton);
             pausePanel.SetActive(false);
-            logText=MakeText(canvas.transform,"",new Vector2(0,0),new Vector2(0,0),new Vector2(38,34),18,TextAnchor.LowerLeft,new Color(.75f,.92f,.82f));
-            MakeButton(canvas.transform,"ATTACK",new Vector2(.56f,.09f),new Vector2(210,70),()=>PlayerAction("attack"),out attackButton);
-            MakeButton(canvas.transform,"SKILL",new Vector2(.73f,.09f),new Vector2(210,70),()=>PlayerAction("skill"),out skillButton);
-            MakeButton(canvas.transform,"DEFEND",new Vector2(.90f,.09f),new Vector2(210,70),()=>PlayerAction("defend"),out defendButton);
-            MakeButton(canvas.transform,"NEXT STAGE",new Vector2(.80f,.20f),new Vector2(250,64),RestartStage,out continueButton);
+            logText=MakeText(safeAreaRoot,"",new Vector2(0,0),new Vector2(0,0),new Vector2(38,34),18,TextAnchor.LowerLeft,new Color(.75f,.92f,.82f));
+            MakeButton(safeAreaRoot,"ATTACK",new Vector2(.56f,.09f),new Vector2(210,70),()=>PlayerAction("attack"),out attackButton);
+            MakeButton(safeAreaRoot,"SKILL",new Vector2(.73f,.09f),new Vector2(210,70),()=>PlayerAction("skill"),out skillButton);
+            MakeButton(safeAreaRoot,"DEFEND",new Vector2(.90f,.09f),new Vector2(210,70),()=>PlayerAction("defend"),out defendButton);
+            MakeButton(safeAreaRoot,"NEXT STAGE",new Vector2(.80f,.20f),new Vector2(250,64),RestartStage,out continueButton);
             continueButton.gameObject.SetActive(false);
-            MakeButton(canvas.transform,"<",new Vector2(.39f,.84f),new Vector2(90,64),()=>ChangeSelectedStage(-1),out previousStageButton);
-            MakeButton(canvas.transform,">",new Vector2(.61f,.84f),new Vector2(90,64),()=>ChangeSelectedStage(1),out nextStageButton);
-            MakeButton(canvas.transform,"START BATTLE",new Vector2(.50f,.73f),new Vector2(280,72),BeginSelectedStage,out startStageButton);
-            MakeButton(canvas.transform,"EQUIPMENT SHOP",new Vector2(.50f,.61f),new Vector2(280,64),ToggleShop,out shopButton);
-            MakeButton(canvas.transform,"GUARDIAN CODEX",new Vector2(.50f,.49f),new Vector2(280,64),ToggleCollection,out collectionButton);
-            collectionText=MakeText(canvas.transform,"",new Vector2(.50f,.50f),new Vector2(.50f,.50f),Vector2.zero,25,TextAnchor.MiddleCenter,new Color(.72f,1f,.82f));
+            MakeButton(safeAreaRoot,"<",new Vector2(.39f,.84f),new Vector2(90,64),()=>ChangeSelectedStage(-1),out previousStageButton);
+            MakeButton(safeAreaRoot,">",new Vector2(.61f,.84f),new Vector2(90,64),()=>ChangeSelectedStage(1),out nextStageButton);
+            MakeButton(safeAreaRoot,"START BATTLE",new Vector2(.50f,.73f),new Vector2(280,72),BeginSelectedStage,out startStageButton);
+            MakeButton(safeAreaRoot,"EQUIPMENT SHOP",new Vector2(.50f,.61f),new Vector2(280,64),ToggleShop,out shopButton);
+            MakeButton(safeAreaRoot,"GUARDIAN CODEX",new Vector2(.50f,.49f),new Vector2(280,64),ToggleCollection,out collectionButton);
+            collectionText=MakeText(safeAreaRoot,"",new Vector2(.50f,.50f),new Vector2(.50f,.50f),Vector2.zero,25,TextAnchor.MiddleCenter,new Color(.72f,1f,.82f));
             collectionText.rectTransform.sizeDelta=new Vector2(1120,650);
             collectionText.gameObject.SetActive(false);
-            MakeButton(canvas.transform,"CLOSE CODEX",new Vector2(.50f,.17f),new Vector2(260,58),ToggleCollection,out collectionCloseButton);
+            MakeButton(safeAreaRoot,"CLOSE CODEX",new Vector2(.50f,.17f),new Vector2(260,58),ToggleCollection,out collectionCloseButton);
             collectionCloseButton.gameObject.SetActive(false);
             for (int i=0;i<EquipmentCatalog.Items.Count;i++)
             {
                 int itemIndex=i;
                 Button itemButton;
-                MakeButton(canvas.transform,"",new Vector2(.50f,.66f-i*.09f),new Vector2(540,64),
+                MakeButton(safeAreaRoot,"",new Vector2(.50f,.66f-i*.09f),new Vector2(540,64),
                     ()=>PurchaseOrEquipItem(itemIndex),out itemButton);
                 itemButton.gameObject.SetActive(false);
                 shopItemButtons.Add(itemButton);
             }
-            MakeButton(canvas.transform,"GUARDIAN: IGNIS",new Vector2(.50f,.09f),new Vector2(300,58),CycleShopGuardian,out guardianButton);
+            MakeButton(safeAreaRoot,"GUARDIAN: IGNIS",new Vector2(.50f,.09f),new Vector2(300,58),CycleShopGuardian,out guardianButton);
             guardianButton.gameObject.SetActive(false);
-            MakeButton(canvas.transform,"CLOSE SHOP",new Vector2(.50f,.18f),new Vector2(240,54),ToggleShop,out shopCloseButton);
+            MakeButton(safeAreaRoot,"CLOSE SHOP",new Vector2(.50f,.18f),new Vector2(240,54),ToggleShop,out shopCloseButton);
             shopCloseButton.gameObject.SetActive(false);
             RefreshHud();
             SetButtons(false);
