@@ -143,8 +143,23 @@ namespace Glika.Summoners
             var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard") ?? Shader.Find("Unlit/Color");
             if (renderer != null && shader != null)
             {
-                renderer.material = new Material(shader);
-                renderer.material.color = color;
+                var material = new Material(shader);
+                material.color = color;
+                if (material.HasProperty("_Metallic"))
+                    material.SetFloat("_Metallic", name.Contains("Armor") || name.Contains("Crown") ? .38f : .12f);
+                if (material.HasProperty("_Smoothness"))
+                    material.SetFloat("_Smoothness", name.Contains("Crystal") || name.Contains("Core") || name.Contains("Glow") ? .82f : .48f);
+                bool emissive = name.Contains("Glow") || name.Contains("Core") ||
+                    name.Contains("Crystal") || name.Contains("Flame") || name.Contains("Bolt") ||
+                    name.Contains("Spine") || name.Contains("Beacon") || name.Contains("Rune");
+                if (emissive && material.HasProperty("_EmissionColor"))
+                {
+                    material.EnableKeyword("_EMISSION");
+                    material.SetColor("_EmissionColor", color * (name.Contains("Glow") || name.Contains("Core") ? 1.35f : .42f));
+                }
+                renderer.material = material;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                renderer.receiveShadows = true;
             }
             return part;
         }
