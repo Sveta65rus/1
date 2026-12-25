@@ -16,8 +16,9 @@ if (-not $UnityPath -or -not (Test-Path $UnityPath)) {
     throw "Unity 6.3 Editor not found. Pass -UnityPath with the full path to Unity.exe."
 }
 
-$buildDir = Join-Path $ProjectPath "Build\Android"
+$buildDir = Join-Path $ProjectPath "..\Builds\Android"
 New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
+$buildDir = (Resolve-Path $buildDir).Path
 $logPath = Join-Path $buildDir "build.log"
 Write-Host "Building GLIKA: SUMMONERS for Android ARM64..."
 Write-Host "Project: $ProjectPath"
