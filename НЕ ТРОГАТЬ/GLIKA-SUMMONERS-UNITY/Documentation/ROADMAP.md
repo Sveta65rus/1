@@ -2,7 +2,7 @@
 
 ## Milestone 0 — project foundation
 - [x] Unity 6.3 project structure, battle scene and Android-first landscape target.
-- [x] GitLab branch isolation; `main` remains untouched.
+- [x] GitHub migration on an isolated feature branch; `main` remains untouched.
 - [x] Repository validation for metadata, scene/script GUID references and C# syntax.
 - [ ] Open and validate with Unity 6.3 Editor.
 - [ ] Confirm package resolution, generated URP assets and active render pipeline in Editor.
@@ -33,6 +33,7 @@
 - [x] Idle motion, strike lunge, hit reaction, elemental impact and floating combat feedback.
 - [x] Stage preview, guardian codex, equipment shop and battle HUD.
 - [x] Pause/resume overlay and return-to-campaign flow.
+- [x] Runtime HUD safe-area fitting for Android display cutouts.
 - [ ] Replace primitive models with original production meshes, rigging and animation clips.
 - [ ] Add authored environment assets, polished VFX, audio and accessibility controls.
 - [ ] Review HUD layout on multiple Android aspect ratios and safe areas.
@@ -55,4 +56,4 @@
 
 ## Verification boundary
 
-The current GitLab pipeline runs static repository and C# syntax checks only. It is not a Unity build pipeline. No APK has been produced or tested by this workflow. The current visual content is a procedural prototype and requires replacement/polish before release.
+The repository includes a static validator for project metadata, references, progression features and C# syntax. It is not a Unity Editor build pipeline. The GitHub working branch has not yet been compiled in Unity. No APK has been produced or tested. The current visual content is a procedural prototype and requires replacement/polish before release.
