@@ -280,8 +280,15 @@ check("SpawnImpact" in source and "AnimateImpact" in source and "ElementColor" i
       "Element-specific impact effects animate during attacks and skills")
 check("SpawnDamageNumber" in source and "AnimateDamageNumber" in source and '"Floating Damage"' in source,
       "Combat damage and shield absorption appear as animated floating numbers")
-check("SpawnRecoveryNumber" in source and '"Floating Recovery"' in source and '"+55 SHIELD"' in source,
+check("SpawnRecoveryNumber" in source and '"Floating Recovery"' in source and
+      '" SHIELD"' in source and '"HP"' in source,
       "Healing, team regeneration and shield gains display green or gold floating feedback")
+check("int shieldCap = Mathf.Max(1, active.MaxHp / 2);" in source and
+      "active.Shield = Mathf.Min(shieldCap, active.Shield + 55);" in source,
+      "Brum's shield has a 50 percent max-health cap and cannot grow without limit")
+check('int shieldGained = active.Shield - previousShield;' in source and
+      '"+ shieldGained + " SHIELD"' in source and '"IS AT MAXIMUM CAPACITY"' in source,
+      "Stone Aegis reports only the shield actually gained and handles a full shield cap")
 check("Quaternion.LookRotation(Camera.main.transform.position-label.transform.position)" in source and "Quaternion.LookRotation(Camera.main.transform.position - number.transform.position)" in source,
       "Guardian nameplates and floating combat numbers face the battle camera")
 check("AnimateStrike" in source and "AnimateHitReaction" in source and "StartCoroutine(AnimateStrike" in source,
