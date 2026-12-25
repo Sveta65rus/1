@@ -94,6 +94,16 @@ check("class BattlePrototype" in source, "BattlePrototype controller class is pr
 check("private void ApplySafeArea()" in source and "Screen.safeArea" in source and "MakeButton(safeAreaRoot," in source,
       "Battle HUD respects Android display cutouts and safe areas")
 check("public void SelectEnemy" in source, "Enemy target selection method is present")
+check("!battleStarted||battleOver||paused||enemyTurnPending||active==null||!active.IsAlly" in source,
+      "Enemy selection is blocked outside the active player's turn and while paused")
+check("private float lastPlayerActionTime = -1f;" in source and "Time.unscaledTime-lastPlayerActionTime<.2f" in source,
+      "Rapid repeated player taps are debounced")
+check('if(action!="attack"&&action!="skill"&&action!="defend")return;' in source and "SetButtons(false);" in source,
+      "Combat actions are validated and controls lock immediately while an action resolves")
+check('if(action=="skill"&&active.Cooldown>0)' in source and 'RefreshHud();' in source,
+      "A premature skill tap cannot consume a turn or leave the action controls locked")
+check("CancelInvoke(nameof(EnemyTurn));" in source and "lastPlayerActionTime = -1f;" in source,
+      "Retry clears delayed enemy actions and resets the player input debounce")
 check("class TargetClick" in source, "Enemy target-click handler is present")
 check("var hitArea=model.AddComponent<CapsuleCollider>()" in source and "hitArea.height=2.05f" in source and
       "var click=model.AddComponent<TargetClick>()" in source,
