@@ -35,6 +35,7 @@ namespace Glika.Summoners
         private int round;
         private bool battleOver;
         private bool enemyTurnPending;
+        private float lastPlayerActionTime = -1f;
         private CampaignStageDefinition currentStage;
 
         private static readonly CreatureSpec[] PlayerRoster =
@@ -559,7 +560,7 @@ namespace Glika.Summoners
 
         public void SelectEnemy(int lane)
         {
-            if(battleOver||active==null||!active.IsAlly)return;
+            if(!battleStarted||battleOver||paused||enemyTurnPending||active==null||!active.IsAlly)return;
             ClearTargetSelection();
             selectedTarget=enemies.FirstOrDefault(x=>x.Lane==lane&&x.Alive);
             if(selectedTarget!=null)
@@ -649,7 +650,11 @@ namespace Glika.Summoners
 
         private void PlayerAction(string action)
         {
-            if(battleOver||active==null||!active.IsAlly)return;
+            if(!battleStarted||battleOver||paused||enemyTurnPending||active==null||!active.IsAlly)return;
+            if(action!="attack"&&action!="skill"&&action!="defend")return;
+            if(Time.unscaledTime-lastPlayerActionTime<.2f)return;
+            lastPlayerActionTime=Time.unscaledTime;
+            SetButtons(false);
             var target=selectedTarget!=null&&selectedTarget.Alive?selectedTarget:enemies.FirstOrDefault(x=>x.Alive);
             if(action=="defend"){active.Defending=true;WriteLog(active.Name+" braces behind an energy guard.");}
             else if(action=="attack"&&target!=null)DealDamage(active,target,active.Attack,"attacks");
@@ -1065,6 +1070,9 @@ namespace Glika.Summoners
 
         private void RestartStage()
         {
+            CancelInvoke(nameof(EnemyTurn));
+            enemyTurnPending = false;
+            lastPlayerActionTime = -1f;
             // Capture the outcome before clearing combatant collections.
             // Clearing enemies first made a defeat look like a victory and skipped the retry.
             bool wasDefeat = battleOver && enemies.Any(x => x.Alive);
