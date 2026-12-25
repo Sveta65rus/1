@@ -90,6 +90,47 @@ jobs:
           fi
           echo "Unity license secret is present. Value is hidden."
 
+      - name: Free runner disk space for Unity Android image
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          set -Eeuo pipefail
+          echo "=== Disk before cleanup ==="
+          df -h /
+          echo "=== Largest preinstalled directories ==="
+          sudo du -xhd1 /usr /opt 2>/dev/null | sort -h | tail -n 25 || true
+
+          # The Android SDK is supplied by the Unity builder container.
+          # The host SDK/emulators are not used by this Docker-based build.
+          if [[ -d /usr/local/lib/android/sdk ]]; then
+            sudo rm -rf /usr/local/lib/android/sdk
+          fi
+
+          # Remove large host toolchains not used by this Linux Docker build.
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/share/powershell
+          sudo rm -rf /usr/share/swift
+          sudo rm -rf /opt/hostedtoolcache/CodeQL
+          sudo rm -rf /usr/local/.ghcup
+
+          # This runner is ephemeral; no Docker images, stopped containers,
+          # build cache, or volumes from earlier jobs need to be preserved.
+          docker system prune --all --force --volumes
+          docker builder prune --all --force
+
+          echo "=== Disk after cleanup ==="
+          df -h /
+          echo "=== Docker usage after cleanup ==="
+          docker system df
+
+          AVAILABLE_KB=$(df -Pk / | awk 'NR==2 {print $4}')
+          AVAILABLE_GB=$((AVAILABLE_KB / 1024 / 1024))
+          echo "Available root filesystem space: ${AVAILABLE_GB} GB"
+          if (( AVAILABLE_GB < 20 )); then
+            echo "::error::Less than 20 GB is available after cleanup; refusing to start the large Unity Android image pull."
+            exit 1
+          fi
+
       - name: Pre-pull Unity Android builder image
         shell: bash
         timeout-minutes: 45
