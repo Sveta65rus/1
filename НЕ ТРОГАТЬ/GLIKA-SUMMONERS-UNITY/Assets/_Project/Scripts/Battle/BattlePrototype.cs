@@ -34,6 +34,7 @@ namespace Glika.Summoners
         private Combatant active, selectedTarget;
         private int round;
         private bool battleOver;
+        private bool enemyTurnPending;
         private CampaignStageDefinition currentStage;
 
         private static readonly CreatureSpec[] PlayerRoster =
@@ -120,6 +121,8 @@ namespace Glika.Summoners
 
         private void ReturnToCampaign()
         {
+            CancelInvoke(nameof(EnemyTurn));
+            enemyTurnPending = false;
             Time.timeScale = 1f;
             paused = false;
             if (pausePanel != null) pausePanel.SetActive(false);
@@ -145,6 +148,8 @@ namespace Glika.Summoners
 
         private void OnDestroy()
         {
+            CancelInvoke();
+            enemyTurnPending = false;
             Time.timeScale = 1f;
         }
 
@@ -539,7 +544,13 @@ namespace Glika.Summoners
                 if(active.StunTurns>0)active.StunTurns--;if(active.FreezeTurns>0)active.FreezeTurns--;
                 WriteLog(active.Name+" loses its turn.");EndTurn();return;
             }
-            if(!active.IsAlly){SetButtons(false);Invoke(nameof(EnemyTurn),.65f);}
+            if(!active.IsAlly)
+            {
+                SetButtons(false);
+                CancelInvoke(nameof(EnemyTurn));
+                enemyTurnPending = true;
+                Invoke(nameof(EnemyTurn),.65f);
+            }
             else SetButtons(true);
             RefreshHud();
         }
@@ -557,6 +568,8 @@ namespace Glika.Summoners
         }
         private void EnemyTurn()
         {
+            if (!enemyTurnPending) return;
+            enemyTurnPending = false;
             if(battleOver||active==null||active.IsAlly)return;
             bool bossTurn = currentStage != null && currentStage.IsBossStage &&
                             active.Lane == currentStage.EnemyIds.Length - 1;
@@ -1026,6 +1039,8 @@ namespace Glika.Summoners
             if (battleStarted || !CampaignProgress.IsStageUnlocked(selectedStageNumber)) return;
             currentStage = CampaignCatalog.GetStage(selectedStageNumber);
             if (currentStage == null) return;
+            CancelInvoke(nameof(EnemyTurn));
+            enemyTurnPending = false;
             battleStarted = true;
             shopOpen = false;
             if (shopButton != null) shopButton.gameObject.SetActive(false);
