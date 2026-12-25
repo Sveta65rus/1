@@ -23,6 +23,7 @@ namespace Glika.Summoners
         private GameObject pausePanel;
         private RectTransform safeAreaRoot;
         private Rect lastSafeArea = new Rect(-1f, -1f, -1f, -1f);
+        private Transform arenaRoot;
         private bool paused;
         private Text collectionText, stageInfoText;
         private readonly List<Button> shopItemButtons = new List<Button>();
@@ -149,6 +150,9 @@ namespace Glika.Summoners
 
         private void BuildArena()
         {
+            if (arenaRoot != null) Destroy(arenaRoot.gameObject);
+            var existingObjects = new HashSet<int>(
+                FindObjectsOfType<GameObject>().Select(x => x.GetInstanceID()));
             string arenaId = currentStage == null ? "emerald_valley" : currentStage.ArenaId;
             bool deepwood = arenaId == "deepwood";
             bool frozen = arenaId == "frozen_ruins";
@@ -247,6 +251,14 @@ namespace Glika.Summoners
             var light=lightObject.AddComponent<Light>();
             light.type=LightType.Directional; light.intensity=1.45f;
             lightObject.transform.rotation=Quaternion.Euler(48,-28,0);
+
+            var root = new GameObject("Campaign Arena");
+            arenaRoot = root.transform;
+            foreach (var sceneObject in FindObjectsOfType<GameObject>())
+            {
+                if (!existingObjects.Contains(sceneObject.GetInstanceID()) && sceneObject != root)
+                    sceneObject.transform.SetParent(arenaRoot, true);
+            }
         }
 
         private void BuildCombatants()
@@ -995,6 +1007,8 @@ namespace Glika.Summoners
             int unlocked = CampaignProgress.HighestUnlockedStage;
             selectedStageNumber = Mathf.Clamp(selectedStageNumber + direction, 1, unlocked);
             currentStage = CampaignCatalog.GetStage(selectedStageNumber);
+            BuildArena();
+            BuildCamera();
             RefreshHud();
             UpdateStageSelectionButtons();
         }
