@@ -211,6 +211,13 @@ check("CampaignProgress.RecordVictory" in source and "currentStage.GoldReward" i
       "Battle victory saves campaign completion and stage rewards")
 check("bool firstClear = stageNumber > current.HighestCompletedStage" in progress_text and "if (firstClear)" in progress_text,
       "Gold and XP rewards are granted only once per campaign stage")
+check("private static int SaturatingAdd(int currentValue, int increment)" in progress_text and
+      "total >= int.MaxValue ? int.MaxValue : (int)total" in progress_text,
+      "Campaign gold, victory totals and guardian XP cannot overflow signed integer storage")
+check("current.TotalGoldEarned = SaturatingAdd(current.TotalGoldEarned, goldEarned);" in progress_text and
+      "current.GoldBalance = SaturatingAdd(current.GoldBalance, goldEarned);" in progress_text and
+      "entry.Experience = SaturatingAdd(entry.Experience, amount);" in progress_text,
+      "First-clear rewards and guardian experience use saturating arithmetic")
 check("REPLAY CLEAR — FIRST-CLEAR REWARDS ALREADY CLAIMED" in source and "FIRST CLEAR REWARD:" in source,
       "Stage preview and victory log distinguish first-clear rewards from replays")
 check("previousGuardianLevels" in source and "SUMMONER LEVEL UP!" in source and '" LEVEL UP!  LV."' in source,
