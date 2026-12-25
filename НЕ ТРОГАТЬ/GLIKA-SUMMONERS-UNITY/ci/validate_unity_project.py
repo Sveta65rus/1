@@ -95,6 +95,9 @@ check("private void ApplySafeArea()" in source and "Screen.safeArea" in source a
       "Battle HUD respects Android display cutouts and safe areas")
 check("public void SelectEnemy" in source, "Enemy target selection method is present")
 check("class TargetClick" in source, "Enemy target-click handler is present")
+check("var hitArea=model.AddComponent<CapsuleCollider>()" in source and "hitArea.height=2.05f" in source and
+      "var click=model.AddComponent<TargetClick>()" in source,
+      "Enemy selection uses a generous full-body collider suitable for touch input")
 for name in ("IGNIS", "SHIP", "BRUM", "FROST", "VOLT"):
     check(name in source, f"Player roster contains {name}")
 check("EnemyTurn" in source and "StartRound" in source, "Turn queue and enemy turn logic are present")
