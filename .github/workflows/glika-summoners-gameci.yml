@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: glika-summoners-gameci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   UNITY_PROJECT_PATH: НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY
@@ -85,9 +85,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/glika-android-diagnostics"
-          find "$HOME" "$GITHUB_WORKSPACE" -type f \\
-            \\( -name 'Editor.log' -o -name '*.log' \\) \\
-            -mmin -240 -print -exec cp --parents '{}' "$RUNNER_TEMP/glika-android-diagnostics/" \\; 2>/dev/null || true
+          find "$HOME" "$GITHUB_WORKSPACE" -type f \( -name 'Editor.log' -o -name '*.log' \) -mmin -240 -print -exec cp --parents {} "$RUNNER_TEMP/glika-android-diagnostics/" \; 2>/dev/null || true
           echo "Collected diagnostic files:"
           find "$RUNNER_TEMP/glika-android-diagnostics" -type f -print
 
