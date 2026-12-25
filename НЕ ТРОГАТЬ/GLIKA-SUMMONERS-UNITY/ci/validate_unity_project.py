@@ -91,6 +91,8 @@ except Exception as exc:
     errors.append(f"C# syntax parser failed: {exc}")
 
 check("class BattlePrototype" in source, "BattlePrototype controller class is present")
+check("private void ApplySafeArea()" in source and "Screen.safeArea" in source and "MakeButton(safeAreaRoot," in source,
+      "Battle HUD respects Android display cutouts and safe areas")
 check("public void SelectEnemy" in source, "Enemy target selection method is present")
 check("class TargetClick" in source, "Enemy target-click handler is present")
 for name in ("IGNIS", "SHIP", "BRUM", "FROST", "VOLT"):
