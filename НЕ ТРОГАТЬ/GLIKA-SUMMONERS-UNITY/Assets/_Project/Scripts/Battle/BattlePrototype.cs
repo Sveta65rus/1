@@ -304,12 +304,14 @@ namespace Glika.Summoners
             Color visualAccent = isBoss ? BossAccent(currentStage.BossId) : spec.Color;
             var model=GuardianVisualFactory.Create(visualId,visualAccent,!ally,root.transform,isBoss);
             StartCoroutine(AnimateIdle(model.transform));
-            // The visual factory strips primitive colliders to keep the battlefield light.
-            // Add one deliberate hit area back to the head so enemy selection works.
-            var head=model.transform.Find("Head").gameObject;
-            var hitArea=head.AddComponent<SphereCollider>();
-            hitArea.radius=0.9f;
-            var click=head.AddComponent<TargetClick>();
+            // One generous body hit area makes enemy selection reliable on touch screens.
+            // Keep it on the model root so taps on the torso, head or shoulders select the same unit.
+            var hitArea=model.AddComponent<CapsuleCollider>();
+            hitArea.direction=1;
+            hitArea.center=new Vector3(0,.88f,0);
+            hitArea.height=2.05f;
+            hitArea.radius=.72f;
+            var click=model.AddComponent<TargetClick>();
             click.Initialize(this,ally,lane);
             var label=new GameObject("Nameplate");
             label.transform.SetParent(root.transform,false);
