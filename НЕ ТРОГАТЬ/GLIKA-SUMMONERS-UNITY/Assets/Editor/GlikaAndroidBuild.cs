@@ -11,7 +11,7 @@ namespace Glika.Summoners.Editor
 {
     public static class GlikaAndroidBuild
     {
-        private const string OutputPath = "Build/Android/GLIKA-SUMMONERS.apk";
+        private const string OutputPath = "../Builds/Android/GLIKA-SUMMONERS.apk";
 
         [MenuItem("GLIKA/Build/Android APK (ARM64)")]
         public static void BuildAndroidApk()
