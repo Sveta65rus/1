@@ -100,6 +100,11 @@ check("private float lastPlayerActionTime = -1f;" in source and "Time.unscaledTi
       "Rapid repeated player taps are debounced")
 check('if(action!="attack"&&action!="skill"&&action!="defend")return;' in source and "SetButtons(false);" in source,
       "Combat actions are validated and controls lock immediately while an action resolves")
+check("bool canAct = enabled && battleStarted && !battleOver && !paused &&" in source and
+      "!enemyTurnPending && active!=null && active.IsAlly" in source,
+      "All combat buttons share one authoritative active-turn and pause guard")
+check("SetButtons(battleStarted && !battleOver && !paused && !enemyTurnPending &&" in source,
+      "HUD refresh cannot accidentally re-enable combat buttons during pause or enemy turns")
 check('if(action=="skill"&&active.Cooldown>0)' in source and 'RefreshHud();' in source,
       "A premature skill tap cannot consume a turn or leave the action controls locked")
 check("CancelInvoke(nameof(EnemyTurn));" in source and "lastPlayerActionTime = -1f;" in source,
