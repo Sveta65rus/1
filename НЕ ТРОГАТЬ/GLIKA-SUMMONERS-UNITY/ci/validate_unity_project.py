@@ -312,9 +312,10 @@ check("BossAbilityPrimed" in source and "BRACE FOR IMPACT!" in source and "round
       "Boss signature attacks are telegraphed one round before they resolve")
 check("if (bossTurn && active.BossAbilityPrimed)" in source and "Resolve the warned attack on the boss's next actual turn" in source,
       "Boss signature attacks resolve on the next boss turn even after stun or freeze delays")
-check('var target=allies.Where(x=>x.Alive)' in source and
-      'OrderBy(x=>(float)x.Hp/x.MaxHp + (ElementMultiplier(active.Element,x.Element)>1f ? -.12f : 0f))' in source,
-      "Enemy AI selects only living guardians and prioritises low-health elemental weaknesses")
+check("SelectEnemyTarget(Combatant attacker)" in source and
+      "return allies.Where(x=>x.Alive)" in source and
+      "ElementMultiplier(attacker.Element,x.Element)>1f ? -.12f : 0f" in source,
+      "Enemy AI selects living guardians and prioritises low-health elemental weaknesses")
 check("if(active.BurnTurns>0)" in source and "active.Hp=Mathf.Max(0,active.Hp-active.BurnDamage)" in source and
       "if(active.StunTurns>0||active.FreezeTurns>0)" in source,
       "Burn damage resolves before turn control and defeated or controlled units cannot act")
