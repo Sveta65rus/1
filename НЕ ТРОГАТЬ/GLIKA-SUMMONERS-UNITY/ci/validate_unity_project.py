@@ -303,6 +303,18 @@ check("BossAbilityPrimed" in source and "BRACE FOR IMPACT!" in source and "round
       "Boss signature attacks are telegraphed one round before they resolve")
 check("if (bossTurn && active.BossAbilityPrimed)" in source and "Resolve the warned attack on the boss's next actual turn" in source,
       "Boss signature attacks resolve on the next boss turn even after stun or freeze delays")
+check('var target=allies.Where(x=>x.Alive)' in source and
+      'OrderBy(x=>(float)x.Hp/x.MaxHp + (ElementMultiplier(active.Element,x.Element)>1f ? -.12f : 0f))' in source,
+      "Enemy AI selects only living guardians and prioritises low-health elemental weaknesses")
+check("if(active.BurnTurns>0)" in source and "active.Hp=Mathf.Max(0,active.Hp-active.BurnDamage)" in source and
+      "if(active.StunTurns>0||active.FreezeTurns>0)" in source,
+      "Burn damage resolves before turn control and defeated or controlled units cannot act")
+check("int restored = Mathf.Min(Mathf.Max(1, target.MaxHp / 8), target.MaxHp - target.Hp);" in source and
+      "if (restored <= 0) continue;" in source,
+      "Mossheart regeneration is capped by missing health and does not display false zero healing")
+check("enemyTurnPending = true;" in source and "Invoke(nameof(EnemyTurn),.65f);" in source and
+      "if (!enemyTurnPending) return;" in source,
+      "Enemy actions are scheduled once and stale delayed callbacks are rejected")
 check("INFERNO WAVE" in source and "ANCIENT REGENERATION" in source and "MATRIX SOVEREIGN" in source,
       "Each campaign boss has a distinct special ability")
 check("VERDANT RENEWAL" in source and "STONE AEGIS" in source and "BurnTurns=3" in source and "FreezeTurns=2" in source,
