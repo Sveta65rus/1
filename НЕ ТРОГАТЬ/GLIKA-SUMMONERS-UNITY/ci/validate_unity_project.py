@@ -94,9 +94,9 @@ check({row[0] for row in enemy_stats} == expected_enemies and len(enemy_stats) =
 check(all(80 <= hp <= 220 and 8 <= attack <= 30 and 5 <= defense <= 28 and 5 <= speed <= 25
           for _, _, hp, attack, defense, speed in player_stats + enemy_stats),
       "Guardian and enemy base stats remain inside the documented combat balance envelope")
-check("1f + (currentStage.StageNumber - 1) * 0.05f" in source and
-      1.0 <= 1 + (15 - 1) * 0.05 <= 1.71,
-      "Enemy stage scaling remains monotonic and reaches approximately a 70 percent campaign increase")
+check("stageSteps * 0.04f + stageSteps * stageSteps * 0.0008f" in source and
+      1.0 < 1 + 14 * 0.04 + 14 * 14 * 0.0008 < 1.9,
+      "Enemy stage scaling follows the rising campaign curve and stays below a 90 percent increase")
 check("(isBoss ? 2.3f : 1f)" in source and "(isBoss ? 1.45f : 1f)" in source and
       "(isBoss ? 1.25f : 1f)" in source,
       "Boss health, attack and defence use explicit separate multipliers")
@@ -149,8 +149,10 @@ check("var hitArea=model.AddComponent<CapsuleCollider>()" in source and "hitArea
 for name in ("IGNIS", "SHIP", "BRUM", "FROST", "VOLT"):
     check(name in source, f"Player roster contains {name}")
 check("EnemyTurn" in source and "StartRound" in source, "Turn queue and enemy turn logic are present")
-check("ElementMultiplier(active.Element,x.Element)>1f ? -.12f : 0f" in source,
-      "Enemy AI prioritises weakened guardians and targets with elemental vulnerability")
+check("SelectEnemyTarget(Combatant attacker)" in source and
+      "ElementMultiplier(attacker.Element,x.Element)>1f ? -.12f : 0f" in source and
+      "TryEnemySpecialAction(Combatant enemy)" in source,
+      "Enemy AI prioritises vulnerable guardians and supports distinct enemy tactical roles")
 check("Shield" in source and "BurnTurns" in source and "FreezeTurns" in source and "StunTurns" in source,
       "Shield, burn, freeze and stun state are implemented")
 check("UpdateHealthBar" in source, "Health bars update after combat actions")
@@ -324,8 +326,9 @@ check("enemyTurnPending = true;" in source and "Invoke(nameof(EnemyTurn),.65f);"
       "Enemy actions are scheduled once and stale delayed callbacks are rejected")
 check("INFERNO WAVE" in source and "ANCIENT REGENERATION" in source and "MATRIX SOVEREIGN" in source,
       "Each campaign boss has a distinct special ability")
-check("VERDANT RENEWAL" in source and "STONE AEGIS" in source and "BurnTurns=3" in source and "FreezeTurns=2" in source,
-      "Guardian skills apply distinct healing, shielding and elemental control effects")
+check("VERDANT RENEWAL" in source and "STONE AEGIS" in source and "BurnTurns=3" in source and
+      "ApplyPlayerControl(target, true)" in source and "ApplyPlayerControl(target, false)" in source,
+      "Guardian skills apply distinct healing, shielding, burn and one-turn elemental control effects")
 check("SpawnImpact" in source and "AnimateImpact" in source and "ElementColor" in source,
       "Element-specific impact effects animate during attacks and skills")
 check("SpawnDamageNumber" in source and "AnimateDamageNumber" in source and '"Floating Damage"' in source,
@@ -397,8 +400,9 @@ check("partyIds, partyHp, partyMaxHp" in source and
 check("x.Hp < x.MaxHp" in source and "VERDANT RENEWAL IS UNNECESSARY" in source and
       "BRUM'S STONE AEGIS IS AT MAXIMUM CAPACITY" in source and "RefreshHud();\n                        return;" in source,
       "SHIP and BRUM do not consume turns or cooldowns when their skills cannot improve the party")
-check("0.05f" in source and "(isBoss ? 2.3f : 1f)" in source and "(isBoss ? 1.45f : 1f)" in source,
-      "Challenging mode modestly increases enemy stage scaling and boss durability and damage")
+check("stageSteps * 0.04f + stageSteps * stageSteps * 0.0008f" in source and
+      "(isBoss ? 2.3f : 1f)" in source and "(isBoss ? 1.45f : 1f)" in source,
+      "Challenging mode uses a rising enemy stage curve and explicit boss durability and damage multipliers")
 check("PurchaseEquipment" in progress_text and "EquipEquipment" in progress_text,
       "Equipment can be purchased and equipped through campaign progress")
 check("GetEquippedEquipment(spec.Name)" in source,
