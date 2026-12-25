@@ -297,8 +297,9 @@ check("Lv." in source, "Player guardian nameplates display individual levels")
 check("GUARDIAN CODEX" in source and "RefreshCollection" in source and "GetCreatureExperience" in source,
       "Guardian codex displays persistent individual XP, levels and calculated combat stats")
 
-check("MATRIX PULSE" in source and "round % 3 == 0" in source,
-      "Campaign bosses unleash a periodic special attack every third round")
+check('"MATRIX PULSE" in source and "round % 3 == 2" in source and
+      "active.BossAbilityPrimed = true;" in source and "ExecuteBossAbility(active);" in source,
+      "Campaign bosses telegraph a periodic special attack and resolve it on their next actual turn")
 check("BossAbilityPrimed" in source and "BRACE FOR IMPACT!" in source and "round % 3 == 2" in source,
       "Boss signature attacks are telegraphed one round before they resolve")
 check("if (bossTurn && active.BossAbilityPrimed)" in source and "Resolve the warned attack on the boss's next actual turn" in source,
@@ -324,13 +325,15 @@ check("SpawnImpact" in source and "AnimateImpact" in source and "ElementColor" i
 check("SpawnDamageNumber" in source and "AnimateDamageNumber" in source and '"Floating Damage"' in source,
       "Combat damage and shield absorption appear as animated floating numbers")
 check("SpawnRecoveryNumber" in source and '"Floating Recovery"' in source and
-      '" SHIELD"' in source and '"HP"' in source,
+      '" SHIELD"' in source and '" HP"' in source and
+      "new Color(.3f,1f,.48f)" in source and "new Color(1f,.78f,.28f)" in source,
       "Healing, team regeneration and shield gains display green or gold floating feedback")
 check("int shieldCap = Mathf.Max(1, active.MaxHp / 2);" in source and
       "active.Shield = Mathf.Min(shieldCap, active.Shield + 55);" in source,
       "Brum's shield has a 50 percent max-health cap and cannot grow without limit")
 check('int shieldGained = active.Shield - previousShield;' in source and
-      '"+ shieldGained + " SHIELD"' in source and '"IS AT MAXIMUM CAPACITY"' in source,
+      '"+" + shieldGained + " SHIELD"' in source and '"IS AT MAXIMUM CAPACITY"' in source and
+      "active.Shield = Mathf.Min(shieldCap, active.Shield + 55);" in source,
       "Stone Aegis reports only the shield actually gained and handles a full shield cap")
 check("Quaternion.LookRotation(Camera.main.transform.position-label.transform.position)" in source and "Quaternion.LookRotation(Camera.main.transform.position - number.transform.position)" in source,
       "Guardian nameplates and floating combat numbers face the battle camera")
