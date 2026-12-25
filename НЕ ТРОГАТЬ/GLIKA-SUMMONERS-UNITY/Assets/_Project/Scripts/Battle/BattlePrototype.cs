@@ -679,10 +679,18 @@ namespace Glika.Summoners
                 }
                 else if(active.Name=="BRUM")
                 {
-                    active.Shield+=55;
-                    SpawnRecoveryNumber(visuals[active].transform.position + Vector3.up * 1.8f, "+55 SHIELD", new Color(1f,.78f,.28f));
-                    SpawnImpact(visuals[active].transform.position,new Color(1f,.72f,.24f));
-                    WriteLog("BRUM raises STONE AEGIS: 55 shield.");
+                    int previousShield = active.Shield;
+                    int shieldCap = Mathf.Max(1, active.MaxHp / 2);
+                    active.Shield = Mathf.Min(shieldCap, active.Shield + 55);
+                    int shieldGained = active.Shield - previousShield;
+                    if (shieldGained > 0)
+                    {
+                        SpawnRecoveryNumber(visuals[active].transform.position + Vector3.up * 1.8f, "+" + shieldGained + " SHIELD", new Color(1f,.78f,.28f));
+                        SpawnImpact(visuals[active].transform.position,new Color(1f,.72f,.24f));
+                        WriteLog("BRUM raises STONE AEGIS: +" + shieldGained + " shield (" + active.Shield + "/" + shieldCap + ").");
+                    }
+                    else
+                        WriteLog("BRUM'S STONE AEGIS IS AT MAXIMUM CAPACITY (" + shieldCap + ").");
                 }
                 else if(target!=null)
                 {
