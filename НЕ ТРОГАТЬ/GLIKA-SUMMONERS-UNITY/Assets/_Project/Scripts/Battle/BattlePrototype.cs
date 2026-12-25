@@ -1181,17 +1181,20 @@ namespace Glika.Summoners
                 : "LVL "+CampaignProgress.PlayerLevel+"  XP "+CampaignProgress.ExperienceIntoLevel+"/"+CampaignProgress.ExperienceToNextLevel+"  |  GOLD "+CampaignProgress.Current.GoldBalance+"  |  "+CampaignProgress.HighestCompletedStage+"/"+CampaignCatalog.StageCount+" CLEARED";
             if(skillButton!=null)
             {
-                skillButton.interactable=battleStarted&&active!=null&&active.IsAlly&&active.Cooldown==0;
                 var skillLabel=skillButton.GetComponentInChildren<Text>();
                 if(skillLabel!=null)
                     skillLabel.text=active==null?"SKILL":SkillName(active.Name)+(active.Cooldown>0?"  //  CD "+active.Cooldown:"");
             }
+            SetButtons(battleStarted && !battleOver && !paused && !enemyTurnPending &&
+                       active!=null && active.IsAlly);
         }
         private void SetButtons(bool enabled)
         {
-            if(attackButton!=null)attackButton.interactable=enabled;
-            if(skillButton!=null)skillButton.interactable=enabled&&active!=null&&active.Cooldown==0;
-            if(defendButton!=null)defendButton.interactable=enabled;
+            bool canAct = enabled && battleStarted && !battleOver && !paused &&
+                          !enemyTurnPending && active!=null && active.IsAlly;
+            if(attackButton!=null)attackButton.interactable=canAct;
+            if(skillButton!=null)skillButton.interactable=canAct&&active.Cooldown==0;
+            if(defendButton!=null)defendButton.interactable=canAct;
         }
         private void WriteLog(string message)
         {
