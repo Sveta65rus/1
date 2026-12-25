@@ -122,6 +122,12 @@ check(android_build_source.is_file() and "BuildAndroidApk" in android_build_sour
       "Unity Editor Android ARM64 APK build entry point exists")
 check(android_build_script.is_file() and "-executeMethod" in android_build_script.read_text(encoding="utf-8"),
       "Windows PowerShell helper launches the automated Unity Android build")
+android_build_text = android_build_source.read_text(encoding="utf-8") if android_build_source.exists() else ""
+android_script_text = android_build_script.read_text(encoding="utf-8") if android_build_script.exists() else ""
+check("../Builds/Android/GLIKA-SUMMONERS.apk" in android_build_text,
+      "Unity writes the release APK to the dedicated НЕ ТРОГАТЬ/Builds folder")
+check("..\\Builds\\Android" in android_script_text,
+      "PowerShell build logs and APK checks use the same dedicated Builds folder")
 
 campaign_catalog = ROOT / "Assets/_Project/Scripts/Campaign/CampaignCatalog.cs"
 campaign_progress = ROOT / "Assets/_Project/Scripts/Campaign/CampaignProgress.cs"
