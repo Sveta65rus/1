@@ -652,6 +652,12 @@ namespace Glika.Summoners
         {
             if(!battleStarted||battleOver||paused||enemyTurnPending||active==null||!active.IsAlly)return;
             if(action!="attack"&&action!="skill"&&action!="defend")return;
+            if(action=="skill"&&active.Cooldown>0)
+            {
+                WriteLog("Skill recharging: "+active.Cooldown+" turns.");
+                RefreshHud();
+                return;
+            }
             if(Time.unscaledTime-lastPlayerActionTime<.2f)return;
             lastPlayerActionTime=Time.unscaledTime;
             SetButtons(false);
