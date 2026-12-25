@@ -147,6 +147,28 @@ check(all(token in achievement_text for token in ("FIRST_SIGNAL", "CINDER_FALL",
 check(len(re.findall(r"Stage\(\d+,", catalog_text)) == 15, "Campaign contains exactly 15 numbered stages")
 check(all(boss in catalog_text for boss in ("CINDER_ALPHA", "MOSSHEART_COLOSSUS", "MATRIX_SOVEREIGN")),
       "Three campaign boss encounters are defined")
+
+# Validate campaign references against the combat roster, not just string presence.
+enemy_roster_match = re.search(r"EnemyRoster\\s*=\\s*\\{(.*?)\\n\\s*\\};", source, re.S)
+enemy_ids = set(re.findall(r'new CreatureSpec\\("([^"]+)"', enemy_roster_match.group(1))) if enemy_roster_match else set()
+check(enemy_roster_match is not None and enemy_ids == {"CINDER", "MOSS", "BASALT", "GLACIER", "SPARK"},
+      "Campaign enemy roster contains exactly the five supported enemy IDs")
+stage_matches = re.findall(
+    r'Stage\\((\\d+),\\s*"[^"]+",\\s*"[^"]+",\\s*new\\[\\]\\s*\\{([^}]*)\\},\\s*(true|false),\\s*"([^"]*)"',
+    catalog_text, re.S)
+stage_numbers = [int(match[0]) for match in stage_matches]
+check(len(stage_matches) == 15 and stage_numbers == list(range(1, 16)),
+      "Campaign stages are numbered consecutively from 1 through 15")
+all_stage_enemies = [enemy for match in stage_matches for enemy in re.findall(r'"([A-Z_]+)"', match[1])]
+unknown_enemies = sorted(set(all_stage_enemies) - enemy_ids)
+check(bool(stage_matches) and not unknown_enemies,
+      "Every campaign stage enemy ID exists in the combat enemy roster" +
+      (": " + ", ".join(unknown_enemies) if unknown_enemies else ""))
+boss_stages = {match[3] for match in stage_matches if match[2] == "true"}
+non_boss_stages_with_boss = [int(match[0]) for match in stage_matches if match[2] == "false" and match[3]]
+expected_bosses = {"CINDER_ALPHA", "MOSSHEART_COLOSSUS", "MATRIX_SOVEREIGN"}
+check(boss_stages == expected_bosses and not non_boss_stages_with_boss,
+      "Only the three intended boss stages declare boss IDs")
 check("Application.persistentDataPath" in progress_text and "JsonUtility" in progress_text,
       "Campaign progress persists as versioned JSON on device")
 check("!IsStageUnlocked(stageNumber)" in progress_text,
