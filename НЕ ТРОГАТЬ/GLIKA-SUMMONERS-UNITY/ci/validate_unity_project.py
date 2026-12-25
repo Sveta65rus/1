@@ -330,6 +330,13 @@ check("EQUIPMENT SHOP" in source and "PurchaseOrEquipItem" in source and "Refres
 
 check("otherOwner" in progress_text and "ChangeInventoryQuantity" in progress_text,
       "A unique equipment item cannot be equipped by multiple guardians and replaced gear returns to inventory")
+check('if (!IsKnownCreature(creatureId) || EquipmentCatalog.Get(itemId) == null) return false;' in progress_text and
+      'private static bool IsKnownCreature(string creatureId)' in progress_text,
+      "Equipment can only be assigned to one of the five canonical guardians")
+check("string previous = JsonUtility.ToJson(current);" in progress_text and
+      "current = JsonUtility.FromJson<CampaignSaveData>(previous) ?? new CampaignSaveData();" in progress_text and
+      "if (Save()) return;" in progress_text,
+      "Failed progress reset restores the in-memory campaign save instead of leaving a false reset")
 check("bool usedElsewhere = otherOwner != null" in source and "shopItemButtons[i].interactable = !isEquipped && !usedElsewhere" in source,
       "Equipment shop prevents buying or equipping a unique item already assigned to another guardian")
 check("item.Description" in source and '"  ATK "' in source and "label.fontSize = 16" in source,
