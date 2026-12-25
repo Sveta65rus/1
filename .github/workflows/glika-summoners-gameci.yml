@@ -59,6 +59,25 @@ jobs:
           restore-keys: |
             Library-Android-
 
+      - name: Verify Unity Personal secrets
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        shell: bash
+        run: |
+          missing=()
+          for name in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              missing+=("$name")
+            fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            printf 'Missing or empty GitHub Actions secrets: %s\\n' "${missing[*]}" >&2
+            exit 1
+          fi
+          echo "Unity Personal secrets are present. Values are hidden."
+
       - name: Build Android APK
         uses: game-ci/unity-builder@v4
         env:
@@ -81,40 +100,10 @@ jobs:
           retention-days: 14
 
   build-windows:
-    name: Windows x64 player — Unity 6.3
+    name: Windows x64 player — temporarily disabled
+    if: false
     runs-on: ubuntu-latest
     needs: validate
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          lfs: true
-
-      - name: Cache Unity Library
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.UNITY_PROJECT_PATH }}/Library
-          key: Library-Windows-${{ hashFiles('НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY/Assets/**', 'НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY/Packages/**', 'НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY/ProjectSettings/**') }}
-          restore-keys: |
-            Library-Windows-
-
-      - name: Build Windows x64
-        uses: game-ci/unity-builder@v4
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
-        with:
-          projectPath: ${{ env.UNITY_PROJECT_PATH }}
-          unityVersion: auto
-          targetPlatform: StandaloneWindows64
-          buildsPath: НЕ ТРОГАТЬ/Builds/Windows
-
-      - name: Upload Windows build
-        uses: actions/upload-artifact@v4
-        with:
-          name: GLIKA-SUMMONERS-Windows-x64
-          path: НЕ ТРОГАТЬ/Builds/Windows/StandaloneWindows64
-          if-no-files-found: error
-          retention-days: 14
+      - name: Windows build is paused
+        run: echo "Windows build is intentionally paused while Android APK is the only target."
