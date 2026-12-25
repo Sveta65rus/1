@@ -59,32 +59,21 @@ jobs:
           restore-keys: |
             Library-Android-
 
-      - name: Verify Unity Personal secrets
+      - name: Verify Unity Personal license
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         shell: bash
         run: |
-          missing=()
-          for name in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD; do
-            if [[ -z "${!name}" ]]; then
-              missing+=("$name")
-            fi
-          done
-          if (( ${#missing[@]} > 0 )); then
-            printf 'Missing or empty GitHub Actions secrets: %s\\n' "${missing[*]}" >&2
+          if [[ -z "$UNITY_LICENSE" ]]; then
+            echo "::error::Missing GitHub Actions secret UNITY_LICENSE. Add the Unity Personal .ulf license contents as a repository secret named UNITY_LICENSE."
             exit 1
           fi
-          echo "Unity Personal secrets are present. Values are hidden."
+          echo "Unity license secret is present. Value is hidden."
 
       - name: Build Android APK
         uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
         with:
           projectPath: ${{ env.UNITY_PROJECT_PATH }}
           unityVersion: auto
