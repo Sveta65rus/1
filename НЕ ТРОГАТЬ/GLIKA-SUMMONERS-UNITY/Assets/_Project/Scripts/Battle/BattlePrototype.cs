@@ -627,6 +627,7 @@ namespace Glika.Summoners
                 foreach (var target in enemies.Where(x => x.Alive).ToArray())
                 {
                     int restored = Mathf.Min(Mathf.Max(1, target.MaxHp / 8), target.MaxHp - target.Hp);
+                    if (restored <= 0) continue;
                     target.Hp += restored;
                     UpdateHealthBar(target);
                     if (visuals.TryGetValue(target, out var visual))
@@ -634,7 +635,6 @@ namespace Glika.Summoners
                         SpawnRecoveryNumber(visual.transform.position + Vector3.up * 1.8f, "+" + restored + " HP", new Color(.3f,1f,.48f));
                         SpawnImpact(visual.transform.position, new Color(.2f,1f,.38f));
                     }
-                    /* visual feedback is spawned above */
                 }
             }
             else
