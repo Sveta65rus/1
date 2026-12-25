@@ -205,6 +205,9 @@ check("private void PauseBattle()" in source and "private void ResumeBattle()" i
       "Battle can be paused and resumed without advancing enemy turns or animations")
 check("private void ReturnToCampaign()" in source and "RETURN TO CAMPAIGN" in source,
       "Pause overlay can safely return to stage selection and clear the active encounter")
+check("CancelInvoke(nameof(EnemyTurn))" in source and "enemyTurnPending = false" in source and
+      "if (!enemyTurnPending) return;" in source,
+      "A delayed enemy action cannot leak into the campaign screen or a newly started battle")
 check("private void OnApplicationPause(bool applicationPaused)" in source and "PauseBattle();" in source,
       "Android backgrounding automatically pauses an active encounter safely")
 check("CampaignProgress.HighestUnlockedStage" in source and "selectedStageNumber" in source,
