@@ -18,6 +18,7 @@ concurrency:
 
 env:
   UNITY_PROJECT_PATH: НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY
+  UNITY_BUILDER_IMAGE: unityci/editor:ubuntu-6000.3.0f1-android-3
 
 jobs:
   validate:
@@ -44,12 +45,31 @@ jobs:
   build-android:
     name: Android ARM64 APK — Unity 6.3
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     needs: validate
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           lfs: true
+
+      - name: Record runner resources before Unity
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          echo "=== UTC time ==="
+          date -u
+          echo "=== Disk space ==="
+          df -h
+          echo "=== Memory ==="
+          free -h
+          echo "=== Docker version ==="
+          docker version
+          echo "=== Docker disk usage ==="
+          docker system df
+          echo "=== Workspace ==="
+          du -sh "$GITHUB_WORKSPACE" 2>/dev/null || true
 
       - name: Cache Unity Library
         uses: actions/cache@v4
@@ -70,6 +90,18 @@ jobs:
           fi
           echo "Unity license secret is present. Value is hidden."
 
+      - name: Pre-pull Unity Android builder image
+        shell: bash
+        timeout-minutes: 45
+        run: |
+          set -o pipefail
+          echo "Preparing Unity builder image: $UNITY_BUILDER_IMAGE"
+          docker pull "$UNITY_BUILDER_IMAGE" 2>&1 | tee "$RUNNER_TEMP/glika-unity-image-pull.log"
+          echo "=== Disk after image pull ==="
+          df -h
+          echo "=== Docker image details ==="
+          docker image inspect "$UNITY_BUILDER_IMAGE" --format 'ID={{.Id}} SIZE={{.Size}}'
+
       - name: Build Android APK
         uses: game-ci/unity-builder@v4
         env:
@@ -84,10 +116,34 @@ jobs:
         if: always()
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/glika-android-diagnostics"
-          find "$HOME" "$GITHUB_WORKSPACE" -type f \( -name 'Editor.log' -o -name '*.log' \) -mmin -240 -print -exec cp --parents {} "$RUNNER_TEMP/glika-android-diagnostics/" \; 2>/dev/null || true
+          set +e
+          DIAG="$RUNNER_TEMP/glika-android-diagnostics"
+          mkdir -p "$DIAG"
+          {
+            echo "=== UTC time ==="
+            date -u
+            echo "=== Disk ==="
+            df -h
+            echo "=== Memory ==="
+            free -h
+            echo "=== Docker ==="
+            docker version
+            docker system df
+            echo "=== Unity image ==="
+            docker image ls "$UNITY_BUILDER_IMAGE"
+            echo "=== Recent containers ==="
+            docker ps -a --no-trunc
+            echo "=== Recent container logs ==="
+            for cid in $(docker ps -aq); do
+              docker logs "$cid" 2>&1 | tail -n 300
+            done
+          } > "$DIAG/runner-docker-diagnostics.txt" 2>&1
+          if [[ -f "$RUNNER_TEMP/glika-unity-image-pull.log" ]]; then
+            cp "$RUNNER_TEMP/glika-unity-image-pull.log" "$DIAG/"
+          fi
+          find "$HOME" "$GITHUB_WORKSPACE" -type f \( -name 'Editor.log' -o -name '*.log' \) -mmin -240 -print -exec cp --parents {} "$DIAG/" \; 2>/dev/null || true
           echo "Collected diagnostic files:"
-          find "$RUNNER_TEMP/glika-android-diagnostics" -type f -print
+          find "$DIAG" -type f -print
 
       - name: Upload Android build diagnostics
         if: always()
@@ -99,6 +155,7 @@ jobs:
           retention-days: 14
 
       - name: Upload Android APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: GLIKA-SUMMONERS-Android-APK
