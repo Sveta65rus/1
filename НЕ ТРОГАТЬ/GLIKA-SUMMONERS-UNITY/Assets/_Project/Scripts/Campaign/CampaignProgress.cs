@@ -60,12 +60,12 @@ namespace Glika.Summoners
             current.HighestCompletedStage = Mathf.Max(current.HighestCompletedStage, stageNumber);
             current.HighestUnlockedStage = Mathf.Clamp(Mathf.Max(current.HighestUnlockedStage, stageNumber + 1),
                 1, CampaignCatalog.StageCount);
-            current.TotalVictories = Mathf.Max(0, current.TotalVictories) + 1;
+            current.TotalVictories = SaturatingAdd(current.TotalVictories, 1);
             if (firstClear)
             {
-                current.TotalGoldEarned = Mathf.Max(0, current.TotalGoldEarned) + Mathf.Max(0, goldEarned);
-                current.GoldBalance = Mathf.Max(0, current.GoldBalance) + Mathf.Max(0, goldEarned);
-                current.TotalExperienceEarned = Mathf.Max(0, current.TotalExperienceEarned) + Mathf.Max(0, experienceEarned);
+                current.TotalGoldEarned = SaturatingAdd(current.TotalGoldEarned, goldEarned);
+                current.GoldBalance = SaturatingAdd(current.GoldBalance, goldEarned);
+                current.TotalExperienceEarned = SaturatingAdd(current.TotalExperienceEarned, experienceEarned);
                 AwardCreatureExperience(experienceEarned);
             }
             if (Save()) return true;
@@ -337,6 +337,12 @@ namespace Glika.Summoners
             return entry == null ? 1 : GetLevelForExperience(entry.Experience);
         }
 
+        private static int SaturatingAdd(int currentValue, int increment)
+        {
+            long total = (long)Mathf.Max(0, currentValue) + Math.Max(0, increment);
+            return total >= int.MaxValue ? int.MaxValue : (int)total;
+        }
+
         private static void AwardCreatureExperience(int amount)
         {
             if (amount <= 0) return;
@@ -351,7 +357,7 @@ namespace Glika.Summoners
                     list.Add(entry);
                     current.CreatureProgress = list.ToArray();
                 }
-                entry.Experience = Mathf.Max(0, entry.Experience) + amount;
+                entry.Experience = SaturatingAdd(entry.Experience, amount);
             }
         }
 
