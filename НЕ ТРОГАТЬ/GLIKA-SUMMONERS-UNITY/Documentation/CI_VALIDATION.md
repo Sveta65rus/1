@@ -1,5 +1,12 @@
-# GitLab validation
+# Static validation
 
-The `feature/glika-summoners-unity` branch has its own CI workflow. It does not run the repository's Android APK pipeline. The workflow checks the package manifest, Unity version metadata, scene and script GUID references, build-scene registration, and C# syntax using a C# parser.
+The project contains a static validator at `ci/validate_unity_project.py`. It checks the Unity package manifest, editor version metadata, scene and script GUID references, build-scene registration, campaign data, save/progression features, Android build configuration, Android safe-area layout, and C# syntax.
 
-This is repository/static validation, not a Unity Editor compilation or Play Mode test. A real Unity batch-mode build still requires a compatible Unity Editor image and a valid Unity license supplied securely to GitLab CI variables. No license or signing secret is stored in this repository.
+Run it from the `НЕ ТРОГАТЬ` directory in PowerShell:
+
+```powershell
+py -m pip install tree-sitter tree-sitter-c-sharp
+py .\GLIKA-SUMMONERS-UNITY\ci\validate_unity_project.py
+```
+
+A passing static validation is not a Unity Editor compilation, Play Mode test, Android build, or physical-device test. A release APK is not considered ready until the checks in [BUILD_ANDROID.md](BUILD_ANDROID.md) are completed.
