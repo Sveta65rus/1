@@ -167,6 +167,10 @@ check(skill_source.is_file() and "class SkillDefinition" in skill_source.read_te
       "Skill ScriptableObject definition exists")
 check(factory_source.is_file() and "CreateStarterRoster" in factory_source.read_text(encoding="utf-8"),
       "Unity Editor starter roster factory exists")
+check('AssetDatabase.IsValidFolder(Root)' in factory_source and 'AssetDatabase.CreateFolder("Assets/_Project", "ScriptableObjects")' in factory_source,
+      "Starter roster factory creates its ScriptableObjects parent folder before child assets")
+check('Set(asset, "creatureId", id);' in factory_source and 'id.ToLowerInvariant()' not in factory_source,
+      "Starter creature asset IDs preserve the canonical uppercase combat roster IDs")
 android_build_source = ROOT / "Assets/Editor/GlikaAndroidBuild.cs"
 android_build_script = ROOT / "Build-Android.ps1"
 check(android_build_source.is_file() and "BuildAndroidApk" in android_build_source.read_text(encoding="utf-8"),
@@ -297,7 +301,7 @@ check("Lv." in source, "Player guardian nameplates display individual levels")
 check("GUARDIAN CODEX" in source and "RefreshCollection" in source and "GetCreatureExperience" in source,
       "Guardian codex displays persistent individual XP, levels and calculated combat stats")
 
-check('"MATRIX PULSE" in source and "round % 3 == 2" in source and
+check('"MATRIX PULSE"' in source and "round % 3 == 2" in source and
       "active.BossAbilityPrimed = true;" in source and "ExecuteBossAbility(active);" in source,
       "Campaign bosses telegraph a periodic special attack and resolve it on their next actual turn")
 check("BossAbilityPrimed" in source and "BRACE FOR IMPACT!" in source and "round % 3 == 2" in source,

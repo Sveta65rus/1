@@ -35,6 +35,11 @@ namespace Glika.Summoners.Editor
 
         private static void EnsureFolder(string name)
         {
+            if (!AssetDatabase.IsValidFolder("Assets/_Project"))
+                AssetDatabase.CreateFolder("Assets", "_Project");
+            if (!AssetDatabase.IsValidFolder(Root))
+                AssetDatabase.CreateFolder("Assets/_Project", "ScriptableObjects");
+
             string path = Root + "/" + name;
             if (!AssetDatabase.IsValidFolder(path))
                 AssetDatabase.CreateFolder(Root, name);
@@ -59,7 +64,7 @@ namespace Glika.Summoners.Editor
             string path = Root + "/Creatures/Creature_" + id + ".asset";
             if (File.Exists(path)) return;
             var asset = ScriptableObject.CreateInstance<CreatureDefinition>();
-            Set(asset, "creatureId", id.ToLowerInvariant());
+            Set(asset, "creatureId", id);
             Set(asset, "displayName", id);
             Set(asset, "element", element);
             Set(asset, "role", role);
