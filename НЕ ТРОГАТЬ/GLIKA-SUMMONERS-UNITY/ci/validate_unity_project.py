@@ -27,6 +27,8 @@ try:
 except Exception as exc:
     errors.append(f"Package manifest cannot be parsed: {exc}")
     manifest = {}
+check("com.unity.textmeshpro" not in manifest.get("dependencies", {}),
+      "Unity 6 TextMeshPro is supplied through uGUI without the obsolete standalone package dependency")
 
 version_text = version_path.read_text(encoding="utf-8") if version_path.exists() else ""
 match = re.search(r"^m_EditorVersion:\s*(\S+)\s*$", version_text, re.M)
