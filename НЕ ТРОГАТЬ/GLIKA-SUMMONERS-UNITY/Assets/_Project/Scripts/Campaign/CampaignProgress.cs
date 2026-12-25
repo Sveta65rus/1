@@ -74,7 +74,30 @@ namespace Glika.Summoners
             return false;
         }
 
-        public static void ResetProgress() { current = new CampaignSaveData(); Save(); }
+        public static void ResetProgress()
+        {
+            EnsureLoaded();
+            string previous = JsonUtility.ToJson(current);
+            current = new CampaignSaveData();
+            if (Save()) return;
+            current = JsonUtility.FromJson<CampaignSaveData>(previous) ?? new CampaignSaveData();
+        }
+
+        private static bool IsKnownCreature(string creatureId)
+        {
+            switch (creatureId)
+            {
+                case "IGNIS":
+                case "SHIP":
+                case "BRUM":
+                case "FROST":
+                case "VOLT":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         public static void Reload() { current = null; EnsureLoaded(); }
 
         public static bool Save()
@@ -258,7 +281,7 @@ namespace Glika.Summoners
         public static bool EquipEquipment(string creatureId, string itemId)
         {
             EnsureLoaded();
-            if (string.IsNullOrEmpty(creatureId) || EquipmentCatalog.Get(itemId) == null) return false;
+            if (!IsKnownCreature(creatureId) || EquipmentCatalog.Get(itemId) == null) return false;
             var alreadyEquipped = Array.Find(current.EquippedItems, x => x != null && x.CreatureId == creatureId);
             if (alreadyEquipped != null && alreadyEquipped.ItemId == itemId) return true;
             var otherOwner = Array.Find(current.EquippedItems, x => x != null && x.CreatureId != creatureId && x.ItemId == itemId);
