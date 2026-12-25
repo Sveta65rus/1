@@ -234,6 +234,8 @@ check("MATRIX PULSE" in source and "round % 3 == 0" in source,
       "Campaign bosses unleash a periodic special attack every third round")
 check("BossAbilityPrimed" in source and "BRACE FOR IMPACT!" in source and "round % 3 == 2" in source,
       "Boss signature attacks are telegraphed one round before they resolve")
+check("if (bossTurn && active.BossAbilityPrimed)" in source and "Resolve the warned attack on the boss's next actual turn" in source,
+      "Boss signature attacks resolve on the next boss turn even after stun or freeze delays")
 check("INFERNO WAVE" in source and "ANCIENT REGENERATION" in source and "MATRIX SOVEREIGN" in source,
       "Each campaign boss has a distinct special ability")
 check("VERDANT RENEWAL" in source and "STONE AEGIS" in source and "BurnTurns=3" in source and "FreezeTurns=2" in source,
