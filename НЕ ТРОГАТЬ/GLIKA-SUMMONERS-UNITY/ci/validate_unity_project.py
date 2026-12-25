@@ -385,8 +385,20 @@ check("EquipEquipment" in progress_text and "GetEquippedEquipment" in progress_t
 check("GetEquippedEquipment(spec.Name)" in source and "equipment.Health" in source and "equipment.Attack" in source,
       "Equipped gear affects guardian battle attributes")
 
-check("SaveVersion = 2" in progress_text and "GoldBalance" in progress_text,
-      "Campaign save migrates to a persisted spendable gold balance")
+check("SaveVersion = 3" in progress_text and "GoldBalance" in progress_text and
+      "loaded.SaveVersion == 2" in progress_text and "loaded.SaveVersion = 3" in progress_text,
+      "Campaign save migrates to version 3 while preserving older spendable gold balances")
+check("CreatureHealthData" in progress_text and "GetCreatureHealthPermille" in progress_text and
+      "Mathf.CeilToInt(maxHp[i] * 0.25f)" in progress_text,
+      "Party health persists between stages with 25 percent max-HP recovery and defaults old saves to full health")
+check("partyIds, partyHp, partyMaxHp" in source and
+      "CampaignProgress.GetCreatureHealthPermille(spec.Name)" in source,
+      "Battle records and restores each guardian's partially recovered health across stages")
+check("x.Hp < x.MaxHp" in source and "VERDANT RENEWAL IS UNNECESSARY" in source and
+      "BRUM'S STONE AEGIS IS AT MAXIMUM CAPACITY" in source and "RefreshHud();\n                        return;" in source,
+      "SHIP and BRUM do not consume turns or cooldowns when their skills cannot improve the party")
+check("0.05f" in source and "(isBoss ? 2.3f : 1f)" in source and "(isBoss ? 1.45f : 1f)" in source,
+      "Challenging mode modestly increases enemy stage scaling and boss durability and damage")
 check("PurchaseEquipment" in progress_text and "EquipEquipment" in progress_text,
       "Equipment can be purchased and equipped through campaign progress")
 check("GetEquippedEquipment(spec.Name)" in source,

@@ -12,6 +12,13 @@ namespace Glika.Summoners
     }
 
     [Serializable]
+    public sealed class CreatureHealthData
+    {
+        public string CreatureId;
+        public int HealthPermille;
+    }
+
+    [Serializable]
     public sealed class InventoryItemData { public string ItemId; public int Quantity; }
 
     [Serializable]
@@ -20,7 +27,7 @@ namespace Glika.Summoners
     [Serializable]
     public sealed class CampaignSaveData
     {
-        public int SaveVersion = 2;
+        public int SaveVersion = 3;
         public int GoldBalance;
         public InventoryItemData[] Inventory = Array.Empty<InventoryItemData>();
         public EquippedItemData[] EquippedItems = Array.Empty<EquippedItemData>();
@@ -30,6 +37,7 @@ namespace Glika.Summoners
         public int TotalGoldEarned;
         public int TotalExperienceEarned;
         public CreatureProgressData[] CreatureProgress = Array.Empty<CreatureProgressData>();
+        public CreatureHealthData[] CreatureHealth = Array.Empty<CreatureHealthData>();
     }
 
     public static class CampaignProgress
@@ -51,6 +59,12 @@ namespace Glika.Summoners
 
         public static bool RecordVictory(int stageNumber, int goldEarned, int experienceEarned)
         {
+            return RecordVictory(stageNumber, goldEarned, experienceEarned, null, null, null);
+        }
+
+        public static bool RecordVictory(int stageNumber, int goldEarned, int experienceEarned,
+            string[] creatureIds, int[] currentHp, int[] maxHp)
+        {
             EnsureLoaded();
             if (stageNumber < 1 || stageNumber > CampaignCatalog.StageCount ||
                 !IsStageUnlocked(stageNumber))
@@ -68,10 +82,27 @@ namespace Glika.Summoners
                 current.TotalExperienceEarned = SaturatingAdd(current.TotalExperienceEarned, experienceEarned);
                 AwardCreatureExperience(experienceEarned);
             }
+            UpdatePartyHealthAfterVictory(creatureIds, currentHp, maxHp);
             if (Save()) return true;
 
             current = JsonUtility.FromJson<CampaignSaveData>(previousJson) ?? new CampaignSaveData();
             return false;
+        }
+
+        private static void UpdatePartyHealthAfterVictory(string[] creatureIds, int[] currentHp, int[] maxHp)
+        {
+            if (creatureIds == null || currentHp == null || maxHp == null ||
+                creatureIds.Length != currentHp.Length || creatureIds.Length != maxHp.Length) return;
+
+            var health = new System.Collections.Generic.List<CreatureHealthData>();
+            for (int i = 0; i < creatureIds.Length; i++)
+            {
+                if (!IsKnownCreature(creatureIds[i]) || maxHp[i] <= 0) continue;
+                int recoveredHp = Mathf.Min(maxHp[i], Mathf.Max(0, currentHp[i]) + Mathf.CeilToInt(maxHp[i] * 0.25f));
+                int healthPermille = Mathf.Clamp(Mathf.RoundToInt(recoveredHp * 1000f / maxHp[i]), 0, 1000);
+                health.Add(new CreatureHealthData { CreatureId = creatureIds[i], HealthPermille = healthPermille });
+            }
+            if (health.Count > 0) current.CreatureHealth = health.ToArray();
         }
 
         public static void ResetProgress()
@@ -162,9 +193,15 @@ namespace Glika.Summoners
                 loaded.GoldBalance = Mathf.Max(0, loaded.TotalGoldEarned);
                 loaded.SaveVersion = 2;
             }
-            if (loaded.SaveVersion != 2) return;
+            if (loaded.SaveVersion == 2)
+            {
+                loaded.CreatureHealth = Array.Empty<CreatureHealthData>();
+                loaded.SaveVersion = 3;
+            }
+            if (loaded.SaveVersion != 3) return;
             if (loaded.Inventory == null) loaded.Inventory = Array.Empty<InventoryItemData>();
             if (loaded.EquippedItems == null) loaded.EquippedItems = Array.Empty<EquippedItemData>();
+            if (loaded.CreatureHealth == null) loaded.CreatureHealth = Array.Empty<CreatureHealthData>();
             loaded.HighestUnlockedStage = Mathf.Clamp(loaded.HighestUnlockedStage, 1, CampaignCatalog.StageCount);
             loaded.HighestCompletedStage = Mathf.Clamp(loaded.HighestCompletedStage, 0, CampaignCatalog.StageCount);
             loaded.TotalVictories = Mathf.Max(0, loaded.TotalVictories);
@@ -232,6 +269,17 @@ namespace Glika.Summoners
             foreach (var pair in creatureExperience)
                 progress.Add(new CreatureProgressData { CreatureId = pair.Key, Experience = (int)pair.Value });
             data.CreatureProgress = progress.ToArray();
+
+            var savedHealth = new System.Collections.Generic.List<CreatureHealthData>();
+            var usedHealth = new System.Collections.Generic.HashSet<string>();
+            foreach (var entry in data.CreatureHealth ?? Array.Empty<CreatureHealthData>())
+            {
+                if (entry == null || !validCreatures.Contains(entry.CreatureId) || usedHealth.Contains(entry.CreatureId)) continue;
+                entry.HealthPermille = Mathf.Clamp(entry.HealthPermille, 0, 1000);
+                usedHealth.Add(entry.CreatureId);
+                savedHealth.Add(entry);
+            }
+            data.CreatureHealth = savedHealth.ToArray();
         }
 
         private static CampaignSaveData TryReadSave(string path)
@@ -240,7 +288,7 @@ namespace Glika.Summoners
             {
                 if (!File.Exists(path)) return null;
                 var loaded = JsonUtility.FromJson<CampaignSaveData>(File.ReadAllText(path));
-                if (loaded == null || (loaded.SaveVersion != 1 && loaded.SaveVersion != 2))
+                if (loaded == null || (loaded.SaveVersion != 1 && loaded.SaveVersion != 2 && loaded.SaveVersion != 3))
                     return null;
                 return loaded;
             }
@@ -319,6 +367,14 @@ namespace Glika.Summoners
             EnsureLoaded();
             var entry = Array.Find(current.EquippedItems, x => x != null && x.CreatureId == creatureId);
             return entry == null ? null : EquipmentCatalog.Get(entry.ItemId);
+        }
+
+        public static int GetCreatureHealthPermille(string creatureId)
+        {
+            EnsureLoaded();
+            if (string.IsNullOrEmpty(creatureId)) return 1000;
+            var entry = Array.Find(current.CreatureHealth, x => x != null && x.CreatureId == creatureId);
+            return entry == null ? 1000 : Mathf.Clamp(entry.HealthPermille, 0, 1000);
         }
 
         public static int GetCreatureExperience(string creatureId)

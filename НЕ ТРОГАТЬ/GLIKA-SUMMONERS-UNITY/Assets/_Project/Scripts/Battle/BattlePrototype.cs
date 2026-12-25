@@ -299,17 +299,19 @@ namespace Glika.Summoners
                           lane == currentStage.EnemyIds.Length - 1;
             string displayName = isBoss ? currentStage.BossId : spec.Name;
             float stageScale = !ally && currentStage != null
-                ? 1f + (currentStage.StageNumber - 1) * 0.045f
+                ? 1f + (currentStage.StageNumber - 1) * 0.05f
                 : 1f;
             int creatureLevel = ally ? CampaignProgress.GetCreatureLevel(spec.Name) : 1;
             float growth = ally ? 1f + (creatureLevel - 1) * 0.035f : 1f;
             EquipmentDefinition equipment = ally ? CampaignProgress.GetEquippedEquipment(spec.Name) : null;
-            int maxHp = Mathf.RoundToInt(spec.Hp * growth * stageScale * (isBoss ? 2.2f : 1f)) + (equipment == null ? 0 : equipment.Health);
+            int maxHp = Mathf.RoundToInt(spec.Hp * growth * stageScale * (isBoss ? 2.3f : 1f)) + (equipment == null ? 0 : equipment.Health);
             string combatElement = isBoss ? BossElement(currentStage.BossId) : spec.Element;
             var unit=new Combatant{Name=displayName,Element=combatElement,MaxHp=maxHp,Hp=maxHp,
-                Attack=Mathf.RoundToInt(spec.Attack * growth * stageScale * (isBoss ? 1.4f : 1f)) + (equipment == null ? 0 : equipment.Attack),
+                Attack=Mathf.RoundToInt(spec.Attack * growth * stageScale * (isBoss ? 1.45f : 1f)) + (equipment == null ? 0 : equipment.Attack),
                 Defense=Mathf.RoundToInt(spec.Defense * growth * stageScale * (isBoss ? 1.25f : 1f)) + (equipment == null ? 0 : equipment.Defense),
                 Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),IsAlly=ally,Lane=lane};
+            if (ally)
+                unit.Hp = Mathf.Clamp(Mathf.RoundToInt(maxHp * CampaignProgress.GetCreatureHealthPermille(spec.Name) / 1000f), 1, maxHp);
             var root=new GameObject(displayName);
             if (isBoss) root.transform.localScale = Vector3.one * 1.35f;
             root.transform.position=new Vector3(ally?-4.5f:4.5f,.05f,(lane-2)*1.5f);
@@ -517,8 +519,12 @@ namespace Glika.Summoners
                         x => CampaignProgress.GetCreatureLevel(x.Name));
                     bool firstClear = currentStage != null &&
                                       currentStage.StageNumber > CampaignProgress.HighestCompletedStage;
-                    bool saved = currentStage != null &&
-                                 CampaignProgress.RecordVictory(currentStage.StageNumber, currentStage.GoldReward, currentStage.ExperienceReward);
+                    string[] partyIds = allies.Select(x => x.Name).ToArray();
+                    int[] partyHp = allies.Select(x => x.Hp).ToArray();
+                    int[] partyMaxHp = allies.Select(x => x.MaxHp).ToArray();
+                    bool saved = currentStage != null && CampaignProgress.RecordVictory(
+                        currentStage.StageNumber, currentStage.GoldReward, currentStage.ExperienceReward,
+                        partyIds, partyHp, partyMaxHp);
                     statusText.text=saved?"VICTORY  //  "+currentStage.Title.ToUpperInvariant():"VICTORY";
                     if (saved)
                     {
@@ -687,8 +693,15 @@ namespace Glika.Summoners
                 int power=active.Attack*2;
                 if(active.Name=="SHIP")
                 {
-                    var wounded=allies.Where(x=>x.Alive).OrderBy(x=>(float)x.Hp/x.MaxHp).First();
-                    int restored=Mathf.Min(45,wounded.MaxHp-wounded.Hp);
+                    var wounded=allies.Where(x=>x.Alive && x.Hp < x.MaxHp)
+                        .OrderBy(x=>(float)x.Hp/x.MaxHp).FirstOrDefault();
+                    if (wounded == null)
+                    {
+                        WriteLog("VERDANT RENEWAL IS UNNECESSARY — ALL LIVING GUARDIANS ARE AT FULL HEALTH.");
+                        RefreshHud();
+                        return;
+                    }
+                    int restored=Mathf.Min(40,wounded.MaxHp-wounded.Hp);
                     wounded.Hp+=restored;UpdateHealthBar(wounded);
                     SpawnRecoveryNumber(visuals[wounded].transform.position + Vector3.up * 1.8f, "+" + restored + " HP", new Color(.3f,1f,.48f));
                     SpawnImpact(visuals[wounded].transform.position,new Color(.2f,1f,.48f));
@@ -707,7 +720,11 @@ namespace Glika.Summoners
                         WriteLog("BRUM raises STONE AEGIS: +" + shieldGained + " shield (" + active.Shield + "/" + shieldCap + ").");
                     }
                     else
+                    {
                         WriteLog("BRUM'S STONE AEGIS IS AT MAXIMUM CAPACITY (" + shieldCap + ").");
+                        RefreshHud();
+                        return;
+                    }
                 }
                 else if(target!=null)
                 {
