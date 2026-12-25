@@ -179,6 +179,14 @@ check('string backupPath = path + ".bak"' in progress_text and "TryReadSave(back
       "Campaign save keeps a backup and recovers when the primary JSON save is damaged")
 check("File.Copy(temporaryPath, path, true)" in progress_text and "File.Copy(backupPath, path, true)" in progress_text,
       "Campaign save uses a compatible replacement fallback and restores recovered backups")
+check("NormalizeSaveData(loaded)" in progress_text and "private static void NormalizeSaveData(CampaignSaveData data)" in progress_text,
+      "Loaded campaign saves are normalized before gameplay systems consume them")
+check("validItems.Contains(entry.ItemId)" in progress_text and "validCreatures.Contains(entry.CreatureId)" in progress_text,
+      "Save normalization rejects unknown equipment and guardian IDs")
+check("quantities.TryGetValue(entry.ItemId" in progress_text and "creatureExperience.TryGetValue(entry.CreatureId" in progress_text,
+      "Duplicate inventory and guardian XP rows are safely aggregated")
+check("usedCreatures.Contains(entry.CreatureId)" in progress_text and "usedItems.Contains(entry.ItemId)" in progress_text,
+      "Save normalization prevents duplicate guardian slots and duplicate unique equipment ownership")
 check("CampaignCatalog.GetStage" in source and "currentStage.EnemyIds" in source,
       "Battle loads the current campaign stage and its enemy lineup")
 check("CampaignProgress.RecordVictory" in source and "currentStage.GoldReward" in source and "currentStage.ExperienceReward" in source,
