@@ -149,12 +149,12 @@ check(all(boss in catalog_text for boss in ("CINDER_ALPHA", "MOSSHEART_COLOSSUS"
       "Three campaign boss encounters are defined")
 
 # Validate campaign references against the combat roster, not just string presence.
-enemy_roster_match = re.search(r"EnemyRoster\\s*=\\s*\\{(.*?)\\n\\s*\\};", source, re.S)
-enemy_ids = set(re.findall(r'new CreatureSpec\\("([^"]+)"', enemy_roster_match.group(1))) if enemy_roster_match else set()
+enemy_roster_match = re.search(r"EnemyRoster\s*=\s*\{(.*?)\n\s*\};", source, re.S)
+enemy_ids = set(re.findall(r'new CreatureSpec\("([^"]+)"', enemy_roster_match.group(1))) if enemy_roster_match else set()
 check(enemy_roster_match is not None and enemy_ids == {"CINDER", "MOSS", "BASALT", "GLACIER", "SPARK"},
       "Campaign enemy roster contains exactly the five supported enemy IDs")
 stage_matches = re.findall(
-    r'Stage\\((\\d+),\\s*"[^"]+",\\s*"[^"]+",\\s*new\\[\\]\\s*\\{([^}]*)\\},\\s*(true|false),\\s*"([^"]*)"',
+    r'Stage\((\d+),\s*"[^"]+",\s*"[^"]+",\s*new\[\]\s*\{([^}]*)\},\s*(true|false),\s*"([^"]*)"',
     catalog_text, re.S)
 stage_numbers = [int(match[0]) for match in stage_matches]
 check(len(stage_matches) == 15 and stage_numbers == list(range(1, 16)),
