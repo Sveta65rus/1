@@ -272,6 +272,9 @@ check("Frozen Crystal Spire" in source and "Deepwood Canopy" in source and "Emer
       "Campaign chapters load distinct frozen, deepwood and emerald battlefield landmarks")
 check("currentStage.ArenaId" in source and "frozen_ruins" in source and "deepwood" in source,
       "Battle arena palette and atmosphere follow the selected stage region")
+check("private Transform arenaRoot" in source and "existingObjects" in source and
+      "BuildArena();\n            BuildCamera();" in source,
+      "Changing the selected campaign stage rebuilds the matching arena and camera theme")
 check('string.Join("\\n", lines)' in source,
       "Guardian codex renders entries on separate readable lines")
 
