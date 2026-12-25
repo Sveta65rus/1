@@ -5,7 +5,7 @@
 - Living units enter a shared turn queue ordered by Speed, highest first.
 - When the queue is empty, the next round is created.
 - A player turn permits one action: Attack, Skill or Defend.
-- Enemy AI prefers a low-health-ratio guardian and adds priority when it has elemental advantage.
+- Enemy AI uses distinct roles: CINDER pressures vulnerable targets, MOSS heals a wounded enemy, BASALT builds a capped shield, GLACIER freezes a target and SPARK stuns a target. Support and control actions have individual cooldowns.
 - Defeated units no longer receive turns. Battle ends when either side has no living units.
 
 ## Damage, defence and affinity
@@ -18,10 +18,11 @@
 
 ## Guardian signature skills
 - **IGNIS — INFERNO CLAW:** deals twice its Attack as skill power and applies 10 burn damage for three affected turns if the target survives.
-- **SHIP — VERDANT RENEWAL:** restores up to 45 HP to the living ally with the lowest HP ratio. Does not require an enemy target.
-- **BRUM — STONE AEGIS:** grants itself 55 shield points. Does not require an enemy target.
-- **FROST — GLACIAL LOCK:** deals twice its Attack as skill power and freezes a surviving target for two skipped turns.
+- **SHIP — VERDANT RENEWAL:** restores up to 40 HP to the living ally with the lowest HP ratio. It cannot be used when every living ally is at full health and does not require an enemy target.
+- **BRUM — STONE AEGIS:** adds up to 55 shield points, with total shield capped at 50% of BRUM's maximum HP. It cannot be used when the shield is already full.
+- **FROST — GLACIAL LOCK:** deals twice its Attack as skill power and freezes a surviving target for one skipped turn.
 - **VOLT — CHAIN LIGHTNING:** deals twice its Attack to the selected/first living enemy, then half skill power to another living enemy; surviving targets can be stunned for one turn.
+- Bosses resist repeated control: after a successful freeze or stun, a boss cannot be controlled again until its next boss turn has passed.
 
 All guardian skills have a three-turn cooldown measured on the owner's turns. The action button displays the skill name and remaining cooldown.
 
@@ -32,13 +33,14 @@ All guardian skills have a three-turn cooldown measured on the owner's turns. Th
 - Floating numbers show damage, healing and shield gains.
 
 ## Boss encounters
-- **CINDER_ALPHA — INFERNO WAVE:** damages all living guardians and applies burn to survivors.
-- **MOSSHEART_COLOSSUS — ANCIENT REGENERATION:** restores a portion of missing HP to surviving enemies.
-- **MATRIX_SOVEREIGN — MATRIX PULSE:** damages all living guardians and stuns survivors.
+- **CINDER_ALPHA — INFERNO WAVE:** damages all living guardians and applies burn to survivors. Damage increases in phase two.
+- **MOSSHEART_COLOSSUS — ANCIENT REGENERATION:** restores a portion of missing HP to surviving enemies; the restored fraction increases in phase two.
+- **MATRIX_SOVEREIGN — MATRIX PULSE:** damages all living guardians and stuns survivors. Damage increases in phase two.
+- Every boss enters phase two at or below 50% HP, gains 15% Attack and announces the phase transition.
 - Bosses announce and visually telegraph their signature ability one round before it resolves; the ability then triggers on the next scheduled boss turn at the third-round cadence.
 
 ## Difficulty and visual feedback
-- Enemy HP, Attack and Defense scale by 4.5% per stage number after stage 1; boss multipliers apply on top.
+- Enemy HP, Attack and Defense use a rising stage curve: `1 + 0.04 × (stage − 1) + 0.0008 × (stage − 1)²`; boss multipliers apply on top.
 - Guardian level growth is 3.5% per level after level 1 to HP, Attack and Defense.
 - Visual feedback includes procedural strike lunge, hit reaction, idle motion, elemental impact and floating combat numbers.
 - Region themes are selected from the stage's arena ID.
@@ -46,5 +48,5 @@ All guardian skills have a three-turn cooldown measured on the owner's turns. Th
 ## Prototype limitations
 - Numerical values are implementation values, not playtest-balanced final values.
 - Primitive-based models and arenas are placeholders for final authored assets.
-- Boss abilities currently trigger on a round cadence; dedicated telegraphs and multi-phase behavior are not implemented.
-- GitLab CI validates C# syntax and source assertions, not Unity compilation or runtime behavior.
+- Boss abilities use a telegraphed round cadence and a 50%-HP second phase; dedicated boss-specific phase models and authored animations remain future work.
+- GitHub Actions performs static project validation and C# syntax parsing, then attempts a Unity Android build; only a successful Unity build confirms compilation.
