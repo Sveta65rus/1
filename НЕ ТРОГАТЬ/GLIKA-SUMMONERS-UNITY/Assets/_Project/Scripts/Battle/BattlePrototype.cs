@@ -21,6 +21,8 @@ namespace Glika.Summoners
         private Button collectionButton, collectionCloseButton;
         private Button pauseButton, resumeButton, returnToCampaignButton;
         private GameObject pausePanel;
+        private RectTransform safeAreaRoot;
+        private Rect lastSafeArea = new Rect(-1f, -1f, -1f, -1f);
         private bool paused;
         private Text collectionText, stageInfoText;
         private readonly List<Button> shopItemButtons = new List<Button>();
@@ -65,6 +67,23 @@ namespace Glika.Summoners
             public bool IsAlly, Defending, BossAbilityPrimed;
             public int Lane;
             public bool Alive => Hp > 0;
+        }
+
+        private void Update()
+        {
+            if (safeAreaRoot != null && Screen.safeArea != lastSafeArea)
+                ApplySafeArea();
+        }
+
+        private void ApplySafeArea()
+        {
+            if (Screen.width <= 0 || Screen.height <= 0) return;
+            Rect area = Screen.safeArea;
+            lastSafeArea = area;
+            safeAreaRoot.anchorMin = new Vector2(area.xMin / Screen.width, area.yMin / Screen.height);
+            safeAreaRoot.anchorMax = new Vector2(area.xMax / Screen.width, area.yMax / Screen.height);
+            safeAreaRoot.offsetMin = Vector2.zero;
+            safeAreaRoot.offsetMax = Vector2.zero;
         }
 
         private void Start()
@@ -353,16 +372,20 @@ namespace Glika.Summoners
             var canvas=go.AddComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;
             var scaler=go.AddComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution=new Vector2(1920,1080);go.AddComponent<GraphicRaycaster>();
+            var safeAreaObject = new GameObject("Safe Area");
+            safeAreaObject.transform.SetParent(canvas.transform, false);
+            safeAreaRoot = safeAreaObject.AddComponent<RectTransform>();
+            ApplySafeArea();
             var es=new GameObject("EventSystem");es.AddComponent<UnityEngine.EventSystems.EventSystem>();
             es.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
-            statusText=MakeText(canvas.transform,"GLIKA  //  SUMMONERS",new Vector2(0,1),new Vector2(0,1),new Vector2(38,-28),30,TextAnchor.UpperLeft,new Color(.3f,1,.65f));
+            statusText=MakeText(safeAreaRoot,"GLIKA  //  SUMMONERS",new Vector2(0,1),new Vector2(0,1),new Vector2(38,-28),30,TextAnchor.UpperLeft,new Color(.3f,1,.65f));
             turnText=MakeText(canvas.transform,"ROUND 1",new Vector2(1,1),new Vector2(1,1),new Vector2(-38,-28),24,TextAnchor.UpperRight,Color.white);
             stageInfoText=MakeText(canvas.transform,"",Vector2.zero,Vector2.zero,new Vector2(38,150),20,TextAnchor.UpperLeft,new Color(.72f,1f,.82f));
             stageInfoText.rectTransform.sizeDelta=new Vector2(820,150);
-            MakeButton(canvas.transform,"PAUSE",new Vector2(.50f,.92f),new Vector2(150,54),PauseBattle,out pauseButton);
+            MakeButton(safeAreaRoot,"PAUSE",new Vector2(.50f,.92f),new Vector2(150,54),PauseBattle,out pauseButton);
             pauseButton.gameObject.SetActive(false);
             pausePanel=new GameObject("Pause Overlay");
-            pausePanel.transform.SetParent(canvas.transform,false);
+            pausePanel.transform.SetParent(safeAreaRoot,false);
             var pauseRect=pausePanel.AddComponent<RectTransform>();
             pauseRect.anchorMin=new Vector2(.5f,.5f);pauseRect.anchorMax=new Vector2(.5f,.5f);
             pauseRect.pivot=new Vector2(.5f,.5f);pauseRect.anchoredPosition=Vector2.zero;
