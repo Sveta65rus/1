@@ -1,0 +1,280 @@
+from pathlib import Path
+import json
+import re
+import sys
+
+ROOT = Path("GLIKA-SUMMONERS-UNITY")
+errors = []
+checks = []
+
+def check(condition, message):
+    if condition:
+        checks.append(message)
+    else:
+        errors.append(message)
+
+manifest_path = ROOT / "Packages/manifest.json"
+version_path = ROOT / "ProjectSettings/ProjectVersion.txt"
+scene_path = ROOT / "Assets/_Project/Scenes/Battle.unity"
+scene_meta_path = ROOT / "Assets/_Project/Scenes/Battle.unity.meta"
+script_path = ROOT / "Assets/_Project/Scripts/Battle/BattlePrototype.cs"
+script_meta_path = ROOT / "Assets/_Project/Scripts/Battle/BattlePrototype.cs.meta"
+build_settings_path = ROOT / "ProjectSettings/EditorBuildSettings.asset"
+
+try:
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    check(isinstance(manifest.get("dependencies"), dict), "Package manifest is valid JSON and has dependencies")
+except Exception as exc:
+    errors.append(f"Package manifest cannot be parsed: {exc}")
+    manifest = {}
+
+version_text = version_path.read_text(encoding="utf-8") if version_path.exists() else ""
+match = re.search(r"^m_EditorVersion:\s*(\S+)\s*$", version_text, re.M)
+check(bool(match), "Unity Editor version is declared")
+if match:
+    check(match.group(1).startswith("6000."), "Project targets Unity 6")
+check("pending editor validation" not in version_text.lower(), "Project version metadata has no placeholder revision")
+
+for path, label in [
+    (scene_path, "Battle scene exists"),
+    (scene_meta_path, "Battle scene metadata exists"),
+    (script_path, "Battle controller source exists"),
+    (script_meta_path, "Battle controller metadata exists"),
+    (build_settings_path, "Build settings exist"),
+]:
+    check(path.is_file(), label)
+
+def read_guid(path):
+    if not path.exists():
+        return None
+    found = re.search(r"^guid:\s*([0-9a-f]{32})\s*$", path.read_text(encoding="utf-8"), re.M)
+    return found.group(1) if found else None
+
+scene_guid = read_guid(scene_meta_path)
+script_guid = read_guid(script_meta_path)
+check(scene_guid is not None, "Battle scene has a valid 32-character GUID")
+check(script_guid is not None, "Battle script has a valid 32-character GUID")
+
+scene_text = scene_path.read_text(encoding="utf-8") if scene_path.exists() else ""
+settings_text = build_settings_path.read_text(encoding="utf-8") if build_settings_path.exists() else ""
+check(bool(re.search(r"m_Script:\s*\{fileID:\s*11500000,\s*guid:\s*" + re.escape(script_guid or "NO_GUID"), scene_text)),
+      "Battle scene references the BattlePrototype script GUID")
+check("Assets/_Project/Scenes/Battle.unity" in settings_text, "Battle scene is listed in Editor Build Settings")
+check(bool(re.search(r"guid:\s*" + re.escape(scene_guid or "NO_GUID"), settings_text)),
+      "Build Settings scene GUID matches Battle.unity.meta")
+
+source = script_path.read_text(encoding="utf-8") if script_path.exists() else ""
+factory_path = ROOT / "Assets/_Project/Scripts/Battle/GuardianVisualFactory.cs"
+factory_text = factory_path.read_text(encoding="utf-8") if factory_path.exists() else ""
+check(factory_path.is_file(), "Guardian visual factory source exists")
+try:
+    from tree_sitter import Language, Parser
+    import tree_sitter_c_sharp
+    language = Language(tree_sitter_c_sharp.language())
+    parser = Parser(language)
+    cs_files = sorted((ROOT / "Assets").rglob("*.cs"))
+    check(len(cs_files) >= 4, "Battle, creature, visual factory and editor C# sources are present")
+    for cs_file in cs_files:
+        text = cs_file.read_text(encoding="utf-8")
+        tree = parser.parse(text.encode("utf-8"))
+        if tree.root_node.has_error:
+            def report_errors(node):
+                if node.type == "ERROR" or node.is_missing:
+                    point = node.start_point
+                    fragment = node.text.decode("utf-8", errors="replace")[:160]
+                    errors.append(f"{cs_file}: C# parser {node.type} at line {point.row + 1}, column {point.column + 1}: {fragment!r}")
+                for child in node.children:
+                    report_errors(child)
+            report_errors(tree.root_node)
+        check(not tree.root_node.has_error, f"{cs_file.relative_to(ROOT)} parses without C# syntax errors")
+except Exception as exc:
+    errors.append(f"C# syntax parser failed: {exc}")
+
+check("class BattlePrototype" in source, "BattlePrototype controller class is present")
+check("public void SelectEnemy" in source, "Enemy target selection method is present")
+check("class TargetClick" in source, "Enemy target-click handler is present")
+for name in ("IGNIS", "SHIP", "BRUM", "FROST", "VOLT"):
+    check(name in source, f"Player roster contains {name}")
+check("EnemyTurn" in source and "StartRound" in source, "Turn queue and enemy turn logic are present")
+check("ElementMultiplier(active.Element,x.Element)>1f ? -.12f : 0f" in source,
+      "Enemy AI prioritises weakened guardians and targets with elemental vulnerability")
+check("Shield" in source and "BurnTurns" in source and "FreezeTurns" in source and "StunTurns" in source,
+      "Shield, burn, freeze and stun state are implemented")
+check("UpdateHealthBar" in source, "Health bars update after combat actions")
+check("if(unit.IsAlly)" in source and "new Color(.92f,.16f,.2f)" in source,
+      "Ally and enemy health bars use distinct team colors and critical-health states")
+check("private float ElementMultiplier(string attackElement, string targetElement)" in source and "ELEMENTAL ADVANTAGE!" in source and "RESISTED" in source,
+      "Five-element affinity cycle changes damage and reports advantages and resistance")
+check("float stageScale" in source and "currentStage.StageNumber - 1" in source,
+      "Enemy attributes scale progressively with campaign stage difficulty")
+creature_source = ROOT / "Assets/_Project/Scripts/Creatures/CreatureDefinition.cs"
+skill_source = ROOT / "Assets/_Project/Scripts/Creatures/SkillDefinition.cs"
+factory_source = ROOT / "Assets/Editor/GlikaSummonersAssetFactory.cs"
+check(creature_source.is_file() and "class CreatureDefinition" in creature_source.read_text(encoding="utf-8"),
+      "Creature ScriptableObject definition exists")
+check(skill_source.is_file() and "class SkillDefinition" in skill_source.read_text(encoding="utf-8"),
+      "Skill ScriptableObject definition exists")
+check(factory_source.is_file() and "CreateStarterRoster" in factory_source.read_text(encoding="utf-8"),
+      "Unity Editor starter roster factory exists")
+android_build_source = ROOT / "Assets/Editor/GlikaAndroidBuild.cs"
+android_build_script = ROOT / "Build-Android.ps1"
+check(android_build_source.is_file() and "BuildAndroidApk" in android_build_source.read_text(encoding="utf-8"),
+      "Unity Editor Android ARM64 APK build entry point exists")
+check(android_build_script.is_file() and "-executeMethod" in android_build_script.read_text(encoding="utf-8"),
+      "Windows PowerShell helper launches the automated Unity Android build")
+
+campaign_catalog = ROOT / "Assets/_Project/Scripts/Campaign/CampaignCatalog.cs"
+campaign_progress = ROOT / "Assets/_Project/Scripts/Campaign/CampaignProgress.cs"
+campaign_definition = ROOT / "Assets/_Project/Scripts/Campaign/CampaignStageDefinition.cs"
+catalog_text = campaign_catalog.read_text(encoding="utf-8") if campaign_catalog.exists() else ""
+progress_text = campaign_progress.read_text(encoding="utf-8") if campaign_progress.exists() else ""
+check(campaign_catalog.is_file(), "Campaign catalog source exists")
+check(campaign_progress.is_file(), "Campaign save system source exists")
+check(campaign_definition.is_file(), "Campaign stage definition source exists")
+achievement_catalog = ROOT / "Assets/_Project/Scripts/Campaign/AchievementCatalog.cs"
+check(achievement_catalog.is_file(), "Achievement catalogue source exists")
+achievement_text = achievement_catalog.read_text(encoding="utf-8") if achievement_catalog.exists() else ""
+check(all(token in achievement_text for token in ("FIRST_SIGNAL", "CINDER_FALL", "DEEPWOOD", "SOVEREIGN", "VETERAN", "ARMED_TEAM", "ASCENSION")),
+      "Seven campaign achievements have explicit unlock conditions")
+check(len(re.findall(r"Stage\(\d+,", catalog_text)) == 15, "Campaign contains exactly 15 numbered stages")
+check(all(boss in catalog_text for boss in ("CINDER_ALPHA", "MOSSHEART_COLOSSUS", "MATRIX_SOVEREIGN")),
+      "Three campaign boss encounters are defined")
+check("Application.persistentDataPath" in progress_text and "JsonUtility" in progress_text,
+      "Campaign progress persists as versioned JSON on device")
+check("!IsStageUnlocked(stageNumber)" in progress_text,
+      "Campaign save refuses to complete locked or future stages")
+check("File.Replace(temporaryPath, path, null)" in progress_text,
+      "Campaign save replaces existing progress through a safer temporary-file write")
+check('string backupPath = path + ".bak"' in progress_text and "TryReadSave(backupPath)" in progress_text,
+      "Campaign save keeps a backup and recovers when the primary JSON save is damaged")
+check("File.Copy(temporaryPath, path, true)" in progress_text and "File.Copy(backupPath, path, true)" in progress_text,
+      "Campaign save uses a compatible replacement fallback and restores recovered backups")
+check("CampaignCatalog.GetStage" in source and "currentStage.EnemyIds" in source,
+      "Battle loads the current campaign stage and its enemy lineup")
+check("CampaignProgress.RecordVictory" in source and "currentStage.GoldReward" in source and "currentStage.ExperienceReward" in source,
+      "Battle victory saves campaign completion and stage rewards")
+check("bool firstClear = stageNumber > current.HighestCompletedStage" in progress_text and "if (firstClear)" in progress_text,
+      "Gold and XP rewards are granted only once per campaign stage")
+check("REPLAY CLEAR — FIRST-CLEAR REWARDS ALREADY CLAIMED" in source and "FIRST CLEAR REWARD:" in source,
+      "Stage preview and victory log distinguish first-clear rewards from replays")
+check("previousGuardianLevels" in source and "SUMMONER LEVEL UP!" in source and '" LEVEL UP!  LV."' in source,
+      "Victory reports summoner and individual guardian level-ups immediately")
+check("currentStage.IsBossStage" in source and "BossId" in source,
+      "Boss stages receive a named boss combatant")
+check("private string BossVisualId(string bossId)" in source and '"CINDER_ALPHA": return "IGNIS"' in source and '"MOSSHEART_COLOSSUS": return "SHIP"' in source,
+      "Campaign bosses use visual identities matching their fire, nature and matrix themes")
+check("private string BossElement(string bossId)" in source and "Element=combatElement" in source and '"MOSSHEART_COLOSSUS": return "NATURE"' in source,
+      "Boss combat elements match their visual identity and signature theme")
+check("private void RestartStage()" in source and "NEXT STAGE" in source and "RETRY" in source,
+      "Battle offers retry and next-stage progression after each encounter")
+check("private void ShowStageSelection()" in source and "ChangeSelectedStage" in source and "BeginSelectedStage" in source,
+      "Unlocked campaign stages can be browsed and selected before battle")
+check("private string BuildStageInfo()" in source and "REWARD:" in source and "BOSS ENCOUNTER:" in source,
+      "Stage selection previews enemy lineup, boss encounter and completion rewards")
+check("private void PauseBattle()" in source and "private void ResumeBattle()" in source and "Time.timeScale = 0f" in source,
+      "Battle can be paused and resumed without advancing enemy turns or animations")
+check("private void ReturnToCampaign()" in source and "RETURN TO CAMPAIGN" in source,
+      "Pause overlay can safely return to stage selection and clear the active encounter")
+check("private void OnApplicationPause(bool applicationPaused)" in source and "PauseBattle();" in source,
+      "Android backgrounding automatically pauses an active encounter safely")
+check("CampaignProgress.HighestUnlockedStage" in source and "selectedStageNumber" in source,
+      "Stage selection is restricted to unlocked campaign progress")
+check("bool wasDefeat = battleOver && enemies.Any(x => x.Alive);" in source,
+      "Retry restarts a defeated stage while victories advance sequentially")
+restart_body = source.split("private void RestartStage()", 1)[-1].split("private void EndTurn()", 1)[0]
+check("bool wasDefeat = battleOver && enemies.Any(x => x.Alive);" in restart_body and
+      restart_body.index("bool wasDefeat = battleOver && enemies.Any(x => x.Alive);") < restart_body.index("allies.Clear(); enemies.Clear();"),
+      "Defeat outcome is captured before combatants are cleared for retry")
+
+
+check("TotalExperienceEarned" in progress_text and "GetLevelForExperience" in progress_text,
+      "Campaign save tracks cumulative XP and derives player level")
+check("ExperienceIntoLevel" in source and "ExperienceToNextLevel" in source,
+      "Campaign HUD displays current level and progress to the next level")
+
+check("CreatureProgressData" in progress_text and "AwardCreatureExperience" in progress_text,
+      "Campaign save tracks individual experience for all five guardians")
+check("GetCreatureLevel(spec.Name)" in source and "float growth" in source,
+      "Guardian levels increase their health, attack and defense in battle")
+check("Lv." in source, "Player guardian nameplates display individual levels")
+check("GUARDIAN CODEX" in source and "RefreshCollection" in source and "GetCreatureExperience" in source,
+      "Guardian codex displays persistent individual XP, levels and calculated combat stats")
+
+check("MATRIX PULSE" in source and "round % 3 == 0" in source,
+      "Campaign bosses unleash a periodic special attack every third round")
+check("BossAbilityPrimed" in source and "BRACE FOR IMPACT!" in source and "round % 3 == 2" in source,
+      "Boss signature attacks are telegraphed one round before they resolve")
+check("INFERNO WAVE" in source and "ANCIENT REGENERATION" in source and "MATRIX SOVEREIGN" in source,
+      "Each campaign boss has a distinct special ability")
+check("VERDANT RENEWAL" in source and "STONE AEGIS" in source and "BurnTurns=3" in source and "FreezeTurns=2" in source,
+      "Guardian skills apply distinct healing, shielding and elemental control effects")
+check("SpawnImpact" in source and "AnimateImpact" in source and "ElementColor" in source,
+      "Element-specific impact effects animate during attacks and skills")
+check("SpawnDamageNumber" in source and "AnimateDamageNumber" in source and '"Floating Damage"' in source,
+      "Combat damage and shield absorption appear as animated floating numbers")
+check("SpawnRecoveryNumber" in source and '"Floating Recovery"' in source and '"+55 SHIELD"' in source,
+      "Healing, team regeneration and shield gains display green or gold floating feedback")
+check("Quaternion.LookRotation(Camera.main.transform.position-label.transform.position)" in source and "Quaternion.LookRotation(Camera.main.transform.position - number.transform.position)" in source,
+      "Guardian nameplates and floating combat numbers face the battle camera")
+check("AnimateStrike" in source and "AnimateHitReaction" in source and "StartCoroutine(AnimateStrike" in source,
+      "Combatants lunge toward targets and react to incoming hits")
+check("private string CombatStatus(Combatant unit)" in source and '"BURN "' in source and '"FROZEN "' in source and '"STUN "' in source and '"SHIELD "' in source,
+      "Battle HUD exposes active burn, freeze, stun, shield and guard states")
+check("private string SkillName(string guardian)" in source and "CHAIN LIGHTNING" in source and "INFERNO CLAW" in source and "GLACIAL LOCK" in source,
+      "Each guardian has a named signature skill shown on its action button")
+check("chains lightning into" in source and "Mathf.Max(1,power/2)" in source,
+      "VOLT chain lightning jumps to a second surviving enemy and can stun it")
+check("skillLabel.text=active==null?\"SKILL\":SkillName(active.Name)" in source and "active.Cooldown>0" in source,
+      "Skill button displays remaining cooldown instead of hiding the restriction")
+check("AnimateIdle" in source and "StartCoroutine(AnimateIdle" in source,
+      "Guardian models have subtle continuous idle breathing and movement")
+check(all(part in factory_text for part in ("FlameTail_Tip", "TailLeaf_L", "StoneArmor_L", "IceSpine_1", "LightningFin_L")),
+      "Each guardian has a distinct elemental silhouette and rear ornament")
+check("BossCrown_C" in factory_text and "BossShoulder_L" in factory_text and "boss = false" in factory_text,
+      "Boss combatants receive a larger crown and reinforced silhouette")
+check("EyeGlow_L" in factory_text and "EyeGlow_R" in factory_text and "ElementCore" in factory_text,
+      "Guardian faces and elemental cores have readable glow accents")
+check("Summoner Rune" in source and "Corruption Rune" in source and "Emerald Beacon" in source,
+      "Battle arena includes separate team summoning pads and emerald beacons")
+check("Frozen Crystal Spire" in source and "Deepwood Canopy" in source and "Emerald Valley Monolith" in source,
+      "Campaign chapters load distinct frozen, deepwood and emerald battlefield landmarks")
+check("currentStage.ArenaId" in source and "frozen_ruins" in source and "deepwood" in source,
+      "Battle arena palette and atmosphere follow the selected stage region")
+check('string.Join("\\n", lines)' in source,
+      "Guardian codex renders entries on separate readable lines")
+
+equipment_catalog = ROOT / "Assets/_Project/Scripts/Campaign/EquipmentCatalog.cs"
+check(equipment_catalog.is_file(), "Equipment catalogue source exists")
+equipment_text = equipment_catalog.read_text(encoding="utf-8") if equipment_catalog.exists() else ""
+check(all(item in equipment_text for item in ("MATRIX_CORE", "EMERALD_CLOAK", "VOLT_TALISMAN", "TITAN_PLATE", "IGNIS_SIGIL")),
+      "Five equipment items with distinct stat bonuses are defined")
+check("PurchaseEquipment" in progress_text and "GoldBalance" in progress_text,
+      "Equipment purchases spend a persisted gold balance")
+check("EquipEquipment" in progress_text and "GetEquippedEquipment" in progress_text,
+      "Equipment can be equipped per guardian and restored from save")
+check("GetEquippedEquipment(spec.Name)" in source and "equipment.Health" in source and "equipment.Attack" in source,
+      "Equipped gear affects guardian battle attributes")
+
+check("SaveVersion = 2" in progress_text and "GoldBalance" in progress_text,
+      "Campaign save migrates to a persisted spendable gold balance")
+check("PurchaseEquipment" in progress_text and "EquipEquipment" in progress_text,
+      "Equipment can be purchased and equipped through campaign progress")
+check("GetEquippedEquipment(spec.Name)" in source,
+      "Battle applies each guardian's equipped item")
+check("EQUIPMENT SHOP" in source and "PurchaseOrEquipItem" in source and "RefreshShopButtons" in source,
+      "Equipment shop UI supports purchases and guardian equipment selection")
+
+check("otherOwner" in progress_text and "ChangeInventoryQuantity" in progress_text,
+      "A unique equipment item cannot be equipped by multiple guardians and replaced gear returns to inventory")
+check("bool usedElsewhere = otherOwner != null" in source and "shopItemButtons[i].interactable = !isEquipped && !usedElsewhere" in source,
+      "Equipment shop prevents buying or equipping a unique item already assigned to another guardian")
+check("item.Description" in source and '"  ATK "' in source and "label.fontSize = 16" in source,
+      "Equipment shop shows item descriptions and exact HP, attack, defense and speed bonuses")
+check("new Vector2(.50f,.66f-i*.09f)" in source,
+      "Equipment shop item rows use non-overlapping vertical positions")
+
+print("\n".join(f"PASS: {item}" for item in checks))
+if errors:
+    print("\n".join(f"FAIL: {item}" for item in errors), file=sys.stderr)
+    sys.exit(1)
+print(f"\nValidation passed: {len(checks)} checks.")

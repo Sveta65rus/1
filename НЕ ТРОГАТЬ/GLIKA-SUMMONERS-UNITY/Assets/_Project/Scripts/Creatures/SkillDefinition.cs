@@ -1,0 +1,32 @@
+using UnityEngine;
+
+namespace Glika.Summoners
+{
+    public enum SkillEffect
+    {
+        Damage,
+        HealLowestAlly,
+        GrantShield,
+        ApplyBurn,
+        Freeze,
+        Stun
+    }
+
+    [CreateAssetMenu(menuName = "GLIKA/Summoners/Skill", fileName = "Skill_")]
+    public sealed class SkillDefinition : ScriptableObject
+    {
+        [SerializeField] private string displayName;
+        [SerializeField, TextArea] private string description;
+        [SerializeField] private SkillEffect effect;
+        [SerializeField, Min(0)] private int power;
+        [SerializeField, Min(0)] private int cooldown = 3;
+        [SerializeField, Min(0)] private int duration;
+
+        public string DisplayName => displayName;
+        public string Description => description;
+        public SkillEffect Effect => effect;
+        public int Power => power;
+        public int Cooldown => cooldown;
+        public int Duration => duration;
+    }
+}

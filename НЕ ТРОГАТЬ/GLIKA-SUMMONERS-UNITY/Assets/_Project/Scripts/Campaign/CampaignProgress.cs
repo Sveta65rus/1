@@ -1,0 +1,302 @@
+using System;
+using System.IO;
+using UnityEngine;
+
+namespace Glika.Summoners
+{
+    [Serializable]
+    public sealed class CreatureProgressData
+    {
+        public string CreatureId;
+        public int Experience;
+    }
+
+    [Serializable]
+    public sealed class InventoryItemData { public string ItemId; public int Quantity; }
+
+    [Serializable]
+    public sealed class EquippedItemData { public string CreatureId; public string ItemId; }
+
+    [Serializable]
+    public sealed class CampaignSaveData
+    {
+        public int SaveVersion = 2;
+        public int GoldBalance;
+        public InventoryItemData[] Inventory = Array.Empty<InventoryItemData>();
+        public EquippedItemData[] EquippedItems = Array.Empty<EquippedItemData>();
+        public int HighestUnlockedStage = 1;
+        public int HighestCompletedStage;
+        public int TotalVictories;
+        public int TotalGoldEarned;
+        public int TotalExperienceEarned;
+        public CreatureProgressData[] CreatureProgress = Array.Empty<CreatureProgressData>();
+    }
+
+    public static class CampaignProgress
+    {
+        private const string SaveFileName = "glika_campaign_save.json";
+        private static CampaignSaveData current;
+        public static CampaignSaveData Current { get { EnsureLoaded(); return current; } }
+        public static int HighestUnlockedStage => Current.HighestUnlockedStage;
+        public static int HighestCompletedStage => Current.HighestCompletedStage;
+        public static int PlayerLevel => GetLevelForExperience(Current.TotalExperienceEarned);
+        public static int ExperienceIntoLevel => Current.TotalExperienceEarned - GetExperienceForLevel(PlayerLevel);
+        public static int ExperienceToNextLevel => GetExperienceForLevel(PlayerLevel + 1) - GetExperienceForLevel(PlayerLevel);
+
+        public static bool IsStageUnlocked(int stageNumber)
+        {
+            return stageNumber >= 1 && stageNumber <= CampaignCatalog.StageCount &&
+                   stageNumber <= HighestUnlockedStage;
+        }
+
+        public static bool RecordVictory(int stageNumber, int goldEarned, int experienceEarned)
+        {
+            EnsureLoaded();
+            if (stageNumber < 1 || stageNumber > CampaignCatalog.StageCount ||
+                !IsStageUnlocked(stageNumber))
+                return false;
+            string previousJson = JsonUtility.ToJson(current);
+            bool firstClear = stageNumber > current.HighestCompletedStage;
+            current.HighestCompletedStage = Mathf.Max(current.HighestCompletedStage, stageNumber);
+            current.HighestUnlockedStage = Mathf.Clamp(Mathf.Max(current.HighestUnlockedStage, stageNumber + 1),
+                1, CampaignCatalog.StageCount);
+            current.TotalVictories = Mathf.Max(0, current.TotalVictories) + 1;
+            if (firstClear)
+            {
+                current.TotalGoldEarned = Mathf.Max(0, current.TotalGoldEarned) + Mathf.Max(0, goldEarned);
+                current.GoldBalance = Mathf.Max(0, current.GoldBalance) + Mathf.Max(0, goldEarned);
+                current.TotalExperienceEarned = Mathf.Max(0, current.TotalExperienceEarned) + Mathf.Max(0, experienceEarned);
+                AwardCreatureExperience(experienceEarned);
+            }
+            if (Save()) return true;
+
+            current = JsonUtility.FromJson<CampaignSaveData>(previousJson) ?? new CampaignSaveData();
+            return false;
+        }
+
+        public static void ResetProgress() { current = new CampaignSaveData(); Save(); }
+        public static void Reload() { current = null; EnsureLoaded(); }
+
+        public static bool Save()
+        {
+            EnsureLoaded();
+            try
+            {
+                string path = GetSavePath();
+                string directory = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+                string temporaryPath = path + ".tmp";
+                File.WriteAllText(temporaryPath, JsonUtility.ToJson(current, true));
+                if (File.Exists(path))
+                {
+                    string backupPath = path + ".bak";
+                    File.Copy(path, backupPath, true);
+                    try
+                    {
+                        File.Replace(temporaryPath, path, null);
+                    }
+                    catch (PlatformNotSupportedException)
+                    {
+                        File.Copy(temporaryPath, path, true);
+                        File.Delete(temporaryPath);
+                    }
+                    catch (IOException)
+                    {
+                        File.Copy(temporaryPath, path, true);
+                        File.Delete(temporaryPath);
+                    }
+                }
+                else
+                {
+                    File.Move(temporaryPath, path);
+                }
+                return true;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("GLIKA campaign save failed: " + exception.Message);
+                return false;
+            }
+        }
+
+        private static void EnsureLoaded()
+        {
+            if (current != null) return;
+            current = new CampaignSaveData();
+            string path = GetSavePath();
+            string backupPath = path + ".bak";
+            CampaignSaveData loaded = TryReadSave(path);
+            bool restoredFromBackup = false;
+            if (loaded == null && File.Exists(backupPath))
+            {
+                loaded = TryReadSave(backupPath);
+                restoredFromBackup = loaded != null;
+            }
+            if (loaded == null) return;
+
+            if (loaded.SaveVersion == 1)
+            {
+                loaded.GoldBalance = Mathf.Max(0, loaded.TotalGoldEarned);
+                loaded.SaveVersion = 2;
+            }
+            if (loaded.SaveVersion != 2) return;
+            if (loaded.Inventory == null) loaded.Inventory = Array.Empty<InventoryItemData>();
+            if (loaded.EquippedItems == null) loaded.EquippedItems = Array.Empty<EquippedItemData>();
+            loaded.HighestUnlockedStage = Mathf.Clamp(loaded.HighestUnlockedStage, 1, CampaignCatalog.StageCount);
+            loaded.HighestCompletedStage = Mathf.Clamp(loaded.HighestCompletedStage, 0, CampaignCatalog.StageCount);
+            loaded.TotalVictories = Mathf.Max(0, loaded.TotalVictories);
+            loaded.TotalGoldEarned = Mathf.Max(0, loaded.TotalGoldEarned);
+            loaded.GoldBalance = Mathf.Max(0, loaded.GoldBalance);
+            loaded.TotalExperienceEarned = Mathf.Max(0, loaded.TotalExperienceEarned);
+            if (loaded.CreatureProgress == null) loaded.CreatureProgress = Array.Empty<CreatureProgressData>();
+            foreach (var creature in loaded.CreatureProgress)
+                if (creature != null) creature.Experience = Mathf.Max(0, creature.Experience);
+            current = loaded;
+            if (restoredFromBackup)
+            {
+                try { File.Copy(backupPath, path, true); }
+                catch (Exception exception) { Debug.LogWarning("GLIKA save backup recovered in memory but could not replace the damaged primary save: " + exception.Message); }
+            }
+        }
+
+        private static CampaignSaveData TryReadSave(string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) return null;
+                var loaded = JsonUtility.FromJson<CampaignSaveData>(File.ReadAllText(path));
+                if (loaded == null || (loaded.SaveVersion != 1 && loaded.SaveVersion != 2))
+                    return null;
+                return loaded;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("GLIKA campaign save could not be read: " + exception.Message);
+                return null;
+            }
+        }
+
+        public static int GetInventoryQuantity(string itemId)
+        {
+            EnsureLoaded();
+            var entry = Array.Find(current.Inventory, x => x != null && x.ItemId == itemId);
+            return entry == null ? 0 : Mathf.Max(0, entry.Quantity);
+        }
+
+        public static bool PurchaseEquipment(string itemId)
+        {
+            EnsureLoaded();
+            var item = EquipmentCatalog.Get(itemId);
+            if (item == null || current.GoldBalance < item.Cost) return false;
+            string previous = JsonUtility.ToJson(current);
+            current.GoldBalance -= item.Cost;
+            var entry = Array.Find(current.Inventory, x => x != null && x.ItemId == itemId);
+            if (entry == null)
+            {
+                var list = new System.Collections.Generic.List<InventoryItemData>(current.Inventory);
+                list.Add(new InventoryItemData { ItemId = itemId, Quantity = 1 });
+                current.Inventory = list.ToArray();
+            }
+            else entry.Quantity++;
+            if (Save()) return true;
+            current = JsonUtility.FromJson<CampaignSaveData>(previous) ?? new CampaignSaveData();
+            return false;
+        }
+
+        public static bool EquipEquipment(string creatureId, string itemId)
+        {
+            EnsureLoaded();
+            if (string.IsNullOrEmpty(creatureId) || EquipmentCatalog.Get(itemId) == null) return false;
+            var alreadyEquipped = Array.Find(current.EquippedItems, x => x != null && x.CreatureId == creatureId);
+            if (alreadyEquipped != null && alreadyEquipped.ItemId == itemId) return true;
+            var otherOwner = Array.Find(current.EquippedItems, x => x != null && x.CreatureId != creatureId && x.ItemId == itemId);
+            if (otherOwner != null || GetInventoryQuantity(itemId) <= 0) return false;
+
+            string previous = JsonUtility.ToJson(current);
+            if (alreadyEquipped != null) ChangeInventoryQuantity(alreadyEquipped.ItemId, 1);
+            ChangeInventoryQuantity(itemId, -1);
+            if (alreadyEquipped == null)
+            {
+                var list = new System.Collections.Generic.List<EquippedItemData>(current.EquippedItems);
+                list.Add(new EquippedItemData { CreatureId = creatureId, ItemId = itemId });
+                current.EquippedItems = list.ToArray();
+            }
+            else alreadyEquipped.ItemId = itemId;
+            if (Save()) return true;
+            current = JsonUtility.FromJson<CampaignSaveData>(previous) ?? new CampaignSaveData();
+            return false;
+        }
+
+        private static void ChangeInventoryQuantity(string itemId, int delta)
+        {
+            var entry = Array.Find(current.Inventory, x => x != null && x.ItemId == itemId);
+            if (entry == null && delta > 0)
+            {
+                var list = new System.Collections.Generic.List<InventoryItemData>(current.Inventory);
+                list.Add(new InventoryItemData { ItemId = itemId, Quantity = delta });
+                current.Inventory = list.ToArray();
+            }
+            else if (entry != null) entry.Quantity = Mathf.Max(0, entry.Quantity + delta);
+        }
+
+        public static EquipmentDefinition GetEquippedEquipment(string creatureId)
+        {
+            EnsureLoaded();
+            var entry = Array.Find(current.EquippedItems, x => x != null && x.CreatureId == creatureId);
+            return entry == null ? null : EquipmentCatalog.Get(entry.ItemId);
+        }
+
+        public static int GetCreatureExperience(string creatureId)
+        {
+            EnsureLoaded();
+            if (string.IsNullOrEmpty(creatureId)) return 0;
+            var entry = Array.Find(current.CreatureProgress, x => x != null && x.CreatureId == creatureId);
+            return entry == null ? 0 : Mathf.Max(0, entry.Experience);
+        }
+
+        public static int GetCreatureLevel(string creatureId)
+        {
+            EnsureLoaded();
+            if (string.IsNullOrEmpty(creatureId)) return 1;
+            var entry = Array.Find(current.CreatureProgress, x => x != null && x.CreatureId == creatureId);
+            return entry == null ? 1 : GetLevelForExperience(entry.Experience);
+        }
+
+        private static void AwardCreatureExperience(int amount)
+        {
+            if (amount <= 0) return;
+            string[] roster = { "IGNIS", "SHIP", "BRUM", "FROST", "VOLT" };
+            foreach (string id in roster)
+            {
+                var entry = Array.Find(current.CreatureProgress, x => x != null && x.CreatureId == id);
+                if (entry == null)
+                {
+                    var list = new System.Collections.Generic.List<CreatureProgressData>(current.CreatureProgress);
+                    entry = new CreatureProgressData { CreatureId = id, Experience = 0 };
+                    list.Add(entry);
+                    current.CreatureProgress = list.ToArray();
+                }
+                entry.Experience = Mathf.Max(0, entry.Experience) + amount;
+            }
+        }
+
+        // Level 1 starts at zero XP; each level requires a gradually larger total.
+        public static int GetExperienceForLevel(int level)
+        {
+            level = Mathf.Max(1, level);
+            return 100 * (level - 1) + 25 * (level - 1) * (level - 2);
+        }
+
+        private static int GetLevelForExperience(int totalExperience)
+        {
+            int level = 1;
+            while (level < 100 && totalExperience >= GetExperienceForLevel(level + 1)) level++;
+            return level;
+        }
+
+        private static string GetSavePath()
+        {
+            return Path.Combine(Application.persistentDataPath, SaveFileName);
+        }
+    }
+}

@@ -1,0 +1,97 @@
+#if UNITY_EDITOR
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+namespace Glika.Summoners.Editor
+{
+    public static class GlikaSummonersAssetFactory
+    {
+        private const string Root = "Assets/_Project/ScriptableObjects";
+
+        [MenuItem("GLIKA/Summoners/Create Starter Roster")]
+        public static void CreateStarterRoster()
+        {
+            EnsureFolder("Creatures");
+            EnsureFolder("Skills");
+
+            CreateSkill("Skill_IGNIS_Flame", "Flame Burst", "Deals heavy fire damage and burns the target.", SkillEffect.ApplyBurn, 48, 3, 2);
+            CreateSkill("Skill_SHIP_Renewal", "Verdant Renewal", "Restores health to the most wounded ally.", SkillEffect.HealLowestAlly, 35, 3, 0);
+            CreateSkill("Skill_BRUM_Aegis", "Stone Aegis", "Grants a strong protective shield.", SkillEffect.GrantShield, 45, 3, 0);
+            CreateSkill("Skill_FROST_AbsoluteZero", "Absolute Zero", "Deals ice damage and freezes the target.", SkillEffect.Freeze, 38, 3, 1);
+            CreateSkill("Skill_VOLT_Overload", "Overload", "Deals electric damage and stuns the target.", SkillEffect.Stun, 42, 3, 1);
+
+            CreateCreature("IGNIS", CreatureElement.Fire, CreatureRole.Attacker, 125, 24, 13, 18, new Color(1f, .30f, .12f), "Skill_IGNIS_Flame", "A fierce fire guardian who turns pressure into overwhelming attacks.");
+            CreateCreature("SHIP", CreatureElement.Nature, CreatureRole.Support, 145, 13, 17, 15, new Color(.25f, .82f, .38f), "Skill_SHIP_Renewal", "A calm nature guardian who restores the strength of allies.");
+            CreateCreature("BRUM", CreatureElement.Earth, CreatureRole.Defender, 175, 17, 23, 8, new Color(.66f, .48f, .28f), "Skill_BRUM_Aegis", "An unshakable earth guardian who protects the team.");
+            CreateCreature("FROST", CreatureElement.Ice, CreatureRole.Control, 120, 19, 12, 17, new Color(.32f, .78f, 1f), "Skill_FROST_AbsoluteZero", "An ice guardian who controls the rhythm of battle.");
+            CreateCreature("VOLT", CreatureElement.Electric, CreatureRole.Speed, 112, 21, 11, 23, new Color(1f, .86f, .22f), "Skill_VOLT_Overload", "A swift electric guardian who disrupts enemy turns.");
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            EditorUtility.DisplayDialog("GLIKA: SUMMONERS", "Starter creature and skill assets created.", "OK");
+        }
+
+        private static void EnsureFolder(string name)
+        {
+            string path = Root + "/" + name;
+            if (!AssetDatabase.IsValidFolder(path))
+                AssetDatabase.CreateFolder(Root, name);
+        }
+
+        private static void CreateSkill(string file, string title, string description, SkillEffect effect, int power, int cooldown, int duration)
+        {
+            string path = Root + "/Skills/" + file + ".asset";
+            if (File.Exists(path)) return;
+            var asset = ScriptableObject.CreateInstance<SkillDefinition>();
+            Set(asset, "displayName", title);
+            Set(asset, "description", description);
+            Set(asset, "effect", effect);
+            Set(asset, "power", power);
+            Set(asset, "cooldown", cooldown);
+            Set(asset, "duration", duration);
+            AssetDatabase.CreateAsset(asset, path);
+        }
+
+        private static void CreateCreature(string id, CreatureElement element, CreatureRole role, int hp, int attack, int defense, int speed, Color color, string skillName, string lore)
+        {
+            string path = Root + "/Creatures/Creature_" + id + ".asset";
+            if (File.Exists(path)) return;
+            var asset = ScriptableObject.CreateInstance<CreatureDefinition>();
+            Set(asset, "creatureId", id.ToLowerInvariant());
+            Set(asset, "displayName", id);
+            Set(asset, "element", element);
+            Set(asset, "role", role);
+            Set(asset, "maxHealth", hp);
+            Set(asset, "attack", attack);
+            Set(asset, "defense", defense);
+            Set(asset, "speed", speed);
+            Set(asset, "accentColor", color);
+            Set(asset, "lore", lore);
+            var skill = AssetDatabase.LoadAssetAtPath<SkillDefinition>(Root + "/Skills/" + skillName + ".asset");
+            Set(asset, "signatureSkill", skill);
+            AssetDatabase.CreateAsset(asset, path);
+        }
+
+        private static void Set<T>(UnityEngine.Object target, string property, T value)
+        {
+            var serialized = new SerializedObject(target);
+            serialized.FindProperty(property).SetValue(value);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+    }
+
+    internal static class SerializedPropertyExtensions
+    {
+        public static void SetValue<T>(this SerializedProperty property, T value)
+        {
+            if (typeof(T) == typeof(string)) property.stringValue = value as string;
+            else if (typeof(T) == typeof(int)) property.intValue = (int)(object)value;
+            else if (typeof(T) == typeof(Color)) property.colorValue = (Color)(object)value;
+            else if (typeof(T).IsEnum) property.enumValueIndex = Convert.ToInt32(value);
+            else if (typeof(UnityEngine.Object).IsAssignableFrom(typeof(T))) property.objectReferenceValue = value as UnityEngine.Object;
+        }
+    }
+}
+#endif
