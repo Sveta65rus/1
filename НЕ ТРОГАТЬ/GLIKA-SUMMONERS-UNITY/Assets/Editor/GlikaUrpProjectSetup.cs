@@ -16,6 +16,7 @@ namespace Glika.Summoners.Editor
         private const string SettingsFolder = "Assets/_Project/Rendering";
         private const string PipelinePath = SettingsFolder + "/GLIKA_UniversalRenderPipeline.asset";
         private const string RendererPath = SettingsFolder + "/GLIKA_UniversalRenderer.asset";
+        private static bool retryRegistered;
 
         static GlikaUrpProjectSetup()
         {
@@ -25,7 +26,14 @@ namespace Glika.Summoners.Editor
         private static void EnsurePipeline()
         {
             if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+            {
+                if (!retryRegistered)
+                {
+                    retryRegistered = true;
+                    EditorApplication.update += RetryEnsurePipeline;
+                }
                 return;
+            }
 
             var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelinePath);
             if (pipeline == null)
@@ -85,6 +93,16 @@ namespace Glika.Summoners.Editor
             PlayerSettings.companyName = "GLIKA";
             PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.glika.summoners");
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+        }
+
+        private static void RetryEnsurePipeline()
+        {
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+                return;
+
+            EditorApplication.update -= RetryEnsurePipeline;
+            retryRegistered = false;
+            EnsurePipeline();
         }
     }
 }
