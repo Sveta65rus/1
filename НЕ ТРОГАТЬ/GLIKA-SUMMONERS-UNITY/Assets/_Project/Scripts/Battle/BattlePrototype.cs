@@ -317,6 +317,8 @@ namespace Glika.Summoners
             Color visualAccent = isBoss ? BossAccent(currentStage.BossId) : spec.Color;
             var model=GuardianVisualFactory.Create(visualId,visualAccent,!ally,root.transform,isBoss);
             StartCoroutine(AnimateIdle(model.transform));
+            if (visualId == "BRUM")
+                StartCoroutine(AnimateBrumBreathing(model.transform));
             // One generous body hit area makes enemy selection reliable on touch screens.
             // Keep it on the model root so taps on the torso, head or shoulders select the same unit.
             var hitArea=model.AddComponent<CapsuleCollider>();
@@ -849,6 +851,51 @@ namespace Glika.Summoners
                 model.localPosition = basePosition + Vector3.up * (wave * .035f);
                 float breathe = 1f + Mathf.Sin(Time.time * 1.8f + phase) * .012f;
                 model.localScale = new Vector3(baseScale.x * breathe, baseScale.y * (2f - breathe), baseScale.z * breathe);
+                yield return null;
+            }
+        }
+
+        private IEnumerator AnimateBrumBreathing(Transform model)
+        {
+            if (model == null) yield break;
+
+            Transform chest = model.Find("Chest");
+            Transform torso = model.Find("Torso");
+            Transform head = model.Find("Head");
+            Transform leftShoulder = model.Find("Shoulder_L");
+            Transform rightShoulder = model.Find("Shoulder_R");
+            if (chest == null || torso == null || head == null) yield break;
+
+            Vector3 chestScale = chest.localScale;
+            Vector3 torsoScale = torso.localScale;
+            Quaternion headRotation = head.localRotation;
+            Vector3 leftShoulderPosition = leftShoulder == null ? Vector3.zero : leftShoulder.localPosition;
+            Vector3 rightShoulderPosition = rightShoulder == null ? Vector3.zero : rightShoulder.localPosition;
+            float phase = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+
+            // Slow, restrained breathing: chest expands first, shoulders follow,
+            // and the head makes a barely noticeable living micro-adjustment.
+            while (model != null)
+            {
+                float breath = (Mathf.Sin(Time.time * 1.75f + phase) + 1f) * .5f;
+                float ease = breath * breath * (3f - 2f * breath);
+
+                chest.localScale = new Vector3(
+                    chestScale.x * (1f + ease * .025f),
+                    chestScale.y * (1f + ease * .065f),
+                    chestScale.z * (1f + ease * .045f));
+                torso.localScale = new Vector3(
+                    torsoScale.x * (1f + ease * .008f),
+                    torsoScale.y * (1f + ease * .012f),
+                    torsoScale.z * (1f + ease * .008f));
+
+                if (leftShoulder != null)
+                    leftShoulder.localPosition = leftShoulderPosition + Vector3.up * (ease * .018f);
+                if (rightShoulder != null)
+                    rightShoulder.localPosition = rightShoulderPosition + Vector3.up * (ease * .018f);
+
+                float headSway = Mathf.Sin(Time.time * .62f + phase) * 1.1f;
+                head.localRotation = headRotation * Quaternion.Euler(0f, headSway, 0f);
                 yield return null;
             }
         }
