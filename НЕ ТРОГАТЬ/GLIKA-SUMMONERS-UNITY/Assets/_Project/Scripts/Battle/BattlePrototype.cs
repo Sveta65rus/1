@@ -66,8 +66,8 @@ namespace Glika.Summoners
         private sealed class Combatant
         {
             public string Name, Element;
-            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown, Shield, BurnTurns, BurnDamage, StunTurns, FreezeTurns;
-            public bool IsAlly, Defending, BossAbilityPrimed;
+            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown, EnemySkillCooldown, BossControlCooldown, Shield, BurnTurns, BurnDamage, StunTurns, FreezeTurns;
+            public bool IsAlly, IsBoss, Defending, BossAbilityPrimed, BossPhaseTwo;
             public int Lane;
             public bool Alive => Hp > 0;
         }
@@ -298,8 +298,10 @@ namespace Glika.Summoners
             bool isBoss = !ally && currentStage != null && currentStage.IsBossStage &&
                           lane == currentStage.EnemyIds.Length - 1;
             string displayName = isBoss ? currentStage.BossId : spec.Name;
+            float stageSteps = currentStage == null ? 0f : Mathf.Max(0, currentStage.StageNumber - 1);
+            // A gentle early curve becomes more demanding in later chapters.
             float stageScale = !ally && currentStage != null
-                ? 1f + (currentStage.StageNumber - 1) * 0.05f
+                ? 1f + stageSteps * 0.04f + stageSteps * stageSteps * 0.0008f
                 : 1f;
             int creatureLevel = ally ? CampaignProgress.GetCreatureLevel(spec.Name) : 1;
             float growth = ally ? 1f + (creatureLevel - 1) * 0.035f : 1f;
@@ -309,7 +311,7 @@ namespace Glika.Summoners
             var unit=new Combatant{Name=displayName,Element=combatElement,MaxHp=maxHp,Hp=maxHp,
                 Attack=Mathf.RoundToInt(spec.Attack * growth * stageScale * (isBoss ? 1.45f : 1f)) + (equipment == null ? 0 : equipment.Attack),
                 Defense=Mathf.RoundToInt(spec.Defense * growth * stageScale * (isBoss ? 1.25f : 1f)) + (equipment == null ? 0 : equipment.Defense),
-                Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),IsAlly=ally,Lane=lane};
+                Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),IsAlly=ally,IsBoss=isBoss,Lane=lane};
             if (ally)
                 unit.Hp = Mathf.Clamp(Mathf.RoundToInt(maxHp * CampaignProgress.GetCreatureHealthPermille(spec.Name) / 1000f), 1, maxHp);
             var root=new GameObject(displayName);
@@ -559,6 +561,8 @@ namespace Glika.Summoners
             if(turnQueue.Count==0){StartRound();return;}
             active=turnQueue[0];ClearTargetSelection();
             if(active.Cooldown>0)active.Cooldown--;
+            if(active.EnemySkillCooldown>0)active.EnemySkillCooldown--;
+            if(active.BossControlCooldown>0)active.BossControlCooldown--;
             if(active.BurnTurns>0)
             {
                 active.Hp=Mathf.Max(0,active.Hp-active.BurnDamage);active.BurnTurns--;
@@ -599,6 +603,7 @@ namespace Glika.Summoners
             if(battleOver||active==null||active.IsAlly)return;
             bool bossTurn = currentStage != null && currentStage.IsBossStage &&
                             active.Lane == currentStage.EnemyIds.Length - 1;
+            if (bossTurn) CheckBossPhase(active);
             if (bossTurn && active.BossAbilityPrimed)
             {
                 // Resolve the warned attack on the boss's next actual turn.
@@ -613,15 +618,84 @@ namespace Glika.Summoners
                 if (visuals.TryGetValue(active, out var bossVisual))
                     SpawnImpact(bossVisual.transform.position, new Color(1f,.22f,.12f));
             }
-            else
+            else if (!TryEnemySpecialAction(active))
             {
-                var target=allies.Where(x=>x.Alive)
-                    .OrderBy(x=>(float)x.Hp/x.MaxHp + (ElementMultiplier(active.Element,x.Element)>1f ? -.12f : 0f))
-                    .FirstOrDefault();
+                var target=SelectEnemyTarget(active);
                 if(target!=null)DealDamage(active,target,active.Attack,"strikes");
             }
             EndTurn();
         }
+
+        private Combatant SelectEnemyTarget(Combatant attacker)
+        {
+            return allies.Where(x=>x.Alive)
+                .OrderBy(x=>(float)x.Hp/x.MaxHp + (ElementMultiplier(attacker.Element,x.Element)>1f ? -.12f : 0f))
+                .FirstOrDefault();
+        }
+
+        private bool TryEnemySpecialAction(Combatant enemy)
+        {
+            if (enemy == null || enemy.IsBoss || enemy.EnemySkillCooldown > 0) return false;
+            if (enemy.Name == "MOSS")
+            {
+                var wounded = enemies.Where(x=>x.Alive && x.Hp < x.MaxHp)
+                    .OrderBy(x=>(float)x.Hp/x.MaxHp).FirstOrDefault();
+                if (wounded == null) return false;
+                int amount = Mathf.Min(Mathf.Max(1, wounded.MaxHp / 7), wounded.MaxHp - wounded.Hp);
+                wounded.Hp += amount;
+                UpdateHealthBar(wounded);
+                if (visuals.TryGetValue(wounded, out var visual))
+                    SpawnRecoveryNumber(visual.transform.position + Vector3.up * 1.8f, "+" + amount + " HP", new Color(.3f,1f,.48f));
+                WriteLog("MOSS uses ROOT MEND: " + wounded.Name + " recovers " + amount + " HP.");
+                enemy.EnemySkillCooldown = 3;
+                return true;
+            }
+            if (enemy.Name == "BASALT")
+            {
+                int cap = Mathf.Max(1, enemy.MaxHp * 2 / 5);
+                int gained = Mathf.Min(Mathf.Max(1, enemy.MaxHp / 5), cap - enemy.Shield);
+                if (gained <= 0) return false;
+                enemy.Shield += gained;
+                if (visuals.TryGetValue(enemy, out var visual))
+                    SpawnRecoveryNumber(visual.transform.position + Vector3.up * 1.8f, "+" + gained + " SHIELD", new Color(1f,.78f,.28f));
+                WriteLog("BASALT raises STONE WALL: +" + gained + " shield.");
+                enemy.EnemySkillCooldown = 3;
+                return true;
+            }
+            if (enemy.Name == "GLACIER" || enemy.Name == "SPARK")
+            {
+                var target = SelectEnemyTarget(enemy);
+                if (target == null) return false;
+                if (enemy.Name == "GLACIER")
+                {
+                    if (target.FreezeTurns > 0) return false;
+                    target.FreezeTurns = 1;
+                    WriteLog("GLACIER uses FROST BIND: " + target.Name + " will lose its next turn.");
+                }
+                else
+                {
+                    if (target.StunTurns > 0) return false;
+                    target.StunTurns = 1;
+                    WriteLog("SPARK uses STATIC BURST: " + target.Name + " is stunned.");
+                }
+                enemy.EnemySkillCooldown = 4;
+                if (visuals.TryGetValue(target, out var targetVisual))
+                    SpawnImpact(targetVisual.transform.position, ElementColor(enemy.Element));
+                return true;
+            }
+            return false;
+        }
+
+        private void CheckBossPhase(Combatant boss)
+        {
+            if (boss == null || boss.BossPhaseTwo || boss.Hp > boss.MaxHp / 2) return;
+            boss.BossPhaseTwo = true;
+            boss.Attack = Mathf.RoundToInt(boss.Attack * 1.15f);
+            WriteLog(boss.Name + " enters PHASE TWO! Its attack power rises.");
+            if (visuals.TryGetValue(boss, out var visual))
+                SpawnImpact(visual.transform.position, new Color(1f,.12f,.72f));
+        }
+
         private string BossAbilityName(string bossId)
         {
             switch (bossId)
@@ -640,7 +714,7 @@ namespace Glika.Summoners
                 WriteLog("CINDER ALPHA unleashes INFERNO WAVE!");
                 foreach (var target in allies.Where(x => x.Alive).ToArray())
                 {
-                    DealDamage(boss, target, Mathf.RoundToInt(boss.Attack * .62f), "scorches");
+                    DealDamage(boss, target, Mathf.RoundToInt(boss.Attack * (boss.BossPhaseTwo ? .72f : .62f)), "scorches");
                     if (target.Alive) { target.BurnTurns = 2; target.BurnDamage = 6; }
                 }
             }
@@ -649,7 +723,7 @@ namespace Glika.Summoners
                 WriteLog("MOSSHEART COLOSSUS casts ANCIENT REGENERATION!");
                 foreach (var target in enemies.Where(x => x.Alive).ToArray())
                 {
-                    int restored = Mathf.Min(Mathf.Max(1, target.MaxHp / 8), target.MaxHp - target.Hp);
+                    int restored = Mathf.Min(Mathf.Max(1, target.MaxHp / (boss.BossPhaseTwo ? 6 : 8)), target.MaxHp - target.Hp);
                     if (restored <= 0) continue;
                     target.Hp += restored;
                     UpdateHealthBar(target);
@@ -665,7 +739,7 @@ namespace Glika.Summoners
                 WriteLog("MATRIX SOVEREIGN unleashes MATRIX PULSE!");
                 foreach (var target in allies.Where(x => x.Alive).ToArray())
                 {
-                    DealDamage(boss, target, Mathf.RoundToInt(boss.Attack * .78f), "overloads");
+                    DealDamage(boss, target, Mathf.RoundToInt(boss.Attack * (boss.BossPhaseTwo ? .88f : .78f)), "overloads");
                     if (target.Alive) target.StunTurns = 1;
                 }
             }
@@ -732,8 +806,8 @@ namespace Glika.Summoners
                     if(target.Alive)
                     {
                         if(active.Name=="IGNIS"){target.BurnTurns=3;target.BurnDamage=10;WriteLog(target.Name+" is burning for 3 turns.");}
-                        if(active.Name=="FROST"){target.FreezeTurns=2;WriteLog(target.Name+" is frozen for 2 turns.");}
-                        if(active.Name=="VOLT"){target.StunTurns=1;WriteLog(target.Name+" is stunned.");}
+                        if(active.Name=="FROST")ApplyPlayerControl(target, true);
+                        if(active.Name=="VOLT")ApplyPlayerControl(target, false);
                     }
                     if(active.Name=="VOLT")
                     {
@@ -741,7 +815,7 @@ namespace Glika.Summoners
                         if(chained!=null)
                         {
                             DealDamage(active,chained,Mathf.Max(1,power/2),"chains lightning into");
-                            if(chained.Alive)chained.StunTurns=1;
+                            if(chained.Alive)ApplyPlayerControl(chained, false);
                         }
                     }
                 }
@@ -751,6 +825,20 @@ namespace Glika.Summoners
             else return;
             EndTurn();
         }
+        private void ApplyPlayerControl(Combatant target, bool freeze)
+        {
+            if (target == null || !target.Alive) return;
+            if (target.IsBoss && target.BossControlCooldown > 0)
+            {
+                WriteLog(target.Name + " resists repeated control and keeps its turn.");
+                return;
+            }
+            if (freeze) target.FreezeTurns = 1;
+            else target.StunTurns = 1;
+            if (target.IsBoss) target.BossControlCooldown = 2;
+            WriteLog(target.Name + (freeze ? " is frozen for one turn." : " is stunned for one turn."));
+        }
+
         private float ElementMultiplier(string attackElement, string targetElement)
         {
             // Five-element cycle: FIRE > NATURE > EARTH > ELECTRIC > ICE > FIRE.
