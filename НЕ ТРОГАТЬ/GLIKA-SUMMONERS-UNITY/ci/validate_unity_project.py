@@ -319,7 +319,7 @@ check("SelectEnemyTarget(Combatant attacker)" in source and
 check("if(active.BurnTurns>0)" in source and "active.Hp=Mathf.Max(0,active.Hp-active.BurnDamage)" in source and
       "if(active.StunTurns>0||active.FreezeTurns>0)" in source,
       "Burn damage resolves before turn control and defeated or controlled units cannot act")
-check("int restored = Mathf.Min(Mathf.Max(1, target.MaxHp / 8), target.MaxHp - target.Hp);" in source and
+check("int restored = Mathf.Min(Mathf.Max(1, target.MaxHp / (boss.BossPhaseTwo ? 6 : 8)), target.MaxHp - target.Hp);" in source and
       "if (restored <= 0) continue;" in source,
       "Mossheart regeneration is capped by missing health and does not display false zero healing")
 check("enemyTurnPending = true;" in source and "Invoke(nameof(EnemyTurn),.65f);" in source and
