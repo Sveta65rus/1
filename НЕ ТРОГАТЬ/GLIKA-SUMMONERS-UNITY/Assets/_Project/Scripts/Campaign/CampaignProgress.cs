@@ -148,15 +148,67 @@ namespace Glika.Summoners
             loaded.TotalGoldEarned = Mathf.Max(0, loaded.TotalGoldEarned);
             loaded.GoldBalance = Mathf.Max(0, loaded.GoldBalance);
             loaded.TotalExperienceEarned = Mathf.Max(0, loaded.TotalExperienceEarned);
-            if (loaded.CreatureProgress == null) loaded.CreatureProgress = Array.Empty<CreatureProgressData>();
-            foreach (var creature in loaded.CreatureProgress)
-                if (creature != null) creature.Experience = Mathf.Max(0, creature.Experience);
+            NormalizeSaveData(loaded);
             current = loaded;
             if (restoredFromBackup)
             {
                 try { File.Copy(backupPath, path, true); }
                 catch (Exception exception) { Debug.LogWarning("GLIKA save backup recovered in memory but could not replace the damaged primary save: " + exception.Message); }
             }
+        }
+
+        private static void NormalizeSaveData(CampaignSaveData data)
+        {
+            // Keep only known content IDs and merge duplicate inventory rows without losing quantity.
+            var validItems = new System.Collections.Generic.HashSet<string>();
+            foreach (var item in EquipmentCatalog.Items)
+                if (item != null && !string.IsNullOrEmpty(item.Id)) validItems.Add(item.Id);
+
+            var quantities = new System.Collections.Generic.Dictionary<string, long>();
+            foreach (var entry in data.Inventory ?? Array.Empty<InventoryItemData>())
+            {
+                if (entry == null || string.IsNullOrEmpty(entry.ItemId) ||
+                    !validItems.Contains(entry.ItemId) || entry.Quantity <= 0) continue;
+                long currentQuantity;
+                quantities.TryGetValue(entry.ItemId, out currentQuantity);
+                quantities[entry.ItemId] = Math.Min(int.MaxValue, currentQuantity + entry.Quantity);
+            }
+
+            var equipped = new System.Collections.Generic.List<EquippedItemData>();
+            var usedCreatures = new System.Collections.Generic.HashSet<string>();
+            var usedItems = new System.Collections.Generic.HashSet<string>();
+            string[] roster = { "IGNIS", "SHIP", "BRUM", "FROST", "VOLT" };
+            var validCreatures = new System.Collections.Generic.HashSet<string>(roster);
+            foreach (var entry in data.EquippedItems ?? Array.Empty<EquippedItemData>())
+            {
+                if (entry == null || string.IsNullOrEmpty(entry.CreatureId) ||
+                    string.IsNullOrEmpty(entry.ItemId) ||
+                    !validCreatures.Contains(entry.CreatureId) || !validItems.Contains(entry.ItemId) ||
+                    usedCreatures.Contains(entry.CreatureId) || usedItems.Contains(entry.ItemId)) continue;
+                usedCreatures.Add(entry.CreatureId);
+                usedItems.Add(entry.ItemId);
+                equipped.Add(entry);
+            }
+
+            var inventory = new System.Collections.Generic.List<InventoryItemData>();
+            foreach (var pair in quantities)
+                inventory.Add(new InventoryItemData { ItemId = pair.Key, Quantity = (int)pair.Value });
+            data.Inventory = inventory.ToArray();
+            data.EquippedItems = equipped.ToArray();
+
+            var creatureExperience = new System.Collections.Generic.Dictionary<string, long>();
+            foreach (var entry in data.CreatureProgress ?? Array.Empty<CreatureProgressData>())
+            {
+                if (entry == null || string.IsNullOrEmpty(entry.CreatureId) ||
+                    !validCreatures.Contains(entry.CreatureId) || entry.Experience < 0) continue;
+                long currentExperience;
+                creatureExperience.TryGetValue(entry.CreatureId, out currentExperience);
+                creatureExperience[entry.CreatureId] = Math.Min(int.MaxValue, currentExperience + entry.Experience);
+            }
+            var progress = new System.Collections.Generic.List<CreatureProgressData>();
+            foreach (var pair in creatureExperience)
+                progress.Add(new CreatureProgressData { CreatureId = pair.Key, Experience = (int)pair.Value });
+            data.CreatureProgress = progress.ToArray();
         }
 
         private static CampaignSaveData TryReadSave(string path)
