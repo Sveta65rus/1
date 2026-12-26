@@ -52,6 +52,7 @@ jobs:
           cp -a "$SOURCE/." "$DEST/"
           python GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py
           python GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py
           python - <<'PY'
           from pathlib import Path
           from tree_sitter import Language, Parser
@@ -143,6 +144,7 @@ jobs:
           set -Eeuo pipefail
           python GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py
           python GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py
           test -f "$UNITY_PROJECT_PATH/Assets/Editor/GlikaRuntimeShaderSetup.cs"
           test -f "$UNITY_PROJECT_PATH/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
           echo "Build-only fixes applied. Protected source folder remains unchanged."
