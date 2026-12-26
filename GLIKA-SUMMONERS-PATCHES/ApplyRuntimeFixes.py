@@ -360,12 +360,12 @@ namespace Glika.Summoners
 ''', encoding="utf-8")
 # Add a hard pre-build guard so a missing or shaderless material fails before APK compilation.
 android_build = root / "Assets/Editor/GlikaAndroidBuild.cs"
-if android_build.exists():
-    build = android_build.read_text(encoding="utf-8")
+assert android_build.exists(), "Android build method source is missing from disposable copy"
+build = android_build.read_text(encoding="utf-8")
     if "GlikaRuntimeShaderSetup.EnsureAssets();" not in build:
-        call = "        public static void BuildAndroidApk()\\n        {"
+        call = "        public static void BuildAndroidApk()\n        {"
         assert call in build, "Android build method marker not found"
-        build = build.replace(call, call + "\\n            GlikaRuntimeShaderSetup.EnsureAssets();", 1)
+        build = build.replace(call, call + "\n            GlikaRuntimeShaderSetup.EnsureAssets();", 1)
     marker = '        [MenuItem("GLIKA/Build/Android APK (ARM64)")]'
     guard_method = """        private static void ValidateRuntimeMaterials()
         {
