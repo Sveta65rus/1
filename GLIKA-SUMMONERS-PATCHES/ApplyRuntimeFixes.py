@@ -230,205 +230,15 @@ namespace Glika.Summoners.Editor
 
 
 loc = root / "Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
-loc.write_text(r'''loc.write_text(r'''using System;
-using System.Collections.Generic;
-using System.Text.RegularExpressions;
-using UnityEngine;
-using UnityEngine.SceneManagement;
-using UnityEngine.UI;
+loc.parent.mkdir(parents=True, exist_ok=True)
+loc.write_text("using System;\nusing System.Collections.Generic;\nusing UnityEngine;\nusing UnityEngine.SceneManagement;\nusing UnityEngine.UI;\n\nnamespace Glika.Summoners\n{\n    // Attach once to text components; no repeated scene-wide polling or regex translation.\n    public sealed class GlikaLocalizedText : MonoBehaviour\n    {\n        private Text uiText;\n        private TextMesh meshText;\n        private string lastValue;\n\n        private void Awake()\n        {\n            uiText = GetComponent<Text>();\n            meshText = GetComponent<TextMesh>();\n            Apply();\n        }\n\n        private void LateUpdate()\n        {\n            string current = Read();\n            if (current != lastValue) Apply();\n        }\n\n        public void Apply()\n        {\n            string current = Read();\n            if (string.IsNullOrEmpty(current)) { lastValue = current; return; }\n            string translated = GlikaRussianLocalization.Translate(current);\n            if (uiText != null) uiText.text = translated;\n            if (meshText != null) meshText.text = translated;\n            lastValue = translated;\n        }\n\n        private string Read()\n        {\n            if (uiText != null) return uiText.text;\n            if (meshText != null) return meshText.text;\n            return string.Empty;\n        }\n    }\n\n    public static class GlikaRussianLocalization\n    {\n        private static readonly Dictionary<string,string> Phrases =\n            new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase)\n        {\n            [\"START BATTLE\"]=\"НАЧАТЬ БОЙ\", [\"EQUIPMENT SHOP\"]=\"МАГАЗИН СНАРЯЖЕНИЯ\",\n            [\"GUARDIAN CODEX\"]=\"КОДЕКС ХРАНИТЕЛЕЙ\", [\"CLOSE CODEX\"]=\"ЗАКРЫТЬ КОДЕКС\",\n            [\"CLOSE SHOP\"]=\"ЗАКРЫТЬ МАГАЗИН\", [\"NEXT STAGE\"]=\"СЛЕДУЮЩИЙ ЭТАП\",\n            [\"RETURN TO CAMPAIGN\"]=\"В КАМПАНИЮ\", [\"PAUSE\"]=\"ПАУЗА\", [\"RESUME\"]=\"ПРОДОЛЖИТЬ\",\n            [\"ATTACK\"]=\"АТАКА\", [\"SKILL\"]=\"УМЕНИЕ\", [\"DEFEND\"]=\"ЗАЩИТА\",\n            [\"VICTORY\"]=\"ПОБЕДА\", [\"DEFEAT\"]=\"ПОРАЖЕНИЕ\", [\"RETRY\"]=\"ПОВТОРИТЬ\",\n            [\"BATTLE COMPLETE\"]=\"БОЙ ЗАВЕРШЁН\", [\"CAMPAIGN\"]=\"КАМПАНИЯ\",\n            [\"CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING.\"]=\"ВЫБЕРИТЕ ЭТАП КАМПАНИИ, ЧТОБЫ НАЧАТЬ ПРИЗЫВ.\",\n            [\"TAP AN ENEMY TO SELECT A TARGET. ATTACK, USE YOUR SIGNATURE SKILL OR DEFEND.\"]=\"КОСНИТЕСЬ ПРОТИВНИКА, ЧТОБЫ ВЫБРАТЬ ЦЕЛЬ. АТАКУЙТЕ, ПРИМЕНИТЕ ОСОБОЕ УМЕНИЕ ИЛИ ЗАЩИЩАЙТЕСЬ.\",\n            [\"GLIKA  //  SUMMONERS\"]=\"GLIKA  //  ПРИЗЫВАТЕЛИ\", [\"GLIKA  //  PAUSED\"]=\"GLIKA  //  ПАУЗА\",\n            [\"FIRST SIGNAL\"]=\"ПЕРВЫЙ СИГНАЛ\", [\"OVERGROWN PATH\"]=\"ЗАРОСШАЯ ТРОПА\",\n            [\"BROKEN STONES\"]=\"РАЗБИТЫЕ КАМНИ\", [\"COLD FRONT\"]=\"ХОЛОДНЫЙ ФРОНТ\",\n            [\"DEEPWOOD ECHO\"]=\"ЭХО ГЛУБОКОГО ЛЕСА\", [\"STONEWAKE\"]=\"КАМЕННОЕ ПРОБУЖДЕНИЕ\",\n            [\"SHATTERED FROST\"]=\"РАСКОЛОТЫЙ ЛЁД\", [\"STORM CROSSING\"]=\"ПЕРЕПРАВА БУРИ\",\n            [\"FROZEN RUINS\"]=\"ЗАМЁРЗШИЕ РУИНЫ\", [\"VOLTAGE FIELD\"]=\"ПОЛЕ НАПРЯЖЕНИЯ\",\n            [\"ANCIENT GUARDIANS\"]=\"ДРЕВНИЕ ХРАНИТЕЛИ\", [\"LAST STAND\"]=\"ПОСЛЕДНИЙ РУБЕЖ\",\n            [\"THE MATRIX SOVEREIGN\"]=\"ВЛАДЫКА МАТРИЦЫ\", [\"CINDER ALPHA\"]=\"ПЕПЕЛЬНЫЙ АЛЬФА\",\n            [\"MOSSHEART COLOSSUS\"]=\"КОЛОСС МОХОВОГО СЕРДЦА\", [\"MATRIX SOVEREIGN\"]=\"ВЛАДЫКА МАТРИЦЫ\",\n            [\"FIRST CLEAR\"]=\"ПЕРВОЕ ПРОХОЖДЕНИЕ\", [\"REPLAY CLEAR\"]=\"ПОВТОРНОЕ ПРОХОЖДЕНИЕ\",\n            [\"FIRST CLEAR REWARD:\"]=\"НАГРАДА ЗА ПЕРВОЕ ПРОХОЖДЕНИЕ:\",\n            [\"REPLAY: FIRST-CLEAR REWARD ALREADY CLAIMED\"]=\"ПОВТОР: НАГРАДА ЗА ПЕРВОЕ ПРОХОЖДЕНИЕ УЖЕ ПОЛУЧЕНА\",\n            [\"NO CAMPAIGN STAGE SELECTED\"]=\"ЭТАП КАМПАНИИ НЕ ВЫБРАН\",\n            [\"ACHIEVEMENTS  //  MATRIX LEGACY\"]=\"ДОСТИЖЕНИЯ  //  НАСЛЕДИЕ МАТРИЦЫ\",\n            [\"YOUR SUMMONED TEAM  //  LEVELS • STATS • EQUIPMENT\"]=\"ВАША КОМАНДА  //  УРОВНИ • ХАРАКТЕРИСТИКИ • СНАРЯЖЕНИЕ\",\n            [\"GLIKA GUARDIAN CODEX\"]=\"КОДЕКС ХРАНИТЕЛЕЙ GLIKA\",\n            [\"REPLAY STAGE\"]=\"ПОВТОРИТЬ ЭТАП\", [\"REPLAY FINAL\"]=\"ПОВТОРИТЬ ФИНАЛ\",\n            [\"INFERNO CLAW\"]=\"АДСКИЙ КОГОТЬ\", [\"VERDANT RENEWAL\"]=\"ЖИВОЕ ВОЗРОЖДЕНИЕ\",\n            [\"STONE AEGIS\"]=\"КАМЕННАЯ ЭГИДА\", [\"GLACIAL LOCK\"]=\"ЛЕДЯНАЯ ОКОВА\",\n            [\"CHAIN LIGHTNING\"]=\"ЦЕПНАЯ МОЛНИЯ\",\n            [\"Ashes of the Alpha\"]=\"Пепел Альфы\", [\"Heart of Deepwood\"]=\"Сердце Глубоколесья\",\n            [\"End of the Matrix\"]=\"Конец Матрицы\", [\"Battle-Hardened\"]=\"Закалённый в боях\",\n            [\"Fully Equipped\"]=\"Полное снаряжение\", [\"Guardian Ascension\"]=\"Вознесение хранителя\",\n            [\"Complete stage 1.\"]=\"Пройдите первый этап.\", [\"Defeat Cinder Alpha.\"]=\"Победите Пепельного Альфу.\",\n            [\"Defeat the Mossheart Colossus.\"]=\"Победите Колосса Мохового Сердца.\",\n            [\"Complete the final campaign stage.\"]=\"Завершите последний этап кампании.\",\n            [\"Win 10 campaign battles.\"]=\"Одержите 10 побед в кампании.\",\n            [\"Equip all five guardians.\"]=\"Экипируйте всех пятерых хранителей.\",\n            [\"Raise any guardian to level 5.\"]=\"Повысьте уровень любого хранителя до пятого.\",\n            [\"Matrix Core\"]=\"Ядро Матрицы\", [\"Compact energy heart.\"]=\"Компактное энергетическое ядро.\",\n            [\"Emerald Cloak\"]=\"Изумрудный плащ\", [\"Living defensive weave.\"]=\"Живое защитное плетение.\",\n            [\"Volt Talisman\"]=\"Талисман Вольта\", [\"Charged speed focus.\"]=\"Заряженный ускоритель.\",\n            [\"Titan Plate\"]=\"Плита титана\", [\"Heavy ancient armour.\"]=\"Тяжёлая древняя броня.\",\n            [\"Ignis Sigil\"]=\"Печать Игниса\", [\"Blazing attack amplifier.\"]=\"Усилитель огненной атаки.\",\n            [\"EMPTY\"]=\"ПУСТО\", [\"PURCHASED\"]=\"КУПЛЕНО\", [\"EQUIP\"]=\"ЭКИПИРОВАТЬ\",\n            [\"BUY\"]=\"КУПИТЬ\", [\"EQUIPPED\"]=\"ЭКИПИРОВАНО\", [\"OWNED\"]=\"В НАЛИЧИИ\",\n            [\"NOT ENOUGH GOLD FOR \"]=\"НЕДОСТАТОЧНО ЗОЛОТА ДЛЯ ПОКУПКИ \",\n            [\"COULD NOT EQUIP \"]=\"НЕ УДАЛОСЬ ЭКИПИРОВАТЬ \",\n            [\"EQUIPPED TO \"]=\"ЭКИПИРОВАНО НА \", [\"EQUIP IT TO \"]=\"ЭКИПИРУЙТЕ ЕГО НА \",\n            [\"Target selected: \"]=\"Выбрана цель: \", [\" suffers \"]=\" получает \",\n            [\" burn damage.\"]=\" урона от горения.\", [\" loses its turn.\"]=\" пропускает ход.\",\n            [\" is charging \"]=\" готовит \", [\". BRACE FOR IMPACT!\"]=\" . ГОТОВЬТЕСЬ К УДАРУ!\",\n            [\" uses ROOT MEND: \"]=\" применяет «Лечение корнями»: \",\n            [\" recovers \"]=\" восстанавливает \", [\" HP.\"]=\" ед. здоровья.\",\n            [\" raises STONE WALL: +\"]=\" возводит «Каменную стену»: +\", [\" shield.\"]=\" ед. щита.\",\n            [\" uses FROST BIND: \"]=\" применяет «Ледяные оковы»: \",\n            [\" will lose its next turn.\"]=\" пропустит следующий ход.\",\n            [\" uses STATIC BURST: \"]=\" применяет «Статический разряд»: \",\n            [\" is stunned.\"]=\" оглушён.\", [\" enters PHASE TWO! Its attack power rises.\"]=\" переходит во вторую фазу! Его сила атаки возрастает.\",\n            [\" casts ANCIENT REGENERATION!\"]=\" применяет «Древнее восстановление»!\",\n            [\" unleashes MATRIX PULSE!\"]=\" высвобождает «Импульс Матрицы»!\",\n            [\" unleashes INFERNO WAVE!\"]=\" обрушивает «Волну Инферно»!\",\n            [\"Skill recharging: \"]=\"Перезарядка умения: \", [\" turns.\"]=\" ход.\",\n            [\" braces behind an energy guard.\"]=\" укрывается за энергетическим щитом.\",\n            [\" restores \"]=\" восстанавливает \", [\" calls VERDANT RENEWAL. \"]=\" призывает «Живое возрождение». \",\n            [\" raises STONE AEGIS: +\"]=\" поднимает «Каменную эгиду»: +\",\n            [\" shield (\"]=\" щита (\", [\" is burning for 3 turns.\"]=\" горит ещё 3 хода.\",\n            [\" chains lightning into\"]=\" направляет цепную молнию в \",\n            [\" resists repeated control and keeps its turn.\"]=\" сопротивляется повторному контролю и сохраняет ход.\",\n            [\" is frozen for one turn.\"]=\" заморожен на один ход.\",\n            [\" is stunned for one turn.\"]=\" оглушён на один ход.\",\n            [\"  //  ELEMENTAL ADVANTAGE!\"]=\"  //  СТИХИЙНОЕ ПРЕИМУЩЕСТВО!\",\n            [\"  //  RESISTED\"]=\"  //  СОПРОТИВЛЕНИЕ\",\n            [\"Floating Recovery\"]=\"Восстановление\", [\"Floating Damage\"]=\"Урон\",\n            [\"Chest\"]=\"Грудь\", [\"Torso\"]=\"Торс\", [\"Head\"]=\"Голова\",\n            [\"Shoulder_L\"]=\"Левое плечо\", [\"Shoulder_R\"]=\"Правое плечо\",\n            [\"Elemental Impact\"]=\"Стихийный удар\",\n            [\"Summoner Rune\"]=\"Руна призывателя\", [\"Corruption Rune\"]=\"Руна порчи\",\n            [\"Frozen Crystal Spire\"]=\"Шпиль ледяного кристалла\", [\"Ancient Deepwood Tree\"]=\"Древо Глубоколесья\",\n            [\"Deepwood Canopy\"]=\"Кроны Глубоколесья\", [\"Emerald Valley Monolith\"]=\"Монолит Изумрудной долины\",\n            [\"Emerald Key Light\"]=\"Свет изумрудного ключа\",\n            [\"Frozen Ruins Battlefield\"]=\"Поле боя «Замёрзшие руины»\",\n            [\"Deepwood Battlefield\"]=\"Поле боя «Глубоколесье»\",\n            [\"Emerald Battlefield\"]=\"Изумрудное поле боя\",\n            [\"VERDANT RENEWAL IS UNNECESSARY — ALL LIVING GUARDIANS ARE AT FULL HEALTH.\"]=\"ВОЗРОЖДЕНИЕ ЛЕСА НЕ ТРЕБУЕТСЯ — ЗДОРОВЬЕ ВСЕХ ЖИВЫХ ХРАНИТЕЛЕЙ ВОССТАНОВЛЕНО.\"\n        };\n\n        // These are UI labels with explicit separators, not arbitrary word substitutions.\n        private static readonly string[,] Labels =\n        {\n            {\"ROUND \", \"РАУНД \"}, {\"CHAPTER \", \"ГЛАВА \"}, {\"STAGE \", \"ЭТАП \"},\n            {\"CLEARED\", \"ПРОЙДЕНО\"}, {\" LVL \", \" УР. \"}, {\" LVL\", \" УР.\"},\n            {\" GOLD \", \" ЗОЛОТО \"}, {\" XP \", \" ОПЫТ \"}, {\"TARGET: \", \"ЦЕЛЬ: \"},\n            {\" SPD \", \" СКР. \"}, {\"SHIELD \", \"ЩИТ \"}, {\"BURN \", \"ГОРЕНИЕ \"},\n            {\"FROZEN \", \"ЗАМОРОЖЕН \"}, {\"STUN \", \"ОГЛУШЁН \"}, {\"GUARD\", \"ЗАЩИТА\"},\n            {\"NORMAL\", \"ОБЫЧНОЕ СОСТОЯНИЕ\"}, {\"READY\", \"ГОТОВ\"}, {\" CD \", \" ПЕРЕЗАРЯДКА \"}\n        };\n\n        public static string Translate(string value)\n        {\n            if (string.IsNullOrEmpty(value)) return value;\n            if (Phrases.TryGetValue(value, out var exact)) return exact;\n            string result = value;\n            foreach (var pair in Phrases)\n                if (pair.Key.Length > 3 && result.IndexOf(pair.Key, StringComparison.OrdinalIgnoreCase) >= 0)\n                    result = ReplaceIgnoreCase(result, pair.Key, pair.Value);\n            for (int i = 0; i < Labels.GetLength(0); i++)\n                result = result.Replace(Labels[i,0], Labels[i,1]);\n            return result;\n        }\n\n        private static string ReplaceIgnoreCase(string source, string oldValue, string newValue)\n        {\n            int index = 0;\n            while ((index = source.IndexOf(oldValue, index, StringComparison.OrdinalIgnoreCase)) >= 0)\n            {\n                source = source.Substring(0,index) + newValue + source.Substring(index + oldValue.Length);\n                index += newValue.Length;\n            }\n            return source;\n        }\n    }\n\n    public sealed class GlikaRussianLocalizationInstaller : MonoBehaviour\n    {\n        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]\n        private static void Install()\n        {\n            SceneManager.sceneLoaded -= OnSceneLoaded;\n            SceneManager.sceneLoaded += OnSceneLoaded;\n            AttachToScene();\n        }\n\n        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode) { AttachToScene(); }\n\n        private static void AttachToScene()\n        {\n            var ui = FindObjectsOfType<Text>(true);\n            for (int i = 0; i < ui.Length; i++)\n                if (ui[i] != null && ui[i].GetComponent<GlikaLocalizedText>() == null)\n                    ui[i].gameObject.AddComponent<GlikaLocalizedText>();\n            var meshes = FindObjectsOfType<TextMesh>(true);\n            for (int i = 0; i < meshes.Length; i++)\n                if (meshes[i] != null && meshes[i].GetComponent<GlikaLocalizedText>() == null)\n                    meshes[i].gameObject.AddComponent<GlikaLocalizedText>();\n        }\n    }\n}", encoding="utf-8")
 
-namespace Glika.Summoners
-{
-    // Russian UI layer. Keeps original fonts, colors, layout and source data untouched.
-    public sealed class GlikaRussianLocalization : MonoBehaviour
-    {
-        private static readonly Dictionary<string,string> Phrases = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["START BATTLE"]="НАЧАТЬ БОЙ", ["EQUIPMENT SHOP"]="МАГАЗИН СНАРЯЖЕНИЯ",
-            ["GUARDIAN CODEX"]="КОДЕКС ХРАНИТЕЛЕЙ", ["CLOSE CODEX"]="ЗАКРЫТЬ КОДЕКС",
-            ["CLOSE SHOP"]="ЗАКРЫТЬ МАГАЗИН", ["NEXT STAGE"]="СЛЕДУЮЩИЙ ЭТАП",
-            ["RETURN TO CAMPAIGN"]="В КАМПАНИЮ", ["PAUSE"]="ПАУЗА", ["RESUME"]="ПРОДОЛЖИТЬ",
-            ["ATTACK"]="АТАКА", ["SKILL"]="УМЕНИЕ", ["DEFEND"]="ЗАЩИТА",
-            ["VICTORY"]="ПОБЕДА", ["DEFEAT"]="ПОРАЖЕНИЕ", ["RETRY"]="ПОВТОРИТЬ",
-            ["BATTLE COMPLETE"]="БОЙ ЗАВЕРШЁН", ["CAMPAIGN"]="КАМПАНИЯ",
-            ["CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING."]="ВЫБЕРИТЕ ЭТАП КАМПАНИИ, ЧТОБЫ НАЧАТЬ ПРИЗЫВ.",
-            ["TAP AN ENEMY TO SELECT A TARGET. ATTACK, USE YOUR SIGNATURE SKILL OR DEFEND."]="КОСНИТЕСЬ ПРОТИВНИКА, ЧТОБЫ ВЫБРАТЬ ЦЕЛЬ. АТАКУЙТЕ, ПРИМЕНИТЕ ОСОБОЕ УМЕНИЕ ИЛИ ЗАЩИЩАЙТЕСЬ.",
-            ["GLIKA  //  SUMMONERS"]="GLIKA  //  ПРИЗЫВАТЕЛИ", ["GLIKA  //  PAUSED"]="GLIKA  //  ПАУЗА",
-            ["FIRST SIGNAL"]="ПЕРВЫЙ СИГНАЛ", ["OVERGROWN PATH"]="ЗАРОСШАЯ ТРОПА",
-            ["BROKEN STONES"]="РАЗБИТЫЕ КАМНИ", ["COLD FRONT"]="ХОЛОДНЫЙ ФРОНТ",
-            ["DEEPWOOD ECHO"]="ЭХО ГЛУБОКОГО ЛЕСА", ["STONEWAKE"]="КАМЕННОЕ ПРОБУЖДЕНИЕ",
-            ["SHATTERED FROST"]="РАСКОЛОТЫЙ ЛЁД", ["STORM CROSSING"]="ПЕРЕПРАВА БУРИ",
-            ["FROZEN RUINS"]="ЗАМЁРЗШИЕ РУИНЫ", ["VOLTAGE FIELD"]="ПОЛЕ НАПРЯЖЕНИЯ",
-            ["ANCIENT GUARDIANS"]="ДРЕВНИЕ ХРАНИТЕЛИ", ["LAST STAND"]="ПОСЛЕДНИЙ РУБЕЖ",
-            ["THE MATRIX SOVEREIGN"]="ВЛАДЫКА МАТРИЦЫ", ["CINDER ALPHA"]="ПЕПЕЛЬНЫЙ АЛЬФА",
-            ["MOSSHEART COLOSSUS"]="КОЛОСС МОХОВОГО СЕРДЦА", ["MATRIX SOVEREIGN"]="ВЛАДЫКА МАТРИЦЫ",
-            ["FIRST CLEAR"]="ПЕРВОЕ ПРОХОЖДЕНИЕ", ["REPLAY CLEAR"]="ПОВТОРНОЕ ПРОХОЖДЕНИЕ",
-            ["FIRST CLEAR REWARD:"]="НАГРАДА ЗА ПЕРВОЕ ПРОХОЖДЕНИЕ:",
-            ["REPLAY: FIRST-CLEAR REWARD ALREADY CLAIMED"]="ПОВТОР: НАГРАДА ЗА ПЕРВОЕ ПРОХОЖДЕНИЕ УЖЕ ПОЛУЧЕНА",
-            ["REPLAY: FIRST CLEAR REWARD ALREADY CLAIMED"]="ПОВТОР: НАГРАДА ЗА ПЕРВОЕ ПРОХОЖДЕНИЕ УЖЕ ПОЛУЧЕНА",
-            ["NO CAMPAIGN STAGE SELECTED"]="ЭТАП КАМПАНИИ НЕ ВЫБРАН",
-            ["ACHIEVEMENTS  //  MATRIX LEGACY"]="ДОСТИЖЕНИЯ  //  НАСЛЕДИЕ МАТРИЦЫ",
-            ["YOUR SUMMONED TEAM  //  LEVELS • STATS • EQUIPMENT"]="ВАША КОМАНДА  //  УРОВНИ • ХАРАКТЕРИСТИКИ • СНАРЯЖЕНИЕ",
-            ["GLIKA GUARDIAN CODEX"]="КОДЕКС ХРАНИТЕЛЕЙ GLIKA",
-            ["VERDANT RENEWAL IS UNNECESSARY — ALL LIVING GUARDIANS ARE AT FULL HEALTH."]="ВОЗРОЖДЕНИЕ ЛЕСА НЕ ТРЕБУЕТСЯ — ЗДОРОВЬЕ ВСЕХ ЖИВЫХ ХРАНИТЕЛЕЙ ВОССТАНОВЛЕНО.",
-            ["REPLAY STAGE"]="ПОВТОРИТЬ ЭТАП", ["REPLAY FINAL"]="ПОВТОРИТЬ ФИНАЛ",
-            ["INFERNO CLAW"]="АДСКИЙ КОГОТЬ", ["VERDANT RENEWAL"]="ЖИВОЕ ВОЗРОЖДЕНИЕ",
-            ["STONE AEGIS"]="КАМЕННАЯ ЭГИДА", ["GLACIAL LOCK"]="ЛЕДЯНАЯ ОКОВА",
-            ["CHAIN LIGHTNING"]="ЦЕПНАЯ МОЛНИЯ",
-            ["Ashes of the Alpha"]="Пепел Альфы",
-            ["Heart of Deepwood"]="Сердце Глубоколесья", ["End of the Matrix"]="Конец Матрицы",
-            ["Battle-Hardened"]="Закалённый в боях", ["Fully Equipped"]="Полное снаряжение",
-            ["Guardian Ascension"]="Вознесение хранителя",
-            ["Complete stage 1."]="Пройдите первый этап.", ["Defeat Cinder Alpha."]="Победите Пепельного Альфу.",
-            ["Defeat the Mossheart Colossus."]="Победите Колосса Мохового Сердца.",
-            ["Complete the final campaign stage."]="Завершите последний этап кампании.",
-            ["Win 10 campaign battles."]="Одержите 10 побед в кампании.",
-            ["Equip all five guardians."]="Экипируйте всех пятерых хранителей.",
-            ["Raise any guardian to level 5."]="Повысьте уровень любого хранителя до пятого.",
-            ["Matrix Core"]="Ядро Матрицы", ["Compact energy heart."]="Компактное энергетическое ядро.",
-            ["Emerald Cloak"]="Изумрудный плащ", ["Living defensive weave."]="Живое защитное плетение.",
-            ["Volt Talisman"]="Талисман Вольта", ["Charged speed focus."]="Заряженный ускоритель.",
-            ["Titan Plate"]="Плита титана", ["Heavy ancient armour."]="Тяжёлая древняя броня.",
-            ["Ignis Sigil"]="Печать Игниса", ["Blazing attack amplifier."]="Усилитель огненной атаки.",
-            ["EMPTY"]="ПУСТО", ["PURCHASED"]="КУПЛЕНО", ["EQUIP"]="ЭКИПИРОВАТЬ",
-            ["BUY"]="КУПИТЬ", ["EQUIPPED"]="ЭКИПИРОВАНО", ["OWNED"]="В НАЛИЧИИ",
-            ["NOT ENOUGH GOLD FOR "]="НЕДОСТАТОЧНО ЗОЛОТА ДЛЯ ПОКУПКИ ",
-            ["COULD NOT EQUIP "]="НЕ УДАЛОСЬ ЭКИПИРОВАТЬ ",
-            ["EQUIPPED TO "]="ЭКИПИРОВАНО НА ",
-            ["EQUIP IT TO "]="ЭКИПИРУЙТЕ ЕГО НА ",
-            ["PROGRESS SAVE FAILED — stage rewards were not committed."]="ОШИБКА СОХРАНЕНИЯ ПРОГРЕССА — награды этапа не были записаны.",
-            ["Target selected: "]="Выбрана цель: ",
-            [" suffers "]=" получает ", [" burn damage."]=" урона от горения.",
-            [" loses its turn."]=" пропускает ход.", [" is charging "]=" готовит ",
-            [". BRACE FOR IMPACT!"]=" . ГОТОВЬТЕСЬ К УДАРУ!",
-            [" uses ROOT MEND: "]=" применяет «Лечение корнями»: ",
-            [" recovers "]=" восстанавливает ", [" HP."]=" ед. здоровья.",
-            [" raises STONE WALL: +"]=" возводит «Каменную стену»: +",
-            [" shield."]=" ед. щита.", [" uses FROST BIND: "]=" применяет «Ледяные оковы»: ",
-            [" will lose its next turn."]=" пропустит следующий ход.",
-            [" uses STATIC BURST: "]=" применяет «Статический разряд»: ",
-            [" is stunned."]=" оглушён.",
-            [" enters PHASE TWO! Its attack power rises."]=" переходит во вторую фазу! Его сила атаки возрастает.",
-            [" casts ANCIENT REGENERATION!"]=" применяет «Древнее восстановление»!",
-            [" unleashes MATRIX PULSE!"]=" высвобождает «Импульс Матрицы»!",
-            [" unleashes INFERNO WAVE!"]=" обрушивает «Волну Инферно»!",
-            ["Skill recharging: "]="Перезарядка умения: ", [" turns."]=" ход.",
-            [" braces behind an energy guard."]=" укрывается за энергетическим щитом.",
-            [" restores "]=" восстанавливает ",
-            [" calls VERDANT RENEWAL. "]=" призывает «Живое возрождение». ",
-            [" raises STONE AEGIS: +"]=" поднимает «Каменную эгиду»: +",
-            [" shield ("]=" щита (", [" is burning for 3 turns."]=" горит ещё 3 хода.",
-            [" chains lightning into"]=" направляет цепную молнию в ",
-            [" resists repeated control and keeps its turn."]=" сопротивляется повторному контролю и сохраняет ход.",
-            [" is frozen for one turn."]=" заморожен на один ход.",
-            [" is stunned for one turn."]=" оглушён на один ход.",
-            ["  //  ELEMENTAL ADVANTAGE!"]="  //  СТИХИЙНОЕ ПРЕИМУЩЕСТВО!",
-            ["  //  RESISTED"]="  //  СОПРОТИВЛЕНИЕ",
-            ["Floating Recovery"]="Восстановление", ["Floating Damage"]="Урон",
-            ["Chest"]="Грудь", ["Torso"]="Торс", ["Head"]="Голова",
-            ["Shoulder_L"]="Левое плечо", ["Shoulder_R"]="Правое плечо",
-            ["Elemental Impact"]="Стихийный удар",
-            ["Summoner Rune"]="Руна призывателя", ["Corruption Rune"]="Руна порчи",
-            ["Frozen Crystal Spire"]="Шпиль ледяного кристалла", ["Ancient Deepwood Tree"]="Древо Глубоколесья",
-            ["Deepwood Canopy"]="Кроны Глубоколесья", ["Emerald Valley Monolith"]="Монолит Изумрудной долины",
-            ["Emerald Key Light"]="Свет изумрудного ключа",
-            ["Frozen Ruins Battlefield"]="Поле боя «Замёрзшие руины»",
-            ["Deepwood Battlefield"]="Поле боя «Глубоколесье»",
-            ["Emerald Battlefield"]="Изумрудное поле боя",
-            ["INFERNO WAVE"]="ВОЛНА ИНФЕРНО", ["ANCIENT REGENERATION"]="ДРЕВНЕЕ ВОССТАНОВЛЕНИЕ",
-            ["MATRIX PULSE"]="ИМПУЛЬС МАТРИЦЫ", ["VERDANT RENEWAL"]="ЖИВОЕ ВОЗРОЖДЕНИЕ",
-            ["FIRE"]="ОГОНЬ", ["NATURE"]="ПРИРОДА",
-            ["EARTH"]="ЗЕМЛЯ", ["ICE"]="ЛЁД", ["ELECTRIC"]="ЭЛЕКТРИЧЕСТВО"
-        };
-
-        private static readonly KeyValuePair<string,string>[] Words =
-        {
-            new KeyValuePair<string,string>("ROUND","РАУНД"), new KeyValuePair<string,string>("CHAPTER","ГЛАВА"),
-            new KeyValuePair<string,string>("STAGE","ЭТАП"), new KeyValuePair<string,string>("CLEARED","ПРОЙДЕНО"),
-            new KeyValuePair<string,string>("LEVEL","УРОВЕНЬ"), new KeyValuePair<string,string>("LVL","УР."),
-            new KeyValuePair<string,string>("GOLD","ЗОЛОТО"), new KeyValuePair<string,string>("XP","ОПЫТ"),
-            new KeyValuePair<string,string>("TARGET","ЦЕЛЬ"), new KeyValuePair<string,string>("READY","ГОТОВ"),
-            new KeyValuePair<string,string>("SHIELD","ЩИТ"), new KeyValuePair<string,string>("DAMAGE","УРОН"),
-            new KeyValuePair<string,string>("ATTACK","АТАКА"), new KeyValuePair<string,string>("DEFENCE","ЗАЩИТА"),
-            new KeyValuePair<string,string>("DEFENSE","ЗАЩИТА"), new KeyValuePair<string,string>("SPD","СКР."),
-            new KeyValuePair<string,string>("HP","ЗДР."), new KeyValuePair<string,string>("BURN","ГОРЕНИЕ"),
-            new KeyValuePair<string,string>("FROZEN","ЗАМОРОЖЕН"), new KeyValuePair<string,string>("STUN","ОГЛУШЕНИЕ"),
-            new KeyValuePair<string,string>("FIRE","ОГОНЬ"), new KeyValuePair<string,string>("NATURE","ПРИРОДА"),
-            new KeyValuePair<string,string>("EARTH","ЗЕМЛЯ"), new KeyValuePair<string,string>("ICE","ЛЁД"),
-            new KeyValuePair<string,string>("ELECTRIC","ЭЛЕКТРИЧЕСТВО")
-        };
-
-        private static readonly Dictionary<string,string> Cache = new Dictionary<string,string>(StringComparer.Ordinal);
-        private float nextScan;
-        private const float ScanInterval = 1.25f;
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void Install()
-        {
-            if (FindObjectOfType<GlikaRussianLocalization>() != null) return;
-            var go = new GameObject("GLIKA Russian Localization");
-            DontDestroyOnLoad(go);
-            go.AddComponent<GlikaRussianLocalization>();
-        }
-
-        private void OnEnable()
-        {
-            SceneManager.sceneLoaded += OnSceneLoaded;
-            TranslateScene();
-        }
-
-        private void OnDisable()
-        {
-            SceneManager.sceneLoaded -= OnSceneLoaded;
-        }
-
-        private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
-        {
-            nextScan = 0f;
-            TranslateScene();
-        }
-
-        private void LateUpdate()
-        {
-            if (Time.unscaledTime < nextScan) return;
-            nextScan = Time.unscaledTime + ScanInterval;
-            TranslateScene();
-        }
-
-        private static void TranslateScene()
-        {
-            var texts = FindObjectsOfType<Text>(true);
-            for (int i = 0; i < texts.Length; i++)
-            {
-                var item = texts[i];
-                if (item != null && !string.IsNullOrEmpty(item.text))
-                    item.text = Translate(item.text);
-            }
-            var meshes = FindObjectsOfType<TextMesh>(true);
-            for (int i = 0; i < meshes.Length; i++)
-            {
-                var item = meshes[i];
-                if (item != null && !string.IsNullOrEmpty(item.text))
-                    item.text = Translate(item.text);
-            }
-        }
-
-        private static string Translate(string value)
-        {
-            if (string.IsNullOrEmpty(value)) return value;
-            if (Cache.TryGetValue(value, out var cached)) return cached;
-            string result = value;
-            foreach (var phrase in Phrases)
-                result = Regex.Replace(result, Regex.Escape(phrase.Key), phrase.Value, RegexOptions.IgnoreCase);
-            foreach (var pair in Words)
-                result = Regex.Replace(result, @"(?<![A-Za-z])" + Regex.Escape(pair.Key) + @"(?![A-Za-z])",
-                    pair.Value, RegexOptions.IgnoreCase);
-            Cache[value] = result;
-            return result;
-        }
-    }
-}
-''', encoding="utf-8")
+# Ensure TextMesh nameplates created after scene initialization are localized immediately.
+old = '            text.anchor=TextAnchor.MiddleCenter;text.alignment=TextAlignment.Center;text.color=Color.white;'
+new = old + '\n            text.gameObject.AddComponent<GlikaLocalizedText>();'
+if old in s:
+    s = s.replace(old, new, 1)
+    battle.write_text(s, encoding="utf-8")
 # Add a hard pre-build guard so a missing or shaderless material fails before APK compilation.
 android_build = root / "Assets/Editor/GlikaAndroidBuild.cs"
 assert android_build.exists(), "Android build method source is missing from disposable copy"
@@ -485,5 +295,10 @@ localization_code = loc.read_text(encoding="utf-8")
 assert "Arial.ttf" not in localization_code
 assert "ScanInterval = 1.25f" in localization_code
 assert "SceneManager.sceneLoaded" in localization_code
+assert "GlikaLocalizedText" in localization_code
+assert "Regex" not in localization_code
+assert "ScanInterval" not in localization_code
+assert "FindObjectsOfType<Text>" in localization_code
+assert "GlikaLocalizedText" in battle.read_text(encoding="utf-8")
 
 print("Applied build-only fixes to the disposable Unity copy.")
