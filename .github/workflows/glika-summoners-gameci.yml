@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  UNITY_PROJECT_PATH: НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY
+  UNITY_PROJECT_PATH: GLIKA-SUMMONERS-UNITY
   UNITY_BUILDER_IMAGE: unityci/editor:ubuntu-6000.3.0f1-android-3
 
 jobs:
@@ -52,6 +52,23 @@ jobs:
         uses: actions/checkout@v4
         with:
           lfs: true
+
+      - name: Move Unity project to an ASCII-only path
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          SOURCE="НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY"
+          DEST="$GITHUB_WORKSPACE/GLIKA-SUMMONERS-UNITY"
+          test -d "$SOURCE"
+          test ! -e "$DEST"
+          mv "$SOURCE" "$DEST"
+          echo "Unity project moved to: $DEST"
+          case "$DEST" in
+            *[!A-Za-z0-9_./-]*)
+              echo "::error::Unity project path still contains non-ASCII characters."
+              exit 1
+              ;;
+          esac
 
       - name: Record runner resources before Unity
         if: always()
@@ -211,7 +228,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: GLIKA-SUMMONERS-Android-APK
-          path: НЕ ТРОГАТЬ/Builds/Android/GLIKA-SUMMONERS.apk
+          path: Builds/Android/GLIKA-SUMMONERS.apk
           if-no-files-found: error
           retention-days: 14
 
