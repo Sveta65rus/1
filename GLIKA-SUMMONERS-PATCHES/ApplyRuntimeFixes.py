@@ -275,7 +275,7 @@ namespace Glika.Summoners
             ["INFERNO CLAW"]="АДСКИЙ КОГОТЬ", ["VERDANT RENEWAL"]="ЖИВОЕ ВОЗРОЖДЕНИЕ",
             ["STONE AEGIS"]="КАМЕННАЯ ЭГИДА", ["GLACIAL LOCK"]="ЛЕДЯНАЯ ОКОВА",
             ["CHAIN LIGHTNING"]="ЦЕПНАЯ МОЛНИЯ",
-            ["First Signal"]="Первый сигнал", ["Ashes of the Alpha"]="Пепел Альфы",
+            ["Ashes of the Alpha"]="Пепел Альфы",
             ["Heart of Deepwood"]="Сердце Глубоколесья", ["End of the Matrix"]="Конец Матрицы",
             ["Battle-Hardened"]="Закалённый в боях", ["Fully Equipped"]="Полное снаряжение",
             ["Guardian Ascension"]="Вознесение хранителя",
@@ -306,7 +306,7 @@ namespace Glika.Summoners
             ["Emerald Battlefield"]="Изумрудное поле боя",
             ["INFERNO WAVE"]="ВОЛНА ИНФЕРНО", ["ANCIENT REGENERATION"]="ДРЕВНЕЕ ВОССТАНОВЛЕНИЕ",
             ["MATRIX PULSE"]="ИМПУЛЬС МАТРИЦЫ", ["VERDANT RENEWAL"]="ЖИВОЕ ВОЗРОЖДЕНИЕ",
-            ["STONE AEGIS"]="КАМЕННАЯ ЭГИДА", ["FIRE"]="ОГОНЬ", ["NATURE"]="ПРИРОДА",
+            ["FIRE"]="ОГОНЬ", ["NATURE"]="ПРИРОДА",
             ["EARTH"]="ЗЕМЛЯ", ["ICE"]="ЛЁД", ["ELECTRIC"]="ЭЛЕКТРИЧЕСТВО"
         };
 
