@@ -362,12 +362,16 @@ namespace Glika.Summoners
 android_build = root / "Assets/Editor/GlikaAndroidBuild.cs"
 assert android_build.exists(), "Android build method source is missing from disposable copy"
 build = android_build.read_text(encoding="utf-8")
-    if "GlikaRuntimeShaderSetup.EnsureAssets();" not in build:
-        call = "        public static void BuildAndroidApk()\n        {"
-        assert call in build, "Android build method marker not found"
-        build = build.replace(call, call + "\n            GlikaRuntimeShaderSetup.EnsureAssets();", 1)
-    marker = '        [MenuItem("GLIKA/Build/Android APK (ARM64)")]'
-    guard_method = """        private static void ValidateRuntimeMaterials()
+
+# Ensure material assets are created synchronously before BuildPipeline starts.
+if "GlikaRuntimeShaderSetup.EnsureAssets();" not in build:
+    method = "        public static void BuildAndroidApk()\\n        {"
+    assert method in build, "Android build method marker not found"
+    build = build.replace(method, method + "\\n            GlikaRuntimeShaderSetup.EnsureAssets();", 1)
+
+# Validate both Resources assets after synchronous creation.
+marker = '        [MenuItem("GLIKA/Build/Android APK (ARM64)")]'
+guard_method = """        private static void ValidateRuntimeMaterials()
         {
             string[] required = { "Assets/Resources/GLIKA_RuntimeLit.mat", "Assets/Resources/GLIKA_RuntimeUnlit.mat" };
             foreach (string path in required)
@@ -379,12 +383,13 @@ build = android_build.read_text(encoding="utf-8")
         }
 
 """
-    assert marker in build, "Android build menu marker not found"
-    if "ValidateRuntimeMaterials();" not in build:
-        build = build.replace(marker, guard_method + marker, 1)
-        call = "            var scenes = EditorBuildSettings.scenes"
-        assert call in build, "Android scene list marker not found"
-        build = build.replace(call, "            ValidateRuntimeMaterials();\n" + call, 1)
-        android_build.write_text(build, encoding="utf-8")
+assert marker in build, "Android build menu marker not found"
+if "ValidateRuntimeMaterials();" not in build:
+    build = build.replace(marker, guard_method + marker, 1)
+    call = "            var scenes = EditorBuildSettings.scenes"
+    assert call in build, "Android scene list marker not found"
+    build = build.replace(call, "            ValidateRuntimeMaterials();\\n" + call, 1)
+
+android_build.write_text(build, encoding="utf-8")
 
 print("Applied build-only fixes to the disposable Unity copy.")
