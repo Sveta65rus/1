@@ -230,17 +230,19 @@ namespace Glika.Summoners.Editor
 
 
 loc = root / "Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
-loc.write_text(r'''using System;
+loc.write_text(r'''loc.write_text(r'''using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace Glika.Summoners
 {
+    // Russian UI layer. Keeps original fonts, colors, layout and source data untouched.
     public sealed class GlikaRussianLocalization : MonoBehaviour
     {
-        private static readonly Dictionary<string, string> Exact = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        private static readonly Dictionary<string,string> Phrases = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase)
         {
             ["START BATTLE"]="НАЧАТЬ БОЙ", ["EQUIPMENT SHOP"]="МАГАЗИН СНАРЯЖЕНИЯ",
             ["GUARDIAN CODEX"]="КОДЕКС ХРАНИТЕЛЕЙ", ["CLOSE CODEX"]="ЗАКРЫТЬ КОДЕКС",
@@ -249,8 +251,9 @@ namespace Glika.Summoners
             ["ATTACK"]="АТАКА", ["SKILL"]="УМЕНИЕ", ["DEFEND"]="ЗАЩИТА",
             ["VICTORY"]="ПОБЕДА", ["DEFEAT"]="ПОРАЖЕНИЕ", ["RETRY"]="ПОВТОРИТЬ",
             ["BATTLE COMPLETE"]="БОЙ ЗАВЕРШЁН", ["CAMPAIGN"]="КАМПАНИЯ",
-            ["CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING."]="ВЫБЕРИТЕ ЭТАП КАМПАНИИ И НАЧНИТЕ ПРИЗЫВ.",
-            ["TAP AN ENEMY TO SELECT A TARGET. ATTACK, USE YOUR SIGNATURE SKILL OR DEFEND."]="КОСНИТЕСЬ ВРАГА, ЧТОБЫ ВЫБРАТЬ ЦЕЛЬ. АТАКУЙТЕ, ПРИМЕНИТЕ ОСОБОЕ УМЕНИЕ ИЛИ ЗАЩИЩАЙТЕСЬ.",
+            ["CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING."]="ВЫБЕРИТЕ ЭТАП КАМПАНИИ, ЧТОБЫ НАЧАТЬ ПРИЗЫВ.",
+            ["TAP AN ENEMY TO SELECT A TARGET. ATTACK, USE YOUR SIGNATURE SKILL OR DEFEND."]="КОСНИТЕСЬ ПРОТИВНИКА, ЧТОБЫ ВЫБРАТЬ ЦЕЛЬ. АТАКУЙТЕ, ПРИМЕНИТЕ ОСОБОЕ УМЕНИЕ ИЛИ ЗАЩИЩАЙТЕСЬ.",
+            ["GLIKA  //  SUMMONERS"]="GLIKA  //  ПРИЗЫВАТЕЛИ", ["GLIKA  //  PAUSED"]="GLIKA  //  ПАУЗА",
             ["FIRST SIGNAL"]="ПЕРВЫЙ СИГНАЛ", ["OVERGROWN PATH"]="ЗАРОСШАЯ ТРОПА",
             ["BROKEN STONES"]="РАЗБИТЫЕ КАМНИ", ["COLD FRONT"]="ХОЛОДНЫЙ ФРОНТ",
             ["DEEPWOOD ECHO"]="ЭХО ГЛУБОКОГО ЛЕСА", ["STONEWAKE"]="КАМЕННОЕ ПРОБУЖДЕНИЕ",
@@ -258,7 +261,53 @@ namespace Glika.Summoners
             ["FROZEN RUINS"]="ЗАМЁРЗШИЕ РУИНЫ", ["VOLTAGE FIELD"]="ПОЛЕ НАПРЯЖЕНИЯ",
             ["ANCIENT GUARDIANS"]="ДРЕВНИЕ ХРАНИТЕЛИ", ["LAST STAND"]="ПОСЛЕДНИЙ РУБЕЖ",
             ["THE MATRIX SOVEREIGN"]="ВЛАДЫКА МАТРИЦЫ", ["CINDER ALPHA"]="ПЕПЕЛЬНЫЙ АЛЬФА",
-            ["MOSSHEART COLOSSUS"]="КОЛОСС МОХОВОГО СЕРДЦА"
+            ["MOSSHEART COLOSSUS"]="КОЛОСС МОХОВОГО СЕРДЦА", ["MATRIX SOVEREIGN"]="ВЛАДЫКА МАТРИЦЫ",
+            ["FIRST CLEAR"]="ПЕРВОЕ ПРОХОЖДЕНИЕ", ["REPLAY CLEAR"]="ПОВТОРНОЕ ПРОХОЖДЕНИЕ",
+            ["FIRST CLEAR REWARD:"]="НАГРАДА ЗА ПЕРВОЕ ПРОХОЖДЕНИЕ:",
+            ["REPLAY: FIRST-CLEAR REWARD ALREADY CLAIMED"]="ПОВТОР: НАГРАДА ЗА ПЕРВОЕ ПРОХОЖДЕНИЕ УЖЕ ПОЛУЧЕНА",
+            ["REPLAY: FIRST CLEAR REWARD ALREADY CLAIMED"]="ПОВТОР: НАГРАДА ЗА ПЕРВОЕ ПРОХОЖДЕНИЕ УЖЕ ПОЛУЧЕНА",
+            ["NO CAMPAIGN STAGE SELECTED"]="ЭТАП КАМПАНИИ НЕ ВЫБРАН",
+            ["ACHIEVEMENTS  //  MATRIX LEGACY"]="ДОСТИЖЕНИЯ  //  НАСЛЕДИЕ МАТРИЦЫ",
+            ["YOUR SUMMONED TEAM  //  LEVELS • STATS • EQUIPMENT"]="ВАША КОМАНДА  //  УРОВНИ • ХАРАКТЕРИСТИКИ • СНАРЯЖЕНИЕ",
+            ["GLIKA GUARDIAN CODEX"]="КОДЕКС ХРАНИТЕЛЕЙ GLIKA",
+            ["VERDANT RENEWAL IS UNNECESSARY — ALL LIVING GUARDIANS ARE AT FULL HEALTH."]="ВОЗРОЖДЕНИЕ ЛЕСА НЕ ТРЕБУЕТСЯ — ЗДОРОВЬЕ ВСЕХ ЖИВЫХ ХРАНИТЕЛЕЙ ВОССТАНОВЛЕНО.",
+            ["REPLAY STAGE"]="ПОВТОРИТЬ ЭТАП", ["REPLAY FINAL"]="ПОВТОРИТЬ ФИНАЛ",
+            ["INFERNO CLAW"]="АДСКИЙ КОГОТЬ", ["VERDANT RENEWAL"]="ЖИВОЕ ВОЗРОЖДЕНИЕ",
+            ["STONE AEGIS"]="КАМЕННАЯ ЭГИДА", ["GLACIAL LOCK"]="ЛЕДЯНАЯ ОКОВА",
+            ["CHAIN LIGHTNING"]="ЦЕПНАЯ МОЛНИЯ",
+            ["First Signal"]="Первый сигнал", ["Ashes of the Alpha"]="Пепел Альфы",
+            ["Heart of Deepwood"]="Сердце Глубоколесья", ["End of the Matrix"]="Конец Матрицы",
+            ["Battle-Hardened"]="Закалённый в боях", ["Fully Equipped"]="Полное снаряжение",
+            ["Guardian Ascension"]="Вознесение хранителя",
+            ["Complete stage 1."]="Пройдите первый этап.", ["Defeat Cinder Alpha."]="Победите Пепельного Альфу.",
+            ["Defeat the Mossheart Colossus."]="Победите Колосса Мохового Сердца.",
+            ["Complete the final campaign stage."]="Завершите последний этап кампании.",
+            ["Win 10 campaign battles."]="Одержите 10 побед в кампании.",
+            ["Equip all five guardians."]="Экипируйте всех пятерых хранителей.",
+            ["Raise any guardian to level 5."]="Повысьте уровень любого хранителя до пятого.",
+            ["Matrix Core"]="Ядро Матрицы", ["Compact energy heart."]="Компактное энергетическое ядро.",
+            ["Emerald Cloak"]="Изумрудный плащ", ["Living defensive weave."]="Живое защитное плетение.",
+            ["Volt Talisman"]="Талисман Вольта", ["Charged speed focus."]="Заряженный ускоритель.",
+            ["Titan Plate"]="Плита титана", ["Heavy ancient armour."]="Тяжёлая древняя броня.",
+            ["Ignis Sigil"]="Печать Игниса", ["Blazing attack amplifier."]="Усилитель огненной атаки.",
+            ["EMPTY"]="ПУСТО", ["PURCHASED"]="КУПЛЕНО", ["EQUIP"]="ЭКИПИРОВАТЬ",
+            ["BUY"]="КУПИТЬ", ["EQUIPPED"]="ЭКИПИРОВАНО", ["OWNED"]="В НАЛИЧИИ",
+            ["NOT ENOUGH GOLD FOR "]="НЕДОСТАТОЧНО ЗОЛОТА ДЛЯ ПОКУПКИ ",
+            ["COULD NOT EQUIP "]="НЕ УДАЛОСЬ ЭКИПИРОВАТЬ ",
+            ["EQUIPPED TO "]="ЭКИПИРОВАНО НА ",
+            ["EQUIP IT TO "]="ЭКИПИРУЙТЕ ЕГО НА ",
+            ["PROGRESS SAVE FAILED — stage rewards were not committed."]="ОШИБКА СОХРАНЕНИЯ ПРОГРЕССА — награды этапа не были записаны.",
+            ["Summoner Rune"]="Руна призывателя", ["Corruption Rune"]="Руна порчи",
+            ["Frozen Crystal Spire"]="Шпиль ледяного кристалла", ["Ancient Deepwood Tree"]="Древо Глубоколесья",
+            ["Deepwood Canopy"]="Кроны Глубоколесья", ["Emerald Valley Monolith"]="Монолит Изумрудной долины",
+            ["Emerald Key Light"]="Свет изумрудного ключа",
+            ["Frozen Ruins Battlefield"]="Поле боя «Замёрзшие руины»",
+            ["Deepwood Battlefield"]="Поле боя «Глубоколесье»",
+            ["Emerald Battlefield"]="Изумрудное поле боя",
+            ["INFERNO WAVE"]="ВОЛНА ИНФЕРНО", ["ANCIENT REGENERATION"]="ДРЕВНЕЕ ВОССТАНОВЛЕНИЕ",
+            ["MATRIX PULSE"]="ИМПУЛЬС МАТРИЦЫ", ["VERDANT RENEWAL"]="ЖИВОЕ ВОЗРОЖДЕНИЕ",
+            ["STONE AEGIS"]="КАМЕННАЯ ЭГИДА", ["FIRE"]="ОГОНЬ", ["NATURE"]="ПРИРОДА",
+            ["EARTH"]="ЗЕМЛЯ", ["ICE"]="ЛЁД", ["ELECTRIC"]="ЭЛЕКТРИЧЕСТВО"
         };
 
         private static readonly KeyValuePair<string,string>[] Words =
@@ -269,9 +318,13 @@ namespace Glika.Summoners
             new KeyValuePair<string,string>("GOLD","ЗОЛОТО"), new KeyValuePair<string,string>("XP","ОПЫТ"),
             new KeyValuePair<string,string>("TARGET","ЦЕЛЬ"), new KeyValuePair<string,string>("READY","ГОТОВ"),
             new KeyValuePair<string,string>("SHIELD","ЩИТ"), new KeyValuePair<string,string>("DAMAGE","УРОН"),
+            new KeyValuePair<string,string>("ATTACK","АТАКА"), new KeyValuePair<string,string>("DEFENCE","ЗАЩИТА"),
+            new KeyValuePair<string,string>("DEFENSE","ЗАЩИТА"), new KeyValuePair<string,string>("SPD","СКР."),
+            new KeyValuePair<string,string>("HP","ЗДР."), new KeyValuePair<string,string>("BURN","ГОРЕНИЕ"),
+            new KeyValuePair<string,string>("FROZEN","ЗАМОРОЖЕН"), new KeyValuePair<string,string>("STUN","ОГЛУШЕНИЕ"),
             new KeyValuePair<string,string>("FIRE","ОГОНЬ"), new KeyValuePair<string,string>("NATURE","ПРИРОДА"),
             new KeyValuePair<string,string>("EARTH","ЗЕМЛЯ"), new KeyValuePair<string,string>("ICE","ЛЁД"),
-            new KeyValuePair<string,string>("ELECTRIC","ЭЛЕКТРИЧЕСТВО"), new KeyValuePair<string,string>("SPD","СКР.")
+            new KeyValuePair<string,string>("ELECTRIC","ЭЛЕКТРИЧЕСТВО")
         };
 
         private static readonly Dictionary<string,string> Cache = new Dictionary<string,string>(StringComparer.Ordinal);
@@ -320,7 +373,6 @@ namespace Glika.Summoners
                 if (item != null && !string.IsNullOrEmpty(item.text))
                     item.text = Translate(item.text);
             }
-
             var meshes = FindObjectsOfType<TextMesh>(true);
             for (int i = 0; i < meshes.Length; i++)
             {
@@ -334,24 +386,12 @@ namespace Glika.Summoners
         {
             if (string.IsNullOrEmpty(value)) return value;
             if (Cache.TryGetValue(value, out var cached)) return cached;
-            string result;
-            if (Exact.TryGetValue(value.Trim(), out var exact))
-                result = exact;
-            else
-            {
-                result = value;
-                for (int i = 0; i < Words.Length; i++)
-                {
-                    var pair = Words[i];
-                    result = System.Text.RegularExpressions.Regex.Replace(result,
-                        @"(?<![A-Za-z])" + System.Text.RegularExpressions.Regex.Escape(pair.Key) + @"(?![A-Za-z])",
-                        pair.Value, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                }
-                foreach (var pair in Exact)
-                    result = System.Text.RegularExpressions.Regex.Replace(result,
-                        System.Text.RegularExpressions.Regex.Escape(pair.Key), pair.Value,
-                        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            }
+            string result = value;
+            foreach (var phrase in Phrases)
+                result = Regex.Replace(result, Regex.Escape(phrase.Key), phrase.Value, RegexOptions.IgnoreCase);
+            foreach (var pair in Words)
+                result = Regex.Replace(result, @"(?<![A-Za-z])" + Regex.Escape(pair.Key) + @"(?![A-Za-z])",
+                    pair.Value, RegexOptions.IgnoreCase);
             Cache[value] = result;
             return result;
         }
