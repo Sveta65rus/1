@@ -1405,7 +1405,7 @@ namespace Glika.Summoners
             }
             if(skillButton!=null)
             {
-                skillButton.interactable=canAct&&active.Cooldown==0;
+                skillButton.interactable=canAct&&active!=null&&active.Cooldown==0;
                 var label=skillButton.GetComponentInChildren<Text>();
                 if(label!=null)label.text=active==null?"УМЕНИЕ":GlikaRussianLocalization.Translate(
                     SkillName(active.Name)+(active.Cooldown>0?"  //  ПЕРЕЗАРЯДКА "+active.Cooldown:""));
