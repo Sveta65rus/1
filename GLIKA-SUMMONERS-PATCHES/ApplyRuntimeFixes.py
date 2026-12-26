@@ -260,7 +260,19 @@ replacements = [
     ('                    skillLabel.text=active==null?"SKILL":SkillName(active.Name)+(active.Cooldown>0?"  //  CD "+active.Cooldown:"");',
      '                    skillLabel.text=GlikaRussianLocalization.Translate(active==null?"SKILL":SkillName(active.Name)+(active.Cooldown>0?"  //  CD "+active.Cooldown:""));'),
     ('            if(logText==null)return;logText.text=message+"\\n"+logText.text;',
-     '            if(logText==null)return;message=GlikaRussianLocalization.Translate(message);logText.text=message+"\\n"+logText.text;')
+     '            if(logText==null)return;message=GlikaRussianLocalization.Translate(message);logText.text=message+"\\n"+logText.text;'),
+    ('                    statusText.text="DEFEAT";',
+     '                    statusText.text=GlikaRussianLocalization.Translate("DEFEAT");'),
+    ('                        continueButton.GetComponentInChildren<Text>().text="RETRY";',
+     '                        continueButton.GetComponentInChildren<Text>().text=GlikaRussianLocalization.Translate("RETRY");'),
+    ('                    statusText.text=saved?"VICTORY  //  "+currentStage.Title.ToUpperInvariant():"VICTORY";',
+     '                    statusText.text=GlikaRussianLocalization.Translate(saved?"VICTORY  //  "+currentStage.Title.ToUpperInvariant():"VICTORY");'),
+    ('                        continueButton.GetComponentInChildren<Text>().text = !saved ? "REPLAY STAGE" :\n                            currentStage != null && currentStage.StageNumber == CampaignCatalog.StageCount ? "REPLAY FINAL" : "NEXT STAGE";',
+     '                        continueButton.GetComponentInChildren<Text>().text = GlikaRussianLocalization.Translate(!saved ? "REPLAY STAGE" :\n                            currentStage != null && currentStage.StageNumber == CampaignCatalog.StageCount ? "REPLAY FINAL" : "NEXT STAGE");'),
+    ('                turnText.text="BATTLE COMPLETE";',
+     '                turnText.text=GlikaRussianLocalization.Translate("BATTLE COMPLETE");'),
+    ('                label.text = actionLabel + "\\n" + item.Description + "  |  HP " + Signed(item.Health) +\n                    "  ATK " + Signed(item.Attack) + "  DEF " + Signed(item.Defense) + "  SPD " + Signed(item.Speed);',
+     '                label.text = GlikaRussianLocalization.Translate(actionLabel + "\\n" + item.Description + "  |  HP " + Signed(item.Health) +\n                    "  ATK " + Signed(item.Attack) + "  DEF " + Signed(item.Defense) + "  SPD " + Signed(item.Speed));')
 ]
 for old_text, new_text in replacements:
     if old_text not in s:
