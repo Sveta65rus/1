@@ -48,7 +48,13 @@ namespace Glika.Summoners.Editor
             if (AssetDatabase.LoadAssetAtPath<Material>(Path) != null) return;
             var shader = Shader.Find("Universal Render Pipeline/Lit");
             if (shader == null) { Debug.LogError("[GLIKA] URP/Lit shader missing."); return; }
-            AssetDatabase.CreateAsset(new Material(shader) { name = "GLIKA Runtime Lit" }, Path);
+            var material = new Material(shader) { name = "GLIKA Runtime Lit" };
+            // Keep both the base URP/Lit pass and its emission variant in Android player data.
+            material.EnableKeyword("_EMISSION");
+            material.SetColor("_EmissionColor", Color.white);
+            material.SetFloat("_Metallic", .2f);
+            material.SetFloat("_Smoothness", .6f);
+            AssetDatabase.CreateAsset(material, Path);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("[GLIKA] Runtime URP/Lit material reference created.");
