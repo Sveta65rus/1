@@ -24,6 +24,172 @@ new = """            if (startStageButton != null) startStageButton.gameObject.S
 assert old in s
 battle.write_text(s.replace(old, new, 1), encoding="utf-8")
 
+# Replace all runtime-created shader/material instances with two retained URP resources.
+guardian = root / "Assets/_Project/Scripts/Battle/GuardianVisualFactory.cs"
+g = guardian.read_text(encoding="utf-8")
+old = """            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard") ?? Shader.Find("Unlit/Color");
+            if (renderer != null && shader != null)
+            {
+                var material = new Material(shader);
+                material.color = color;
+                if (material.HasProperty("_Metallic"))
+                    material.SetFloat("_Metallic", name.Contains("Armor") || name.Contains("Crown") ? .38f : .12f);
+                if (material.HasProperty("_Smoothness"))
+                    material.SetFloat("_Smoothness", name.Contains("Crystal") || name.Contains("Core") || name.Contains("Glow") ? .82f : .48f);
+                bool emissive = name.Contains("Glow") || name.Contains("Core") ||
+                    name.Contains("Crystal") || name.Contains("Flame") || name.Contains("Bolt") ||
+                    name.Contains("Spine") || name.Contains("Beacon") || name.Contains("Rune");
+                if (emissive && material.HasProperty("_EmissionColor"))
+                {
+                    material.EnableKeyword("_EMISSION");
+                    material.SetColor("_EmissionColor", color * (name.Contains("Glow") || name.Contains("Core") ? 1.35f : .42f));
+                }
+                renderer.material = material;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                renderer.receiveShadows = true;
+            }"""
+new = """            if (renderer != null)
+            {
+                var material = Resources.Load<Material>("GLIKA_RuntimeLit");
+                if (material == null)
+                {
+                    Debug.LogError("[GLIKA] Required Resources/GLIKA_RuntimeLit.mat is missing; renderer disabled to prevent pink materials.");
+                    renderer.enabled = false;
+                    return part;
+                }
+                renderer.sharedMaterial = material;
+                var block = new MaterialPropertyBlock();
+                renderer.GetPropertyBlock(block);
+                block.SetColor("_BaseColor", color);
+                block.SetColor("_Color", color);
+                bool emissive = name.Contains("Glow") || name.Contains("Core") ||
+                    name.Contains("Crystal") || name.Contains("Flame") || name.Contains("Bolt") ||
+                    name.Contains("Spine") || name.Contains("Beacon") || name.Contains("Rune");
+                block.SetColor("_EmissionColor", emissive ? color * (name.Contains("Glow") || name.Contains("Core") ? 1.35f : .42f) : Color.black);
+                renderer.SetPropertyBlock(block);
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                renderer.receiveShadows = true;
+            }"""
+assert old in g, "Guardian material block not found"
+guardian.write_text(g.replace(old, new, 1), encoding="utf-8")
+
+old = """            var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color") ?? Shader.Find("Standard");
+            if (shader != null)
+            {
+                renderer.material = new Material(shader);
+                renderer.material.color = color;
+            }"""
+new = """            var material = Resources.Load<Material>("GLIKA_RuntimeUnlit");
+            if (material == null)
+            {
+                Debug.LogError("[GLIKA] Required Resources/GLIKA_RuntimeUnlit.mat is missing; impact effect skipped.");
+                Destroy(effect);
+                yield break;
+            }
+            renderer.sharedMaterial = material;
+            var impactBlock = new MaterialPropertyBlock();
+            impactBlock.SetColor("_BaseColor", color);
+            impactBlock.SetColor("_Color", color);
+            renderer.SetPropertyBlock(impactBlock);"""
+assert old in s, "Impact material block not found"
+s = s.replace(old, new, 1)
+
+old = """            var shader=Shader.Find("Universal Render Pipeline/Lit")??Shader.Find("Standard")??Shader.Find("Unlit/Color");
+            if(shader!=null)
+            {
+                var material=new Material(shader);
+                material.color=color;
+                if(material.HasProperty("_Metallic")) material.SetFloat("_Metallic",.22f);
+                if(material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness",.68f);
+                if(color.maxColorComponent>.55f && material.HasProperty("_EmissionColor"))
+                {
+                    material.EnableKeyword("_EMISSION");
+                    material.SetColor("_EmissionColor",color*.28f);
+                }
+                renderer.material=material;
+                renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
+                renderer.receiveShadows=true;
+            }"""
+new = """            var material=Resources.Load<Material>("GLIKA_RuntimeLit");
+            if(material==null)
+            {
+                Debug.LogError("[GLIKA] Required Resources/GLIKA_RuntimeLit.mat is missing; renderer disabled to prevent pink materials.");
+                renderer.enabled=false;
+                return;
+            }
+            renderer.sharedMaterial=material;
+            var block=new MaterialPropertyBlock();
+            block.SetColor("_BaseColor",color);
+            block.SetColor("_Color",color);
+            block.SetColor("_EmissionColor",color.maxColorComponent>.55f?color*.28f:Color.black);
+            renderer.SetPropertyBlock(block);
+            renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
+            renderer.receiveShadows=true;"""
+assert old in s, "Battle SetMaterial block not found"
+s = s.replace(old, new, 1)
+battle.write_text(s, encoding="utf-8")
+
+# Create or refresh retained materials; never silently keep stale/bad material assets.
+editor = root / "Assets/Editor/GlikaRuntimeShaderSetup.cs"
+editor.write_text(r'''#if UNITY_EDITOR
+using UnityEditor;
+using UnityEngine;
+namespace Glika.Summoners.Editor
+{
+    [InitializeOnLoad]
+    internal static class GlikaRuntimeShaderSetup
+    {
+        private const string Folder = "Assets/Resources";
+        static GlikaRuntimeShaderSetup() { EditorApplication.delayCall += Ensure; }
+        private static void Ensure()
+        {
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+            {
+                EditorApplication.delayCall += Ensure;
+                return;
+            }
+            if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets", "Resources");
+            EnsureMaterial("GLIKA_RuntimeLit", "Universal Render Pipeline/Lit", true);
+            EnsureMaterial("GLIKA_RuntimeUnlit", "Universal Render Pipeline/Unlit", false);
+        }
+        private static void EnsureMaterial(string name, string shaderName, bool emission)
+        {
+            string path = Folder + "/" + name + ".mat";
+            var shader = Shader.Find(shaderName);
+            if (shader == null)
+            {
+                Debug.LogError("[GLIKA] Required shader not found: " + shaderName + ". Check URP package and active Render Pipeline.");
+                return;
+            }
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader);
+                AssetDatabase.CreateAsset(material, path);
+            }
+            else if (material.shader != shader)
+            {
+                material.shader = shader;
+                EditorUtility.SetDirty(material);
+            }
+            material.name = name;
+            if (emission)
+            {
+                material.EnableKeyword("_EMISSION");
+                material.SetColor("_EmissionColor", Color.white);
+                material.SetFloat("_Metallic", .2f);
+                material.SetFloat("_Smoothness", .6f);
+            }
+            EditorUtility.SetDirty(material);
+            Debug.Log("[GLIKA] Verified retained material " + path + " -> " + shaderName);
+            AssetDatabase.SaveAssets();
+        }
+    }
+}
+#endif
+''', encoding="utf-8")
+
+
 editor = root / "Assets/Editor/GlikaRuntimeShaderSetup.cs"
 editor.write_text(r'''#if UNITY_EDITOR
 using UnityEditor;
