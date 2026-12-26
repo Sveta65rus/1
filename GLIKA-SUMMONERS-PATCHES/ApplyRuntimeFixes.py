@@ -191,15 +191,28 @@ namespace Glika.Summoners.Editor
             EnsureMaterial("GLIKA_RuntimeUnlit", "Universal Render Pipeline/Unlit", false);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            var included = new System.Collections.Generic.List<Shader>(GraphicsSettings.alwaysIncludedShaders);
-            bool changed = false;
+            var graphicsAssets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
+            if (graphicsAssets == null || graphicsAssets.Length == 0)
+                throw new BuildFailedException("[GLIKA] Could not load ProjectSettings/GraphicsSettings.asset.");
+            var graphicsObject = new SerializedObject(graphicsAssets[0]);
+            var included = graphicsObject.FindProperty("m_AlwaysIncludedShaders");
+            if (included == null || !included.isArray)
+                throw new BuildFailedException("[GLIKA] m_AlwaysIncludedShaders is unavailable in GraphicsSettings.asset.");
             foreach (string shaderName in new[] { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Unlit" })
             {
                 var shader = Shader.Find(shaderName);
                 if (shader == null) throw new BuildFailedException("[GLIKA] Required shader is unavailable: " + shaderName);
-                if (!included.Contains(shader)) { included.Add(shader); changed = true; }
+                bool present = false;
+                for (int i = 0; i < included.arraySize; i++)
+                    if (included.GetArrayElementAtIndex(i).objectReferenceValue == shader) { present = true; break; }
+                if (!present)
+                {
+                    included.InsertArrayElementAtIndex(included.arraySize);
+                    included.GetArrayElementAtIndex(included.arraySize - 1).objectReferenceValue = shader;
+                }
             }
-            if (changed) { GraphicsSettings.alwaysIncludedShaders = included.ToArray(); AssetDatabase.SaveAssets(); }
+            graphicsObject.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
         }
 
         private static void EnsureMaterial(string name, string shaderName, bool emission)
@@ -376,4 +389,4 @@ namespace Glika.Summoners
 }
 """, encoding="utf-8")
 assert "GlikaNameplateBillboard" in battle.read_text(encoding="utf-8")
-assert "GraphicsSettings.alwaysIncludedShaders" in editor_code
+assert "m_AlwaysIncludedShaders" in editor_code
