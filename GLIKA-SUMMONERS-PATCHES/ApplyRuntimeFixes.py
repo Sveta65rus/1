@@ -365,9 +365,9 @@ build = android_build.read_text(encoding="utf-8")
 
 # Ensure material assets are created synchronously before BuildPipeline starts.
 if "GlikaRuntimeShaderSetup.EnsureAssets();" not in build:
-    method = "        public static void BuildAndroidApk()\\n        {"
+    method = "        public static void BuildAndroidApk()\n        {"
     assert method in build, "Android build method marker not found"
-    build = build.replace(method, method + "\\n            GlikaRuntimeShaderSetup.EnsureAssets();", 1)
+    build = build.replace(method, method + "\n            GlikaRuntimeShaderSetup.EnsureAssets();", 1)
 
 # Validate both Resources assets after synchronous creation.
 marker = '        [MenuItem("GLIKA/Build/Android APK (ARM64)")]'
@@ -388,7 +388,7 @@ if "ValidateRuntimeMaterials();" not in build:
     build = build.replace(marker, guard_method + marker, 1)
     call = "            var scenes = EditorBuildSettings.scenes"
     assert call in build, "Android scene list marker not found"
-    build = build.replace(call, "            ValidateRuntimeMaterials();\\n" + call, 1)
+    build = build.replace(call, "            ValidateRuntimeMaterials();\n" + call, 1)
 
 android_build.write_text(build, encoding="utf-8")
 
