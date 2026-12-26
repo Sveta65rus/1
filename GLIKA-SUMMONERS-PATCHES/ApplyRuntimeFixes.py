@@ -190,46 +190,6 @@ namespace Glika.Summoners.Editor
 ''', encoding="utf-8")
 
 
-editor = root / "Assets/Editor/GlikaRuntimeShaderSetup.cs"
-editor.write_text(r'''#if UNITY_EDITOR
-using UnityEditor;
-using UnityEngine;
-namespace Glika.Summoners.Editor
-{
-    // A Resources material keeps URP/Lit referenced so Android does not strip it.
-    [InitializeOnLoad]
-    internal static class GlikaRuntimeShaderSetup
-    {
-        private const string Folder = "Assets/Resources";
-        private const string Path = Folder + "/GLIKA_RuntimeLit.mat";
-        static GlikaRuntimeShaderSetup() { EditorApplication.delayCall += Ensure; }
-        private static void Ensure()
-        {
-            if (EditorApplication.isCompiling || EditorApplication.isUpdating)
-            {
-                EditorApplication.delayCall += Ensure;
-                return;
-            }
-            if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets", "Resources");
-            if (AssetDatabase.LoadAssetAtPath<Material>(Path) != null) return;
-            var shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) { Debug.LogError("[GLIKA] URP/Lit shader missing."); return; }
-            var material = new Material(shader) { name = "GLIKA Runtime Lit" };
-            // Keep both the base URP/Lit pass and its emission variant in Android player data.
-            material.EnableKeyword("_EMISSION");
-            material.SetColor("_EmissionColor", Color.white);
-            material.SetFloat("_Metallic", .2f);
-            material.SetFloat("_Smoothness", .6f);
-            AssetDatabase.CreateAsset(material, Path);
-            AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
-            Debug.Log("[GLIKA] Runtime URP/Lit material reference created.");
-        }
-    }
-}
-#endif
-''', encoding="utf-8")
-
 loc = root / "Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
 loc.write_text(r'''using System;
 using System.Collections.Generic;
