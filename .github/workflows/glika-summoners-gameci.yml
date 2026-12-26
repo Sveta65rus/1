@@ -53,7 +53,7 @@ jobs:
         with:
           lfs: true
 
-      - name: Move Unity project to an ASCII-only path
+      - name: Create ASCII-only Unity project symlink
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -61,14 +61,18 @@ jobs:
           DEST="$GITHUB_WORKSPACE/GLIKA-SUMMONERS-UNITY"
           test -d "$SOURCE"
           test ! -e "$DEST"
-          mv "$SOURCE" "$DEST"
-          echo "Unity project moved to: $DEST"
-          case "$DEST" in
-            *[!A-Za-z0-9_./-]*)
-              echo "::error::Unity project path still contains non-ASCII characters."
-              exit 1
-              ;;
-          esac
+          # Keep the tracked source tree in its original location. Ignore only
+          # this runner-local symlink so GameCI sees a clean Git worktree.
+          printf '\n/GLIKA-SUMMONERS-UNITY\n' >> .git/info/exclude
+          ln -s "$SOURCE" "$DEST"
+          test -d "$DEST/Assets"
+          echo "Unity project path: $DEST"
+          echo "Resolved source: $(readlink -f "$DEST")"
+          git status --short
+          if [[ -n "$(git status --porcelain)" ]]; then
+            echo "::error::Git worktree is not clean before Unity build."
+            exit 1
+          fi
 
       - name: Record runner resources before Unity
         if: always()
