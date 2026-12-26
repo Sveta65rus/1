@@ -392,4 +392,27 @@ if "ValidateRuntimeMaterials();" not in build:
 
 android_build.write_text(build, encoding="utf-8")
 
+# Fail fast on residual runtime material allocations or incomplete build preflight.
+for target in (battle, guardian):
+    code = target.read_text(encoding="utf-8")
+    assert "Shader.Find(" not in code, "Runtime Shader.Find fallback remains in " + str(target)
+    assert "new Material(" not in code, "Runtime material allocation remains in " + str(target)
+    assert ".material" not in code, "Renderer.material instance access remains in " + str(target)
+
+editor_code = editor.read_text(encoding="utf-8")
+assert "public static void EnsureAssets()" in editor_code
+assert "Universal Render Pipeline/Lit" in editor_code
+assert "Universal Render Pipeline/Unlit" in editor_code
+assert "throw new BuildFailedException" in editor_code
+
+build_code = android_build.read_text(encoding="utf-8")
+assert "GlikaRuntimeShaderSetup.EnsureAssets();" in build_code
+assert "ValidateRuntimeMaterials();" in build_code
+assert build_code.index("GlikaRuntimeShaderSetup.EnsureAssets();") < build_code.index("BuildPipeline.BuildPlayer(options)")
+
+localization_code = loc.read_text(encoding="utf-8")
+assert "Arial.ttf" not in localization_code
+assert "ScanInterval = 1.25f" in localization_code
+assert "SceneManager.sceneLoaded" in localization_code
+
 print("Applied build-only fixes to the disposable Unity copy.")
