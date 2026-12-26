@@ -51,6 +51,7 @@ jobs:
           mkdir -p "$DEST"
           cp -a "$SOURCE/." "$DEST/"
           python GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py
           python - <<'PY'
           from pathlib import Path
           from tree_sitter import Language, Parser
@@ -85,6 +86,8 @@ jobs:
               raise SystemExit("Localization still polls text components every frame")
           if "GlikaRussianLocalization.Translate(" not in battle or "SceneManager.sceneLoaded" not in localizer:
               raise SystemExit("Localized text components are not attached to runtime text and scene UI")
+          if "GraphicsDeviceType.OpenGLES3" not in build or "SetUseDefaultGraphicsAPIs" not in build:
+              raise SystemExit("Android shader compilation is not restricted to GLES3")
           if not (root / "Assets/Editor/GlikaRuntimeShaderSetup.cs").is_file():
               raise SystemExit("URP material setup script is missing")
           print(f"PASS: {len(cs_files)} C# files parsed; URP, health bars, preflight and localization checks passed.")
@@ -139,6 +142,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           python GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py
           test -f "$UNITY_PROJECT_PATH/Assets/Editor/GlikaRuntimeShaderSetup.cs"
           test -f "$UNITY_PROJECT_PATH/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
           echo "Build-only fixes applied. Protected source folder remains unchanged."
@@ -239,6 +243,26 @@ jobs:
           echo "=== Docker image details ==="
           docker image inspect "$UNITY_BUILDER_IMAGE" --format 'ID={{.Id}} SIZE={{.Size}}'
 
+      - name: Add temporary swap for Unity shader compilation
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -Eeuo pipefail
+          AVAILABLE_KB=$(df -Pk / | awk 'NR==2 {print $4}')
+          AVAILABLE_GB=$((AVAILABLE_KB / 1024 / 1024))
+          echo "Available disk before swap: ${AVAILABLE_GB} GB"
+          if (( AVAILABLE_GB < 12 )); then
+            echo "::error::Less than 12 GB remains for temporary swap; refusing to risk filling the runner disk."
+            exit 1
+          fi
+          sudo fallocate -l 8G /swapfile-glika
+          sudo chmod 600 /swapfile-glika
+          sudo mkswap /swapfile-glika
+          sudo swapon /swapfile-glika
+          echo "=== Memory and swap available to the Unity runner ==="
+          free -h
+          swapon --show
+
       - name: Build Android APK
         uses: game-ci/unity-builder@v4
         env:
@@ -250,6 +274,7 @@ jobs:
           unityVersion: auto
           targetPlatform: Android
           buildMethod: Glika.Summoners.Editor.GlikaAndroidBuild.BuildAndroidApk
+          customParameters: -job-worker-count 2
 
       - name: Collect Android build diagnostics
         if: always()
