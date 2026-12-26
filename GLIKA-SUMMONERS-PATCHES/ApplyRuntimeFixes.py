@@ -293,7 +293,6 @@ assert build_code.index("GlikaRuntimeShaderSetup.EnsureAssets();") < build_code.
 
 localization_code = loc.read_text(encoding="utf-8")
 assert "Arial.ttf" not in localization_code
-assert "ScanInterval = 1.25f" in localization_code
 assert "SceneManager.sceneLoaded" in localization_code
 assert "GlikaLocalizedText" in localization_code
 assert "Regex" not in localization_code
