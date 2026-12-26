@@ -25,7 +25,7 @@ namespace Glika.Summoners
         private Rect lastSafeArea = new Rect(-1f, -1f, -1f, -1f);
         private Transform arenaRoot;
         private bool paused;
-        private Text collectionText, stageInfoText;
+        private Text collectionText, stageInfoText, combatActionHint;
         private readonly List<Button> shopItemButtons = new List<Button>();
         private bool shopOpen, collectionOpen;
         private int selectedGuardianIndex;
@@ -76,6 +76,32 @@ namespace Glika.Summoners
         {
             if (safeAreaRoot != null && Screen.safeArea != lastSafeArea)
                 ApplySafeArea();
+            EnsureCombatControlsVisible();
+        }
+
+        // Keep the action row visible throughout an active encounter, including
+        // after pause/resume and campaign-to-battle UI transitions.
+        private void EnsureCombatControlsVisible()
+        {
+            bool inBattle = battleStarted && !battleOver;
+            if (attackButton != null && attackButton.gameObject.activeSelf != inBattle)
+                attackButton.gameObject.SetActive(inBattle);
+            if (skillButton != null && skillButton.gameObject.activeSelf != inBattle)
+                skillButton.gameObject.SetActive(inBattle);
+            if (defendButton != null && defendButton.gameObject.activeSelf != inBattle)
+                defendButton.gameObject.SetActive(inBattle);
+
+            if (combatActionHint != null)
+            {
+                combatActionHint.gameObject.SetActive(inBattle);
+                if (inBattle)
+                {
+                    bool playerTurn = !paused && !enemyTurnPending && active != null && active.IsAlly;
+                    combatActionHint.text = playerTurn
+                        ? (selectedTarget == null ? "ВАШ ХОД — ВЫБЕРИТЕ ПРОТИВНИКА И ДЕЙСТВИЕ" : "ЦЕЛЬ ВЫБРАНА — ВЫБЕРИТЕ ДЕЙСТВИЕ")
+                        : "ХОД ПРОТИВНИКА — ОЖИДАЙТЕ";
+                }
+            }
         }
 
         private void ApplySafeArea()
@@ -438,9 +464,12 @@ namespace Glika.Summoners
             MakeButton(pausePanel.transform,"RETURN TO CAMPAIGN",new Vector2(.5f,.34f),new Vector2(360,66),ReturnToCampaign,out returnToCampaignButton);
             pausePanel.SetActive(false);
             logText=MakeText(safeAreaRoot,"",new Vector2(0,0),new Vector2(0,0),new Vector2(38,34),18,TextAnchor.LowerLeft,new Color(.75f,.92f,.82f));
-            MakeButton(safeAreaRoot,"ATTACK",new Vector2(.56f,.09f),new Vector2(210,70),()=>PlayerAction("attack"),out attackButton);
-            MakeButton(safeAreaRoot,"SKILL",new Vector2(.73f,.09f),new Vector2(210,70),()=>PlayerAction("skill"),out skillButton);
-            MakeButton(safeAreaRoot,"DEFEND",new Vector2(.90f,.09f),new Vector2(210,70),()=>PlayerAction("defend"),out defendButton);
+            logText.rectTransform.sizeDelta = new Vector2(620,220);
+            combatActionHint = MakeText(safeAreaRoot,"",new Vector2(.5f,.235f),new Vector2(.5f,.235f),Vector2.zero,24,TextAnchor.MiddleCenter,new Color(.55f,1f,.72f));
+            combatActionHint.rectTransform.sizeDelta = new Vector2(1120,58);
+            MakeButton(safeAreaRoot,"АТАКА",new Vector2(.35f,.115f),new Vector2(280,88),()=>PlayerAction("attack"),out attackButton);
+            MakeButton(safeAreaRoot,"УМЕНИЕ",new Vector2(.50f,.115f),new Vector2(280,88),()=>PlayerAction("skill"),out skillButton);
+            MakeButton(safeAreaRoot,"ЗАЩИТА",new Vector2(.65f,.115f),new Vector2(280,88),()=>PlayerAction("defend"),out defendButton);
             MakeButton(safeAreaRoot,"NEXT STAGE",new Vector2(.80f,.20f),new Vector2(250,64),RestartStage,out continueButton);
             continueButton.gameObject.SetActive(false);
             MakeButton(safeAreaRoot,"<",new Vector2(.39f,.84f),new Vector2(90,64),()=>ChangeSelectedStage(-1),out previousStageButton);
@@ -1362,14 +1391,31 @@ namespace Glika.Summoners
             }
             SetButtons(battleStarted && !battleOver && !paused && !enemyTurnPending &&
                        active!=null && active.IsAlly);
+            EnsureCombatControlsVisible();
         }
         private void SetButtons(bool enabled)
         {
             bool canAct = enabled && battleStarted && !battleOver && !paused &&
                           !enemyTurnPending && active!=null && active.IsAlly;
-            if(attackButton!=null)attackButton.interactable=canAct;
-            if(skillButton!=null)skillButton.interactable=canAct&&active.Cooldown==0;
-            if(defendButton!=null)defendButton.interactable=canAct;
+            if(attackButton!=null)
+            {
+                attackButton.interactable=canAct;
+                var label=attackButton.GetComponentInChildren<Text>();
+                if(label!=null)label.text="АТАКА";
+            }
+            if(skillButton!=null)
+            {
+                skillButton.interactable=canAct&&active.Cooldown==0;
+                var label=skillButton.GetComponentInChildren<Text>();
+                if(label!=null)label.text=active==null?"УМЕНИЕ":GlikaRussianLocalization.Translate(
+                    SkillName(active.Name)+(active.Cooldown>0?"  //  ПЕРЕЗАРЯДКА "+active.Cooldown:""));
+            }
+            if(defendButton!=null)
+            {
+                defendButton.interactable=canAct;
+                var label=defendButton.GetComponentInChildren<Text>();
+                if(label!=null)label.text="ЗАЩИТА";
+            }
         }
         private void WriteLog(string message)
         {
