@@ -53,7 +53,7 @@ jobs:
         with:
           lfs: true
 
-      - name: Create ASCII-only Unity project symlink
+      - name: Prepare physical ASCII-only Unity project copy
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -61,13 +61,21 @@ jobs:
           DEST="$GITHUB_WORKSPACE/GLIKA-SUMMONERS-UNITY"
           test -d "$SOURCE"
           test ! -e "$DEST"
-          # Keep the tracked source tree in its original location. Ignore only
-          # this runner-local symlink so GameCI sees a clean Git worktree.
+          # Unity canonicalizes symlinks back to the Unicode source path.
+          # Make a real runner-local copy; keep all tracked source files intact.
           printf '\n/GLIKA-SUMMONERS-UNITY\n' >> .git/info/exclude
-          ln -s "$SOURCE" "$DEST"
-          test -d "$DEST/Assets"
+          mkdir -p "$DEST"
+          cp -a "$SOURCE/." "$DEST/"
+          test -f "$DEST/Assets/Editor/GlikaAndroidBuild.cs"
+          test -f "$DEST/ProjectSettings/ProjectVersion.txt"
+          case "$DEST" in
+            *[!A-Za-z0-9_./-]*)
+              echo "::error::Unity project copy path contains non-ASCII characters."
+              exit 1
+              ;;
+          esac
           echo "Unity project path: $DEST"
-          echo "Resolved source: $(readlink -f "$DEST")"
+          echo "Source project preserved at: $SOURCE"
           git status --short
           if [[ -n "$(git status --porcelain)" ]]; then
             echo "::error::Git worktree is not clean before Unity build."
