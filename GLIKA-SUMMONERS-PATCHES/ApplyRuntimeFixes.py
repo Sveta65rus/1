@@ -127,6 +127,29 @@ new = """            var material=Resources.Load<Material>("GLIKA_RuntimeLit");
             renderer.receiveShadows=true;"""
 assert old in s, "Battle SetMaterial block not found"
 s = s.replace(old, new, 1)
+# Update health-bar colors through MaterialPropertyBlock instead of Renderer.material instances.
+old = """            var renderer=bar.GetComponent<Renderer>();
+            if(renderer!=null)
+            {
+                if(unit.IsAlly)
+                    renderer.material.color=ratio>.5f?new Color(.12f,.9f,.38f):ratio>.25f?new Color(1f,.65f,.1f):new Color(1f,.2f,.15f);
+                else
+                    renderer.material.color=ratio>.5f?new Color(.92f,.16f,.2f):ratio>.25f?new Color(1f,.48f,.12f):new Color(.48f,.035f,.055f);
+            }"""
+new = """            var renderer=bar.GetComponent<Renderer>();
+            if(renderer!=null)
+            {
+                Color healthColor = unit.IsAlly
+                    ? (ratio>.5f?new Color(.12f,.9f,.38f):ratio>.25f?new Color(1f,.65f,.1f):new Color(1f,.2f,.15f))
+                    : (ratio>.5f?new Color(.92f,.16f,.2f):ratio>.25f?new Color(1f,.48f,.12f):new Color(.48f,.035f,.055f));
+                var block = new MaterialPropertyBlock();
+                renderer.GetPropertyBlock(block);
+                block.SetColor("_BaseColor", healthColor);
+                block.SetColor("_Color", healthColor);
+                renderer.SetPropertyBlock(block);
+            }"""
+assert old in s, "Health bar material block not found"
+s = s.replace(old, new, 1)
 battle.write_text(s, encoding="utf-8")
 
 # Create or refresh retained materials; never silently keep stale/bad material assets.
@@ -251,13 +274,11 @@ namespace Glika.Summoners
             foreach (var t in FindObjectsOfType<Text>(true))
             {
                 if (t == null) continue;
-                t.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
                 t.text = Translate(t.text);
             }
             foreach (var t in FindObjectsOfType<TextMesh>(true))
             {
                 if (t == null) continue;
-                t.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
                 t.text = Translate(t.text);
             }
         }
@@ -280,4 +301,29 @@ namespace Glika.Summoners
     }
 }
 ''', encoding="utf-8")
+# Add a hard pre-build guard so a missing or shaderless material fails before APK compilation.
+android_build = root / "Assets/Editor/GlikaAndroidBuild.cs"
+if android_build.exists():
+    build = android_build.read_text(encoding="utf-8")
+    marker = '        [MenuItem("GLIKA/Build/Android APK (ARM64)")]'
+    guard_method = """        private static void ValidateRuntimeMaterials()
+        {
+            string[] required = { "Assets/Resources/GLIKA_RuntimeLit.mat", "Assets/Resources/GLIKA_RuntimeUnlit.mat" };
+            foreach (string path in required)
+            {
+                var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (material == null || material.shader == null)
+                    throw new BuildFailedException("[GLIKA] Missing runtime material or shader: " + path);
+            }
+        }
+
+"""
+    assert marker in build, "Android build menu marker not found"
+    if "ValidateRuntimeMaterials();" not in build:
+        build = build.replace(marker, guard_method + marker, 1)
+        call = "            var scenes = EditorBuildSettings.scenes"
+        assert call in build, "Android scene list marker not found"
+        build = build.replace(call, "            ValidateRuntimeMaterials();\n" + call, 1)
+        android_build.write_text(build, encoding="utf-8")
+
 print("Applied build-only fixes to the disposable Unity copy.")
