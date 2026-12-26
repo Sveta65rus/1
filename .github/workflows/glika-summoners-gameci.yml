@@ -82,6 +82,15 @@ jobs:
             exit 1
           fi
 
+      - name: Apply runtime fixes to disposable Unity copy
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py
+          test -f "$UNITY_PROJECT_PATH/Assets/Editor/GlikaRuntimeShaderSetup.cs"
+          test -f "$UNITY_PROJECT_PATH/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
+          echo "Build-only fixes applied. Protected source folder remains unchanged."
+
       - name: Record runner resources before Unity
         if: always()
         shell: bash
