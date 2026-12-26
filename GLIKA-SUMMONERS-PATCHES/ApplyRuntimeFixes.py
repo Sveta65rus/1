@@ -190,6 +190,15 @@ namespace Glika.Summoners.Editor
             EnsureMaterial("GLIKA_RuntimeUnlit", "Universal Render Pipeline/Unlit", false);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
+            var included = new System.Collections.Generic.List<Shader>(GraphicsSettings.alwaysIncludedShaders);
+            bool changed = false;
+            foreach (string shaderName in new[] { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Unlit" })
+            {
+                var shader = Shader.Find(shaderName);
+                if (shader == null) throw new BuildFailedException("[GLIKA] Required shader is unavailable: " + shaderName);
+                if (!included.Contains(shader)) { included.Add(shader); changed = true; }
+            }
+            if (changed) { GraphicsSettings.alwaysIncludedShaders = included.ToArray(); AssetDatabase.SaveAssets(); }
         }
 
         private static void EnsureMaterial(string name, string shaderName, bool emission)
@@ -236,7 +245,7 @@ loc.write_text("using System;\nusing System.Collections.Generic;\nusing UnityEng
 # Translate static scene text once and dynamic text at assignment sites.
 replacements = [
     ('            text.text=ally ? displayName+"  Lv."+creatureLevel : displayName;text.fontSize=isBoss?52:44;text.characterSize=.065f;',
-     '            text.text=GlikaRussianLocalization.Translate(ally ? displayName+"  Lv."+creatureLevel : displayName);text.fontSize=isBoss?52:44;text.characterSize=.065f;'),
+     '            label.AddComponent<GlikaNameplateBillboard>();text.text=GlikaRussianLocalization.Translate(ally ? displayName+"  Lv."+creatureLevel : displayName);text.fontSize=isBoss?52:44;text.characterSize=.065f;'),
     ('            text.text=value;text.fontSize=size;text.alignment=alignment;text.color=color;return text;',
      '            text.text=GlikaRussianLocalization.Translate(value);text.fontSize=size;text.alignment=alignment;text.color=color;return text;'),
     ('            text.text=caption;text.fontSize=22;text.alignment=TextAnchor.MiddleCenter;text.color=new Color(.5f,1,.72f);',
@@ -260,7 +269,7 @@ replacements = [
     ('                    skillLabel.text=active==null?"SKILL":SkillName(active.Name)+(active.Cooldown>0?"  //  CD "+active.Cooldown:"");',
      '                    skillLabel.text=GlikaRussianLocalization.Translate(active==null?"SKILL":SkillName(active.Name)+(active.Cooldown>0?"  //  CD "+active.Cooldown:""));'),
     ('            if(logText==null)return;logText.text=message+"\\n"+logText.text;',
-     '            if(logText==null)return;message=GlikaRussianLocalization.Translate(message);logText.text=message+"\\n"+logText.text;'),
+     '            if(logText==null)return;message=GlikaRussianLocalization.Translate(message);var linesBefore=logText.text.Split(\'\\n\');if(linesBefore.Length>0 && linesBefore[0]==message)return;logText.text=message+"\\n"+logText.text;'),
     ('                    statusText.text="DEFEAT";',
      '                    statusText.text=GlikaRussianLocalization.Translate("DEFEAT");'),
     ('                        continueButton.GetComponentInChildren<Text>().text="RETRY";',
@@ -346,3 +355,24 @@ assert "LateUpdate" not in localization_code
 assert "GlikaRussianLocalization.Translate(" in battle.read_text(encoding="utf-8")
 
 print("Applied build-only fixes to the disposable Unity copy.")
+
+# Camera-facing world-space labels, updated after camera movement each frame.
+billboard = root / "Assets/_Project/Scripts/UI/GlikaNameplateBillboard.cs"
+billboard.write_text("""using UnityEngine;
+
+namespace Glika.Summoners
+{
+    [DisallowMultipleComponent]
+    public sealed class GlikaNameplateBillboard : MonoBehaviour
+    {
+        private void LateUpdate()
+        {
+            var camera = Camera.main;
+            if (camera == null) return;
+            transform.rotation = Quaternion.LookRotation(-camera.transform.forward, Vector3.up);
+        }
+    }
+}
+""", encoding="utf-8")
+assert "GlikaNameplateBillboard" in battle.read_text(encoding="utf-8")
+assert "GraphicsSettings.alwaysIncludedShaders" in editor_code
