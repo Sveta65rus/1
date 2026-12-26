@@ -158,6 +158,7 @@ editor.write_text(r'''#if UNITY_EDITOR
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Glika.Summoners.Editor
 {
