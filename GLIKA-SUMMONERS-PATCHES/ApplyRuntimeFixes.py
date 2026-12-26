@@ -156,34 +156,50 @@ battle.write_text(s, encoding="utf-8")
 editor = root / "Assets/Editor/GlikaRuntimeShaderSetup.cs"
 editor.write_text(r'''#if UNITY_EDITOR
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEngine;
+
 namespace Glika.Summoners.Editor
 {
     [InitializeOnLoad]
     internal static class GlikaRuntimeShaderSetup
     {
         private const string Folder = "Assets/Resources";
-        static GlikaRuntimeShaderSetup() { EditorApplication.delayCall += Ensure; }
-        private static void Ensure()
+
+        static GlikaRuntimeShaderSetup()
         {
-            if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+            EditorApplication.delayCall += TryEnsureAssets;
+        }
+
+        private static void TryEnsureAssets()
+        {
+            try { EnsureAssets(); }
+            catch (System.Exception exception)
             {
-                EditorApplication.delayCall += Ensure;
-                return;
+                Debug.LogError("[GLIKA] Runtime material setup failed: " + exception);
             }
-            if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets", "Resources");
+        }
+
+        // Synchronous entry point used by the build method; no delayCall race.
+        public static void EnsureAssets()
+        {
+            if (!AssetDatabase.IsValidFolder(Folder))
+                AssetDatabase.CreateFolder("Assets", "Resources");
+
             EnsureMaterial("GLIKA_RuntimeLit", "Universal Render Pipeline/Lit", true);
             EnsureMaterial("GLIKA_RuntimeUnlit", "Universal Render Pipeline/Unlit", false);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
         }
+
         private static void EnsureMaterial(string name, string shaderName, bool emission)
         {
             string path = Folder + "/" + name + ".mat";
             var shader = Shader.Find(shaderName);
             if (shader == null)
-            {
-                Debug.LogError("[GLIKA] Required shader not found: " + shaderName + ". Check URP package and active Render Pipeline.");
-                return;
-            }
+                throw new BuildFailedException("[GLIKA] Required URP shader not found: " + shaderName +
+                    ". Verify URP package installation and render pipeline configuration.");
+
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
             {
@@ -195,6 +211,7 @@ namespace Glika.Summoners.Editor
                 material.shader = shader;
                 EditorUtility.SetDirty(material);
             }
+
             material.name = name;
             if (emission)
             {
@@ -204,8 +221,7 @@ namespace Glika.Summoners.Editor
                 material.SetFloat("_Smoothness", .6f);
             }
             EditorUtility.SetDirty(material);
-            Debug.Log("[GLIKA] Verified retained material " + path + " -> " + shaderName);
-            AssetDatabase.SaveAssets();
+            Debug.Log("[GLIKA] Verified runtime material " + path + " -> " + shaderName);
         }
     }
 }
@@ -216,8 +232,8 @@ namespace Glika.Summoners.Editor
 loc = root / "Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
 loc.write_text(r'''using System;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace Glika.Summoners
@@ -244,6 +260,7 @@ namespace Glika.Summoners
             ["THE MATRIX SOVEREIGN"]="ВЛАДЫКА МАТРИЦЫ", ["CINDER ALPHA"]="ПЕПЕЛЬНЫЙ АЛЬФА",
             ["MOSSHEART COLOSSUS"]="КОЛОСС МОХОВОГО СЕРДЦА"
         };
+
         private static readonly KeyValuePair<string,string>[] Words =
         {
             new KeyValuePair<string,string>("ROUND","РАУНД"), new KeyValuePair<string,string>("CHAPTER","ГЛАВА"),
@@ -256,7 +273,10 @@ namespace Glika.Summoners
             new KeyValuePair<string,string>("EARTH","ЗЕМЛЯ"), new KeyValuePair<string,string>("ICE","ЛЁД"),
             new KeyValuePair<string,string>("ELECTRIC","ЭЛЕКТРИЧЕСТВО"), new KeyValuePair<string,string>("SPD","СКР.")
         };
-        private float nextTick;
+
+        private static readonly Dictionary<string,string> Cache = new Dictionary<string,string>(StringComparer.Ordinal);
+        private float nextScan;
+        private const float ScanInterval = 1.25f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
@@ -267,35 +287,72 @@ namespace Glika.Summoners
             go.AddComponent<GlikaRussianLocalization>();
         }
 
+        private void OnEnable()
+        {
+            SceneManager.sceneLoaded += OnSceneLoaded;
+            TranslateScene();
+        }
+
+        private void OnDisable()
+        {
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+        }
+
+        private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            nextScan = 0f;
+            TranslateScene();
+        }
+
         private void LateUpdate()
         {
-            if (Time.unscaledTime < nextTick) return;
-            nextTick = Time.unscaledTime + .2f;
-            foreach (var t in FindObjectsOfType<Text>(true))
+            if (Time.unscaledTime < nextScan) return;
+            nextScan = Time.unscaledTime + ScanInterval;
+            TranslateScene();
+        }
+
+        private static void TranslateScene()
+        {
+            var texts = FindObjectsOfType<Text>(true);
+            for (int i = 0; i < texts.Length; i++)
             {
-                if (t == null) continue;
-                t.text = Translate(t.text);
+                var item = texts[i];
+                if (item != null && !string.IsNullOrEmpty(item.text))
+                    item.text = Translate(item.text);
             }
-            foreach (var t in FindObjectsOfType<TextMesh>(true))
+
+            var meshes = FindObjectsOfType<TextMesh>(true);
+            for (int i = 0; i < meshes.Length; i++)
             {
-                if (t == null) continue;
-                t.text = Translate(t.text);
+                var item = meshes[i];
+                if (item != null && !string.IsNullOrEmpty(item.text))
+                    item.text = Translate(item.text);
             }
         }
 
         private static string Translate(string value)
         {
             if (string.IsNullOrEmpty(value)) return value;
-            if (Exact.TryGetValue(value.Trim(), out var exact)) return exact;
-            string result = value;
-            foreach (var pair in Words.OrderByDescending(x => x.Key.Length))
-                result = System.Text.RegularExpressions.Regex.Replace(result,
-                    @"(?<![A-Za-z])" + System.Text.RegularExpressions.Regex.Escape(pair.Key) + @"(?![A-Za-z])",
-                    pair.Value, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            foreach (var pair in Exact.OrderByDescending(x => x.Key.Length))
-                result = System.Text.RegularExpressions.Regex.Replace(result,
-                    System.Text.RegularExpressions.Regex.Escape(pair.Key), pair.Value,
-                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (Cache.TryGetValue(value, out var cached)) return cached;
+            string result;
+            if (Exact.TryGetValue(value.Trim(), out var exact))
+                result = exact;
+            else
+            {
+                result = value;
+                for (int i = 0; i < Words.Length; i++)
+                {
+                    var pair = Words[i];
+                    result = System.Text.RegularExpressions.Regex.Replace(result,
+                        @"(?<![A-Za-z])" + System.Text.RegularExpressions.Regex.Escape(pair.Key) + @"(?![A-Za-z])",
+                        pair.Value, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                }
+                foreach (var pair in Exact)
+                    result = System.Text.RegularExpressions.Regex.Replace(result,
+                        System.Text.RegularExpressions.Regex.Escape(pair.Key), pair.Value,
+                        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            }
+            Cache[value] = result;
             return result;
         }
     }
@@ -305,6 +362,10 @@ namespace Glika.Summoners
 android_build = root / "Assets/Editor/GlikaAndroidBuild.cs"
 if android_build.exists():
     build = android_build.read_text(encoding="utf-8")
+    if "GlikaRuntimeShaderSetup.EnsureAssets();" not in build:
+        call = "        public static void BuildAndroidApk()\\n        {"
+        assert call in build, "Android build method marker not found"
+        build = build.replace(call, call + "\\n            GlikaRuntimeShaderSetup.EnsureAssets();", 1)
     marker = '        [MenuItem("GLIKA/Build/Android APK (ARM64)")]'
     guard_method = """        private static void ValidateRuntimeMaterials()
         {
