@@ -41,11 +41,58 @@ jobs:
       - name: Install C# syntax parser
         run: python -m pip install tree-sitter tree-sitter-c-sharp
 
+      - name: Validate generated runtime patch without building Android
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          SOURCE="НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY"
+          DEST="$GITHUB_WORKSPACE/GLIKA-SUMMONERS-UNITY"
+          printf '\n/GLIKA-SUMMONERS-UNITY\n' >> .git/info/exclude
+          mkdir -p "$DEST"
+          cp -a "$SOURCE/." "$DEST/"
+          python GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py
+          python - <<'PY'
+          from pathlib import Path
+          from tree_sitter import Language, Parser
+          import tree_sitter_c_sharp
+          root = Path("GLIKA-SUMMONERS-UNITY")
+          parser = Parser(Language(tree_sitter_c_sharp.language()))
+          cs_files = list(root.rglob("*.cs"))
+          failures = []
+          for path in cs_files:
+              if parser.parse(path.read_bytes()).root_node.has_error:
+                  failures.append(str(path))
+          if failures:
+              raise SystemExit("C# syntax errors: " + ", ".join(failures))
+          battle = (root / "Assets/_Project/Scripts/Battle/BattlePrototype.cs").read_text(encoding="utf-8")
+          factory = (root / "Assets/_Project/Scripts/Battle/GuardianVisualFactory.cs").read_text(encoding="utf-8")
+          localizer = (root / "Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs").read_text(encoding="utf-8")
+          build = (root / "Assets/Editor/GlikaAndroidBuild.cs").read_text(encoding="utf-8")
+          for label, source in (("BattlePrototype", battle), ("GuardianVisualFactory", factory)):
+              for forbidden in ("Shader.Find(", "new Material(", ".material"):
+                  if forbidden in source:
+                      raise SystemExit(f"{label} still contains {forbidden}")
+          health = battle.split("private void UpdateHealthBar", 1)[1].split("private string BuildStageInfo", 1)[0]
+          if "MaterialPropertyBlock" not in health:
+              raise SystemExit("Health bar does not use MaterialPropertyBlock")
+          if "GlikaRuntimeShaderSetup.EnsureAssets();" not in build or "ValidateRuntimeMaterials();" not in build:
+              raise SystemExit("Android build preflight is missing")
+          if build.index("GlikaRuntimeShaderSetup.EnsureAssets();") > build.index("BuildPipeline.BuildPlayer(options)"):
+              raise SystemExit("Runtime materials are not ensured before BuildPipeline")
+          if "Regex" in localizer or "ScanInterval" in localizer:
+              raise SystemExit("Localization still uses regex or polling interval")
+          if "GlikaLocalizedText" not in battle or "SceneManager.sceneLoaded" not in localizer:
+              raise SystemExit("Localized text components are not attached to runtime text and scene UI")
+          if not (root / "Assets/Editor/GlikaRuntimeShaderSetup.cs").is_file():
+              raise SystemExit("URP material setup script is missing")
+          print(f"PASS: {len(cs_files)} C# files parsed; URP, health bars, preflight and localization checks passed.")
+          PY
       - name: Validate Unity project
         working-directory: НЕ ТРОГАТЬ
         run: python GLIKA-SUMMONERS-UNITY/ci/validate_unity_project.py
 
   build-android:
+    if: ${{ !contains(github.event.head_commit.message, '[validate-only]') }}
     name: Android ARM64 APK — Unity 6.3
     runs-on: ubuntu-latest
     timeout-minutes: 120
