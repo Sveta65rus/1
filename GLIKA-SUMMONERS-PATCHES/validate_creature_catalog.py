@@ -125,6 +125,18 @@ def validate_catalog(data: dict) -> int:
                 f"{cid}: missing skill effect")
         require(isinstance(skill.get("targetRule"), str) and skill["targetRule"].strip(),
                 f"{cid}: missing skill targetRule")
+        effect = skill["effect"]
+        target_rule = skill["targetRule"]
+        require(effect in {"Damage", "Heal", "Shield", "Buff"},
+                f"{cid}: unsupported signature skill effect {effect}")
+        expected_target = {
+            "Damage": "EnemySingle",
+            "Heal": "AllyLowestHpRatio",
+            "Shield": "SelfOrAlly",
+            "Buff": "SelfOrAlly",
+        }[effect]
+        require(target_rule == expected_target,
+                f"{cid}: {effect} must target {expected_target}, got {target_rule}")
         power = skill.get("power")
         require(type(power) in (int, float) and power >= 0, f"{cid}: invalid skill power")
         cooldown = skill.get("cooldownTurns")
