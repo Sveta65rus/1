@@ -7,6 +7,7 @@ namespace Glika.Summoners
         Damage,
         HealLowestAlly,
         GrantShield,
+        Buff,
         ApplyBurn,
         Freeze,
         Stun
