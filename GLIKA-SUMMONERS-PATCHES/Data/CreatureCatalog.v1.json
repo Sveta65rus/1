@@ -337,7 +337,7 @@
         "effect": "Buff",
         "power": 0.08,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "SelfOrAlly"
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -429,7 +429,7 @@
         "effect": "Buff",
         "power": 0.12,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "SelfOrAlly"
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -728,7 +728,7 @@
         "effect": "Buff",
         "power": 0.18,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "SelfOrAlly"
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
