@@ -320,7 +320,7 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
         "catalog creature health IDs",
     ):
         require(required in runtime_source, f"Battle roster/skill integration is missing {required!r}")
-    require('"public string Name, Element;"' in runtime_source and
+    require('"public string Name, Element;\\n            public SkillDefinition SignatureSkill;"' in runtime_source and
             "public int SkillCooldownTurns, SkillDurationTurns, SkillSecondaryPower, BuffTurns, BuffAttackBonus;" in runtime_source and
             "public bool SkillChainToNextEnemy;" in runtime_source,
             "The generator does not inject all signature-skill runtime fields into Combatant")
