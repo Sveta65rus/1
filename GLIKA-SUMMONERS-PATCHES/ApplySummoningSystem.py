@@ -345,6 +345,24 @@ namespace Glika.Summoners
                 ? hp + attack + defense + speed : 0;
         }
 
+        public static bool TryGetCreatureSkillData(string creatureId, out string skillName, out string effect, out float power, out int cooldown, out string targetRule)
+        {
+            skillName=effect=targetRule=string.Empty; power=1f; cooldown=3;
+            string error;
+            if (!EnsureLoaded(out error) || string.IsNullOrEmpty(creatureId)) return false;
+            foreach (SummonCreatureRecord creature in catalog.creatures)
+            {
+                if (creature == null || creature.id != creatureId || creature.signatureSkill == null) continue;
+                skillName=creature.signatureSkill.name ?? string.Empty;
+                effect=creature.signatureSkill.effect ?? "Damage";
+                power=creature.signatureSkill.power;
+                cooldown=Math.Max(1,creature.signatureSkill.cooldownTurns);
+                targetRule=creature.signatureSkill.targetRule ?? "EnemySingle";
+                return !string.IsNullOrEmpty(skillName);
+            }
+            return false;
+        }
+
         public static bool TryGetCreatureStats(string creatureId, out int hp, out int attack, out int defense, out int speed, out string element)
         {
             hp=attack=defense=speed=0; element=string.Empty;
@@ -480,6 +498,28 @@ battle = battle.replace(
 battle = battle.replace(
     "if (!CampaignProgress.Current.StarterRareRewardClaimed)",
     "if (!CollectionRosterService.StarterRewardClaimed)", 1)
+battle = battle.replace(
+    "public readonly string Name, Element;",
+    "public readonly string Name, Element, SkillName, SkillEffect, SkillTargetRule;\n            public readonly float SkillPower;\n            public readonly int SkillCooldownTurns;", 1)
+battle = battle.replace(
+    "public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color)\n            { Name=name; Element=element; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; }",
+    "public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color, string skillName=null, string skillEffect=null, float skillPower=1f, int skillCooldown=3, string skillTargetRule=null)\n            { Name=name; Element=element; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; SkillName=skillName; SkillEffect=skillEffect; SkillPower=skillPower; SkillCooldownTurns=skillCooldown; SkillTargetRule=skillTargetRule; }", 1)
+battle = battle.replace(
+    "public string Name, Element;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown,",
+    "public string Name, Element, SkillName, SkillEffect, SkillTargetRule;\n            public float SkillPower;\n            public int SkillCooldownTurns;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown,", 1)
+battle = battle.replace(
+    "Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),IsAlly=ally,IsBoss=isBoss,Lane=lane};",
+    "Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),SkillName=spec.SkillName,SkillEffect=spec.SkillEffect,SkillPower=spec.SkillPower,SkillCooldownTurns=spec.SkillCooldownTurns,SkillTargetRule=spec.SkillTargetRule,IsAlly=ally,IsBoss=isBoss,Lane=lane};", 1)
+battle = battle.replace(
+    "else if(action==\"skill\")\n            {",
+    "else if(action==\"skill\" && !string.IsNullOrEmpty(active.SkillEffect))\n            {\n                if (!ApplyCatalogSignatureSkill(active, target)) { RefreshHud(); return; }\n                active.Cooldown=Mathf.Max(1,active.SkillCooldownTurns);\n            }\n            else if(action==\"skill\")\n            {", 1)
+battle = battle.replace(
+    "        private void ApplyPlayerControl(Combatant target, bool freeze)",
+    "        private bool ApplyCatalogSignatureSkill(Combatant caster, Combatant target)\n        {\n            string effect=(caster.SkillEffect ?? \"Damage\").Trim().ToLowerInvariant();\n            float scale=Mathf.Max(.05f,caster.SkillPower);\n            if (effect==\"heal\")\n            {\n                var wounded=allies.Where(x=>x.Alive && x.Hp<x.MaxHp).OrderBy(x=>(float)x.Hp/x.MaxHp).FirstOrDefault();\n                if(wounded==null){WriteLog(caster.SkillName+\" — ALL ALLIES ARE HEALTHY.\");return false;}\n                int restored=Mathf.Min(wounded.MaxHp-wounded.Hp,Mathf.Max(1,Mathf.RoundToInt(wounded.MaxHp*scale)));\n                wounded.Hp+=restored; UpdateHealthBar(wounded);\n                if(visuals.ContainsKey(wounded)) SpawnRecoveryNumber(visuals[wounded].transform.position+Vector3.up*1.8f,\"+\"+restored+\" HP\",new Color(.3f,1f,.48f));\n                WriteLog(caster.Name+\" uses \"+caster.SkillName+\" — \"+wounded.Name+\" restores \"+restored+\" HP.\"); return true;\n            }\n            if(effect==\"shield\")\n            {\n                int cap=Mathf.Max(1,caster.MaxHp/2); int before=caster.Shield;\n                caster.Shield=Mathf.Min(cap,caster.Shield+Mathf.Max(1,Mathf.RoundToInt(caster.MaxHp*scale)));\n                if(caster.Shield==before){WriteLog(caster.SkillName+\" — SHIELD IS ALREADY FULL.\");return false;}\n                WriteLog(caster.Name+\" uses \"+caster.SkillName+\" — SHIELD \"+caster.Shield+\"/\"+cap+\".\"); return true;\n            }\n            if(target==null || !target.Alive) target=enemies.FirstOrDefault(x=>x.Alive);\n            if(target==null) return false;\n            int damage=Mathf.Max(1,Mathf.RoundToInt(caster.Attack*scale));\n            DealDamage(caster,target,damage,\"uses \"+caster.SkillName+\" on\");\n            if(target.Alive && effect==\"burn\"){target.BurnTurns=2;target.BurnDamage=Mathf.Max(1,Mathf.RoundToInt(caster.Attack*.25f));}\n            else if(target.Alive && effect==\"freeze\") ApplyPlayerControl(target,true);\n            else if(target.Alive && effect==\"stun\") ApplyPlayerControl(target,false);\n            return true;\n        }\n\n        private void ApplyPlayerControl(Combatant target, bool freeze)", 1)
+battle = battle.replace(
+    "        private string SkillName(string guardian)\n        {\n            switch (guardian)",
+    "        private string SkillName(string guardian)\n        {\n            if(active!=null && active.Name==guardian && !string.IsNullOrEmpty(active.SkillName)) return active.SkillName;\n            switch (guardian)", 1)
+
 
 old_build_combatants = """        private void BuildCombatants()
         {
@@ -507,7 +547,8 @@ new_build_combatants = """        private void BuildCombatants()
                 if (instance == null) continue;
                 if (!SummonService.TryGetCreatureStats(instance.CreatureId, out int hp, out int attack, out int defense, out int speed, out string element)) continue;
                 string name = SummonService.GetCreatureName(instance.CreatureId);
-                var spec = new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed, SummonedElementColor(element));
+                SummonService.TryGetCreatureSkillData(instance.CreatureId, out string skillName, out string skillEffect, out float skillPower, out int skillCooldown, out string skillTarget);
+                var spec = new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed, SummonedElementColor(element), skillName, skillEffect, skillPower, skillCooldown, skillTarget);
                 allies.Add(CreateCombatant(spec, true, allyIndex++));
             }
             // Preserve the existing starter roster until a custom squad is formed.
@@ -552,6 +593,10 @@ starter_startup = """            string startupMessage = "CHOOSE A CAMPAIGN STAG
 if start_marker not in battle:
     raise SystemExit("BattlePrototype startup reward insertion point missing")
 battle = battle.replace(start_marker, starter_startup, 1)
+for required in ("CollectionRosterPanel", "rosterPanel.Initialize", "ApplyCatalogSignatureSkill",
+                 "TryGetCreatureSkillData", "SquadRosterService.GetSlots", "GrantSquadExperience"):
+    if required not in battle:
+        raise SystemExit("Generated BattlePrototype integration is missing: " + required)
 battle_path.write_text(battle, encoding="utf-8")
 
 campaign_path = PROJECT / "Assets" / "_Project" / "Scripts" / "Campaign" / "CampaignProgress.cs"
