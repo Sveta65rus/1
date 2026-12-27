@@ -154,11 +154,11 @@ namespace Glika.Summoners
 
             selectedInstanceId = null;
             detailText.text = "НОВОЕ СУЩЕСТВО!\n" + result.DisplayName +
-                "\\nРЕДКОСТЬ: " + result.Rarity +
-                "\\nФРАКЦИЯ: " + result.Faction +
-                "\\nКЛАСС: " + result.Class +
-                "\\nСТИХИЯ: " + result.Element +
-                "\\nОСТАЛОСЬ СВИТКОВ: " + CampaignProgress.GetInventoryQuantity("BASIC_SUMMON_SCROLL");
+                "\nРЕДКОСТЬ: " + result.Rarity +
+                "\nФРАКЦИЯ: " + result.Faction +
+                "\nКЛАСС: " + result.Class +
+                "\nСТИХИЯ: " + result.Element +
+                "\nОСТАЛОСЬ СВИТКОВ: " + CampaignProgress.GetInventoryQuantity("BASIC_SUMMON_SCROLL");
             Refresh();
         }
 
