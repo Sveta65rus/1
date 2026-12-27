@@ -408,14 +408,15 @@ namespace Glika.Summoners
             bar.transform.localPosition=new Vector3(0,-.05f,-.2f);bar.transform.localScale=new Vector3(1.05f,.075f,.12f);
             SetMaterial(bar,new Color(.12f,.9f,.38f));Destroy(bar.GetComponent<Collider>());
             healthBars[unit]=bar.transform;visuals[unit]=root;
-            if(!ally)
             {
                 var marker=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                marker.name="Target Marker";marker.transform.SetParent(root.transform,false);
+                marker.name=ally ? "Ally Target Marker" : "Enemy Target Marker";
+                marker.transform.SetParent(root.transform,false);
                 marker.transform.localPosition=new Vector3(0,-.015f,0);
                 marker.transform.localScale=new Vector3(1.45f,.018f,1.15f);
-                SetMaterial(marker,new Color(.12f,1f,.72f));
-                Destroy(marker.GetComponent<Collider>());marker.SetActive(false);
+                SetMaterial(marker,ally ? new Color(.22f,.72f,1f) : new Color(.12f,1f,.72f));
+                Destroy(marker.GetComponent<Collider>());
+                marker.SetActive(false);
                 targetMarkers[unit]=marker;
             }
             return unit;
@@ -669,6 +670,7 @@ namespace Glika.Summoners
             selectedTarget=allies.FirstOrDefault(x=>x.Lane==lane&&x.Alive);
             if(selectedTarget!=null)
             {
+                if(targetMarkers.TryGetValue(selectedTarget,out var marker))marker.SetActive(true);
                 RefreshHud();
                 WriteLog("Ally selected: "+selectedTarget.Name+".");
             }
@@ -1026,10 +1028,13 @@ namespace Glika.Summoners
                 WriteLog(target.Name + " resists repeated control and keeps its turn.");
                 return;
             }
-            if (freeze) target.FreezeTurns = Mathf.Max(1, duration);
-            else target.StunTurns = Mathf.Max(1, duration);
+            int appliedDuration = Mathf.Max(1, duration);
+            if (freeze) target.FreezeTurns = appliedDuration;
+            else target.StunTurns = appliedDuration;
             if (target.IsBoss) target.BossControlCooldown = 2;
-            WriteLog(target.Name + (freeze ? " is frozen for one turn." : " is stunned for one turn."));
+            string durationLabel = appliedDuration == 1 ? " turn." : " turns.";
+            WriteLog(target.Name + (freeze ? " is frozen for " : " is stunned for ") +
+                appliedDuration + durationLabel);
         }
 
         private float ElementMultiplier(string attackElement, string targetElement)
