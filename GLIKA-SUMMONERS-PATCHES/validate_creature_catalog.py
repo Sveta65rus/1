@@ -270,6 +270,12 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
         'if(effect==\\"heal\\")', 'if(effect==\\"shield\\")', 'if(effect==\\"buff\\")',
         "DealDamage(caster,target,damage",
         "active.Cooldown=Mathf.Max(1,active.SkillCooldownTurns)",
+        "CreatureId=spec.CreatureId",
+        "instance.Level, instance.CreatureId",
+        "string[] partyIds = allies.Select(x => string.IsNullOrEmpty(x.CreatureId) ? x.Name : x.CreatureId).ToArray();",
+        "CampaignProgress.GetCreatureHealthPermille(spec.CreatureId ?? spec.Name)",
+        "CampaignProgress.GetEquippedEquipment(spec.CreatureId ?? spec.Name)",
+        "catalog creature health IDs",
     ):
         require(required in runtime_source, f"Battle roster/skill integration is missing {required!r}")
     require("SummonedElementColor(element)" in runtime_source,
