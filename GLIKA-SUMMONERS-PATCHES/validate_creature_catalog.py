@@ -290,7 +290,7 @@ def main() -> int:
             "ToggleFavorites", "ToggleNew", "ToggleDuplicates", "AddSelected",
             "OnSquadSlot", "FAVORITE / UNFAVORITE", "DESELECT / CLEAR SLOT",
             "SUMMON", "SCROLLS:", "SummonBasic", "TryClaimBasicSummonReward",
-            "BASIC_SUMMON_SCROLL", "НОВОЕ СУЩЕСТВО!"
+            "BASIC_SUMMON_SCROLL", "НОВОЕ СУЩЕСТВО!", "summonButton.interactable = availableScrolls > 0", "summonButton = ButtonAt"
         ):
             require(required in ui_source, f"Collection UI is missing {required}")
         for required in (
