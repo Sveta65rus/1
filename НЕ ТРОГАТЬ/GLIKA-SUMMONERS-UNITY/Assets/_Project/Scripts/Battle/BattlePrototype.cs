@@ -587,8 +587,8 @@ namespace Glika.Summoners
                 else
                 {
                     int previousPlayerLevel = CampaignProgress.PlayerLevel;
-                    var previousGuardianLevels = PlayerRoster.ToDictionary(x => x.Name,
-                        x => CampaignProgress.GetCreatureLevel(x.Name));
+                    var previousGuardianLevels = allies.ToDictionary(x => x.CreatureId,
+                        x => CampaignProgress.GetCreatureLevel(x.CreatureId));
                     bool firstClear = currentStage != null &&
                                       currentStage.StageNumber > CampaignProgress.HighestCompletedStage;
                     string[] partyIds = allies.Select(x => x.CreatureId).ToArray();
@@ -607,10 +607,10 @@ namespace Glika.Summoners
 
                         if (CampaignProgress.PlayerLevel > previousPlayerLevel)
                             WriteLog("SUMMONER LEVEL UP!  LV."+CampaignProgress.PlayerLevel+".");
-                        foreach (var guardian in PlayerRoster)
+                        foreach (var guardian in allies)
                         {
-                            int newLevel = CampaignProgress.GetCreatureLevel(guardian.Name);
-                            if (newLevel > previousGuardianLevels[guardian.Name])
+                            int newLevel = CampaignProgress.GetCreatureLevel(guardian.CreatureId);
+                            if (newLevel > previousGuardianLevels[guardian.CreatureId])
                                 WriteLog(guardian.Name+" LEVEL UP!  LV."+newLevel+".");
                         }
                     }
