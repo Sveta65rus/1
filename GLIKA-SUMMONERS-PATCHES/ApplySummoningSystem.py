@@ -178,9 +178,65 @@ namespace Glika.Summoners
 
             int index = UnityEngine.Random.Range(0, pool.Count);
             SummonCreatureRecord selected = pool[index];
-            result = new SummonResult
+            result = BuildResult(selected, BasicScrollId, roll, pool.Count);
+            result.Creature = selected;
+            error = null;
+            return true;
+        }
+
+
+        public static bool TryClaimStarterRare(out SummonResult result, out string error)
+        {
+            result = null;
+            if (!EnsureLoaded(out error)) return false;
+            if (CampaignProgress.Current.StarterRareRewardClaimed)
             {
-                ScrollId = BasicScrollId,
+                error = "The guaranteed starter creature has already been claimed.";
+                return false;
+            }
+
+            var eligible = new List<SummonCreatureRecord>();
+            foreach (SummonCreatureRecord creature in catalog.creatures)
+                if (creature != null && (creature.rarity == "Rare" ||
+                    creature.rarity == "Epic" || creature.rarity == "Legendary"))
+                    eligible.Add(creature);
+
+            if (eligible.Count == 0)
+            {
+                error = "No Rare-or-better starter creatures are available in the catalog.";
+                return false;
+            }
+
+            SummonCreatureRecord selected = eligible[UnityEngine.Random.Range(0, eligible.Count)];
+            if (!CampaignProgress.TryGrantStarterRare(selected.id, selected.rarity))
+            {
+                error = "Starter reward could not be saved or was already claimed.";
+                return false;
+            }
+            result = BuildResult(selected, "STARTER_RARE", -1, eligible.Count);
+            error = null;
+            return true;
+        }
+
+        public static bool TryClaimBasicSummonReward(out SummonResult result, out string error)
+        {
+            result = null;
+            if (!TrySummonBasic(out SummonResult rolled, out error)) return false;
+            if (!CampaignProgress.TryGrantSummonReward(rolled.CreatureId, rolled.Rarity))
+            {
+                error = "Summon result was not added: creature is already owned or save failed. No automatic reroll was performed.";
+                return false;
+            }
+            result = rolled;
+            error = null;
+            return true;
+        }
+
+        private static SummonResult BuildResult(SummonCreatureRecord selected, string scrollId, int roll, int poolSize)
+        {
+            return new SummonResult
+            {
+                ScrollId = scrollId,
                 CreatureId = selected.id,
                 DisplayName = selected.name,
                 Rarity = selected.rarity,
@@ -188,11 +244,8 @@ namespace Glika.Summoners
                 Class = selected.@class,
                 Element = selected.element,
                 RarityRoll = roll,
-                PoolSize = pool.Count,
-                Creature = selected
+                PoolSize = poolSize
             };
-            error = null;
-            return true;
         }
 
         // Deterministic resolver exposed for automated tests and boundary verification.
