@@ -127,7 +127,7 @@ require("InstanceId=spec.InstanceId" in generator and
 require("CollectionRosterService.GetHealthPermille(spec.InstanceId)" in generator and
         "CollectionRosterService.SaveSquadHealth" in generator and
         "bool healthSaved = CollectionRosterService.SaveSquadHealth" in generator,
-        "The generated battle runtime does not load and save health per collection instance on battle end")
+        "The generated battle runtime does not load and save health per collection instance after successful victory")
 
 # B2. Ensure the disposable build corrects known starter ScriptableObject mismatches.
 for marker, label in (
