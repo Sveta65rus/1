@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: glika-summoners-gameci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   UNITY_PROJECT_PATH: GLIKA-SUMMONERS-UNITY
