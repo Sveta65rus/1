@@ -60,12 +60,14 @@ namespace Glika.Summoners
             public readonly string Name, Element;
             public readonly int Hp, Attack, Defense, Speed;
             public readonly Color Color;
-            public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color)
-            { Name=name; Element=element; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; }
+            public readonly CreatureDefinition Definition;
+            public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color, CreatureDefinition definition = null)
+            { Name=name; Element=element; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; Definition=definition; }
         }
         private sealed class Combatant
         {
             public string Name, Element;
+            public SkillDefinition SignatureSkill;
             public int MaxHp, Hp, Attack, Defense, Speed, Cooldown, EnemySkillCooldown, BossControlCooldown, Shield, BurnTurns, BurnDamage, StunTurns, FreezeTurns;
             public bool IsAlly, IsBoss, Defending, BossAbilityPrimed, BossPhaseTwo;
             public int Lane;
@@ -281,15 +283,35 @@ namespace Glika.Summoners
 
         private void BuildCombatants()
         {
-            for (int i = 0; i < PlayerRoster.Length; i++)
-                allies.Add(CreateCombatant(PlayerRoster[i], true, i));
-
+            var definitions = Resources.LoadAll<CreatureDefinition>("GLIKA/Creatures");
+            var byId = new Dictionary<string, CreatureDefinition>(StringComparer.Ordinal);
+            foreach (var definition in definitions)
+            {
+                if (definition == null || string.IsNullOrEmpty(definition.CreatureId)) continue;
+                if (byId.ContainsKey(definition.CreatureId)) { Debug.LogError("[GLIKA] Duplicate CreatureDefinition ID: " + definition.CreatureId); continue; }
+                byId.Add(definition.CreatureId, definition);
+            }
+            bool completeStarterDefinitions = PlayerRoster.All(x => byId.ContainsKey(x.Name));
+            if (completeStarterDefinitions)
+            {
+                for (int i = 0; i < PlayerRoster.Length; i++)
+                {
+                    var definition = byId[PlayerRoster[i].Name];
+                    var spec = new CreatureSpec(definition.DisplayName, definition.Element.ToString().ToUpperInvariant(),
+                        definition.MaxHealth, definition.Attack, definition.Defense, definition.Speed, definition.AccentColor, definition);
+                    allies.Add(CreateCombatant(spec, true, i));
+                }
+            }
+            else
+            {
+                Debug.LogWarning("[GLIKA] Starter CreatureDefinition assets are incomplete. Using the legacy starter roster as a safe fallback.");
+                for (int i = 0; i < PlayerRoster.Length; i++) allies.Add(CreateCombatant(PlayerRoster[i], true, i));
+            }
             string[] enemyIds = currentStage != null ? currentStage.EnemyIds : new[] { "CINDER", "MOSS", "BASALT", "GLACIER", "SPARK" };
             for (int i = 0; i < enemyIds.Length; i++)
             {
                 var enemySpec = EnemyRoster.FirstOrDefault(x => x.Name == enemyIds[i]);
-                if (enemySpec != null)
-                    enemies.Add(CreateCombatant(enemySpec, false, i));
+                if (enemySpec != null) enemies.Add(CreateCombatant(enemySpec, false, i));
             }
         }
 
@@ -311,7 +333,7 @@ namespace Glika.Summoners
             var unit=new Combatant{Name=displayName,Element=combatElement,MaxHp=maxHp,Hp=maxHp,
                 Attack=Mathf.RoundToInt(spec.Attack * growth * stageScale * (isBoss ? 1.45f : 1f)) + (equipment == null ? 0 : equipment.Attack),
                 Defense=Mathf.RoundToInt(spec.Defense * growth * stageScale * (isBoss ? 1.25f : 1f)) + (equipment == null ? 0 : equipment.Defense),
-                Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),IsAlly=ally,IsBoss=isBoss,Lane=lane};
+                Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),SignatureSkill=ally && spec.Definition != null ? spec.Definition.SignatureSkill : null,IsAlly=ally,IsBoss=isBoss,Lane=lane};
             if (ally)
                 unit.Hp = Mathf.Clamp(Mathf.RoundToInt(maxHp * CampaignProgress.GetCreatureHealthPermille(spec.Name) / 1000f), 1, maxHp);
             var root=new GameObject(displayName);
@@ -759,12 +781,21 @@ namespace Glika.Summoners
             lastPlayerActionTime=Time.unscaledTime;
             SetButtons(false);
             var target=selectedTarget!=null&&selectedTarget.Alive?selectedTarget:enemies.FirstOrDefault(x=>x.Alive);
+            if (action == "attack" && (target == null || target.IsAlly))
+                target = enemies.FirstOrDefault(x => x.Alive);
             if(action=="defend"){active.Defending=true;WriteLog(active.Name+" braces behind an energy guard.");}
             else if(action=="attack"&&target!=null)DealDamage(active,target,active.Attack,"attacks");
             else if(action=="skill")
             {
                 if(active.Cooldown>0){WriteLog("Skill recharging: "+active.Cooldown+" turns.");return;}
                 int power=active.Attack*2;
+                if (active.SignatureSkill != null)
+                {
+                    if (!ExecuteSignatureSkill(active, target)) { RefreshHud(); return; }
+                    active.Cooldown = Mathf.Max(0, active.SignatureSkill.Cooldown);
+                }
+                else
+                {
                 if(active.Name=="SHIP")
                 {
                     var wounded=allies.Where(x=>x.Alive && x.Hp < x.MaxHp)
@@ -821,11 +852,85 @@ namespace Glika.Summoners
                 }
                 else return;
                 active.Cooldown=3;
+                }
             }
             else return;
             EndTurn();
         }
-        private void ApplyPlayerControl(Combatant target, bool freeze)
+        private bool ExecuteSignatureSkill(Combatant caster, Combatant selected)
+        {
+            SkillDefinition skill = caster == null ? null : caster.SignatureSkill;
+            if (skill == null) return false;
+            int power = Mathf.Max(1, skill.Power);
+            Combatant enemyTarget = selected != null && selected.Alive && !selected.IsAlly ? selected : enemies.FirstOrDefault(x => x.Alive);
+            switch (skill.Effect)
+            {
+                case SkillEffect.Damage:
+                    if (enemyTarget == null) return false;
+                    DealDamage(caster, enemyTarget, power, "uses " + skill.DisplayName + " on");
+                    return true;
+                case SkillEffect.HealLowestAlly:
+                {
+                    Combatant wounded = allies.Where(x => x.Alive && x.Hp < x.MaxHp).OrderBy(x => (float)x.Hp / x.MaxHp).FirstOrDefault();
+                    if (wounded == null) { WriteLog(skill.DisplayName + " is unnecessary — all living allies are at full health."); return false; }
+                    int restored = Mathf.Min(power, wounded.MaxHp - wounded.Hp);
+                    wounded.Hp += restored; UpdateHealthBar(wounded);
+                    if (visuals.TryGetValue(wounded, out var visual))
+                    {
+                        SpawnRecoveryNumber(visual.transform.position + Vector3.up * 1.8f, "+" + restored + " HP", new Color(.3f,1f,.48f));
+                        SpawnImpact(visual.transform.position, new Color(.2f,1f,.48f));
+                    }
+                    WriteLog(caster.Name + " uses " + skill.DisplayName + ". " + wounded.Name + " restores " + restored + " HP.");
+                    return true;
+                }
+                case SkillEffect.GrantShield:
+                {
+                    Combatant shieldTarget = selected != null && selected.Alive && selected.IsAlly ? selected : caster;
+                    int cap = Mathf.Max(1, shieldTarget.MaxHp / 2);
+                    int previous = shieldTarget.Shield;
+                    shieldTarget.Shield = Mathf.Min(cap, shieldTarget.Shield + power);
+                    int gained = shieldTarget.Shield - previous;
+                    if (gained <= 0) { WriteLog(shieldTarget.Name + "'s shield is already at maximum capacity (" + cap + ")."); return false; }
+                    if (visuals.TryGetValue(shieldTarget, out var shieldVisual))
+                    {
+                        SpawnRecoveryNumber(shieldVisual.transform.position + Vector3.up * 1.8f, "+" + gained + " SHIELD", new Color(1f,.78f,.28f));
+                        SpawnImpact(shieldVisual.transform.position, new Color(1f,.72f,.24f));
+                    }
+                    WriteLog(caster.Name + " uses " + skill.DisplayName + " — " + shieldTarget.Name + " gains " + gained + " shield.");
+                    return true;
+                }
+                case SkillEffect.ApplyBurn:
+                    if (enemyTarget == null) return false;
+                    DealDamage(caster, enemyTarget, power, "uses " + skill.DisplayName + " on");
+                    if (enemyTarget.Alive) { enemyTarget.BurnTurns = Mathf.Max(1, skill.Duration); enemyTarget.BurnDamage = Mathf.Max(1, skill.SecondaryPower); WriteLog(enemyTarget.Name + " is burning for " + enemyTarget.BurnTurns + " turns."); }
+                    return true;
+                case SkillEffect.Freeze:
+                    if (enemyTarget == null) return false;
+                    DealDamage(caster, enemyTarget, power, "uses " + skill.DisplayName + " on");
+                    if (enemyTarget.Alive) ApplyPlayerControl(enemyTarget, true, Mathf.Max(1, skill.Duration));
+                    return true;
+                case SkillEffect.Stun:
+                    if (enemyTarget == null) return false;
+                    DealDamage(caster, enemyTarget, power, "uses " + skill.DisplayName + " on");
+                    if (enemyTarget.Alive) ApplyPlayerControl(enemyTarget, false, Mathf.Max(1, skill.Duration));
+                    if (skill.ChainToNextEnemy)
+                    {
+                        Combatant chained = enemies.Where(x => x.Alive && x != enemyTarget).OrderBy(x => x.Hp).FirstOrDefault();
+                        if (chained != null)
+                        {
+                            int chainPower = Mathf.Max(1, Mathf.RoundToInt(power * Mathf.Clamp01(skill.ChainDamageRatio)));
+                            DealDamage(caster, chained, chainPower, "chains " + skill.DisplayName + " into");
+                            if (chained.Alive) ApplyPlayerControl(chained, false, Mathf.Max(1, skill.Duration));
+                        }
+                    }
+                    return true;
+                default:
+                    Debug.LogError("[GLIKA] Unsupported ScriptableObject skill effect: " + skill.Effect);
+                    return false;
+            }
+        }
+
+        private void ApplyPlayerControl(Combatant target, bool freeze, int duration = 1)
         {
             if (target == null || !target.Alive) return;
             if (target.IsBoss && target.BossControlCooldown > 0)
@@ -833,8 +938,8 @@ namespace Glika.Summoners
                 WriteLog(target.Name + " resists repeated control and keeps its turn.");
                 return;
             }
-            if (freeze) target.FreezeTurns = 1;
-            else target.StunTurns = 1;
+            if (freeze) target.FreezeTurns = Mathf.Max(1, duration);
+            else target.StunTurns = Mathf.Max(1, duration);
             if (target.IsBoss) target.BossControlCooldown = 2;
             WriteLog(target.Name + (freeze ? " is frozen for one turn." : " is stunned for one turn."));
         }
