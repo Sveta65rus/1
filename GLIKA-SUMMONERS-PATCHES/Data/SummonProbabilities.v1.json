@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "configId": "GLIKA_SUMMON_BASIC_SCROLL_ODDS",
+  "status": "proposed-design-not-live",
+  "basis": "basis-points",
+  "probabilityTotal": 10000,
+  "scrolls": [
+    {
+      "id": "BASIC",
+      "name": "Basic Summon Scroll",
+      "rarityWeights": {
+        "Common": 5500,
+        "Uncommon": 2800,
+        "Rare": 1200,
+        "Epic": 450,
+        "Legendary": 50
+      },
+      "notes": "Proposed GLIKA odds. Not copied from Summoners War. No pity or duplicate rules are defined here."
+    }
+  ],
+  "designNotes": [
+    "Weights are integer basis points; 10000 equals 100 percent.",
+    "Rarity selection happens before selecting a creature within that rarity.",
+    "Creature selection within a rarity is uniform among eligible owned/unowned pool members only after duplicate policy is approved.",
+    "This file is configuration data only; no runtime summon implementation is included."
+  ]
+}
