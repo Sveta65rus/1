@@ -97,3 +97,16 @@ The build patch generator now normalizes the three known legacy asset mismatches
 ## Ally-target support correction
 
 The generated battle runtime now allows tapping a living ally to select them for `SelfOrAlly` shield and buff skills. A normal attack automatically falls back to a living enemy if an ally is selected, preventing accidental friendly fire. Heal skills continue to resolve their `AllyLowestHpRatio` rule automatically.
+
+
+## Direct Unity source integration — 2026-12-28
+
+The protected Unity source has now been edited with explicit approval, only on GitHub branch `feature/summoners-gameplay-hardening`. Latest source commit: `2fb2924631f1b1dfcb88b689761e7050ed8f1489`. The repository `main` branch was not changed.
+
+- `BattlePrototype` now loads the complete five-member starter `CreatureDefinition` set from `Resources/GLIKA/Creatures`; it uses the legacy roster only if the set is incomplete, avoiding a mixed partial roster.
+- Each runtime combatant receives its `SignatureSkill` reference. One dispatcher executes all six `SkillEffect` values and reads power, cooldown and duration from the skill asset.
+- IGNIS burn is configured for 3 turns at 10 damage per tick; SHIP healing is 40; BRUM shield gain is 55; FROST retains damage plus one-turn freeze; VOLT retains damage plus one-turn stun and chains half power plus stun to a second surviving enemy.
+- Ally selection is available for ally-target skills. Ordinary attacks are redirected to an enemy if an ally is selected.
+- The editor factory now creates or repairs the five starter fighter/skill assets under `Assets/Resources/GLIKA`, validates their IDs/stats/skill tuning, and the Android build preflight invokes that factory before building.
+
+**Verification boundary:** this source change has been pushed, but the latest GitHub Actions run is still pending. No successful Unity compile, APK artifact or on-device battle test is claimed yet. The 30-entry JSON summon catalog and its generated collection-to-battle path remain a separate workstream and are not yet merged into this source branch.
