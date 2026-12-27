@@ -564,8 +564,7 @@ battle = battle.replace(
 """, 1)
 battle = battle.replace(
     "var target=selectedTarget!=null&&selectedTarget.Alive?selectedTarget:enemies.FirstOrDefault(x=>x.Alive);",
-    "var target=selectedTarget!=null&&selectedTarget.Alive?selectedTarget:enemies.FirstOrDefault(x=>x.Alive);\\n            if(action==\\"attack\\" && (target==null || target.IsAlly)) target=enemies.FirstOrDefault(x=>x.Alive);", 1)
-battle = battle.replace(
+    "var target=selectedTarget!=null&&selectedTarget.Alive?selectedTarget:enemies.FirstOrDefault(x=>x.Alive);\n            if(action==\"attack\" && (target==null || target.IsAlly)) target=enemies.FirstOrDefault(x=>x.Alive);", 1)battle = battle.replace(
     "private void OnMouseDown(){if(!isAlly&&battle!=null)battle.SelectEnemy(lane);}",
     "private void OnMouseDown(){if(battle==null)return;if(isAlly)battle.SelectAlly(lane);else battle.SelectEnemy(lane);}", 1)
 
