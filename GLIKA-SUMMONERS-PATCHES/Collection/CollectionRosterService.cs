@@ -29,6 +29,12 @@ namespace Glika.Summoners
         public CollectionCreatureInstance[] Creatures = Array.Empty<CollectionCreatureInstance>();
         public string[] ClaimedRewardIds = Array.Empty<string>();
         public string[] SquadSlots = Array.Empty<string>();
+        public string FilterRarity = "";
+        public string FilterClass = "";
+        public bool FavoritesOnly;
+        public bool NewOnly;
+        public bool DuplicatesOnly;
+        public int SortMode;
     }
 
     public enum CollectionSort
@@ -45,6 +51,25 @@ namespace Glika.Summoners
         public static bool StarterRewardClaimed { get { EnsureLoaded(); return data.StarterRewardClaimed; } }
         public static int Shards { get { EnsureLoaded(); return data.Shards; } }
         public static int Count { get { EnsureLoaded(); return data.Creatures.Length; } }
+
+        public static void GetViewSettings(out string rarity, out string className, out bool favorites, out bool newOnly, out bool duplicates, out CollectionSort sort)
+        {
+            EnsureLoaded();
+            rarity=data.FilterRarity ?? string.Empty; className=data.FilterClass ?? string.Empty;
+            favorites=data.FavoritesOnly; newOnly=data.NewOnly; duplicates=data.DuplicatesOnly;
+            int mode=Math.Max(0,Math.Min(Enum.GetValues(typeof(CollectionSort)).Length-1,data.SortMode));
+            sort=(CollectionSort)mode;
+        }
+
+        public static bool SetViewSettings(string rarity, string className, bool favorites, bool newOnly, bool duplicates, CollectionSort sort)
+        {
+            EnsureLoaded();
+            string previous=JsonUtility.ToJson(data);
+            data.FilterRarity=rarity ?? string.Empty; data.FilterClass=className ?? string.Empty;
+            data.FavoritesOnly=favorites; data.NewOnly=newOnly; data.DuplicatesOnly=duplicates;
+            data.SortMode=(int)sort;
+            return SaveOrRestore(previous);
+        }
 
         public static CollectionCreatureInstance[] GetAll()
         {
