@@ -110,3 +110,23 @@ The protected Unity source has now been edited with explicit approval, only on G
 - The editor factory now creates or repairs the five starter fighter/skill assets under `Assets/Resources/GLIKA`, validates their IDs/stats/skill tuning, and the Android build preflight invokes that factory before building.
 
 **Verification boundary:** this source change has been pushed, but the latest GitHub Actions run is still pending. No successful Unity compile, APK artifact or on-device battle test is claimed yet. The 30-entry JSON summon catalog and its generated collection-to-battle path remain a separate workstream and are not yet merged into this source branch.
+
+
+## Follow-up correction — direct starter combat integration (2026-12-28)
+
+The GitHub source branch `feature/summoners-gameplay-hardening` now has direct Unity source integration for the five existing starter guardians. This is separate from the 30-record JSON summon/collection pipeline in the three parallel work branches.
+
+- `BattlePrototype` loads the complete five-member `CreatureDefinition` roster from `Resources/GLIKA/Creatures` and uses the legacy roster only as an all-or-nothing fallback.
+- Each starter runtime combatant receives its `SignatureSkill`; a single dispatcher reads the authored effect, power, cooldown, duration, secondary burn power and chain settings.
+- IGNIS burn (3 turns, 10 per tick), SHIP heal (40), BRUM shield (55), FROST damage/freeze, and VOLT damage/stun/half-power chain are represented in the starter ScriptableObject assets.
+- Ally selection now has a visible blue target ring; enemy selection retains its green ring. Ordinary attacks still cannot target an ally.
+- Freeze/stun combat log now reports the configured duration instead of always saying “one turn”.
+- The editor asset factory validates the five starter skill configurations before build.
+
+Latest direct source code commit: `47fc474ef8e86b7f996ae35f40eadbfe5f954eff`. The follow-up validator commit is `edc5771439c02ce647cda56fa481823df6efd7af`.
+
+**Verification:** GitHub Actions run #468 is a validation-only run (the workflow condition skips Android for commit messages containing `[validate-only]`). It was pending at the time of this update. Earlier runs #466 and #467 were cancelled before producing job results; they are not passing builds. No APK was requested or produced.
+
+GitLab mirror pipelines #56, #57 and #58 are now confirmed **success** for the three mirror branches. These validate the mirror's Python/JSON/C#-syntax checks only; they do not compile the Unity project.
+
+**Still open:** the direct ScriptableObject roster is currently the five starter guardians, not the 30 summoned JSON creatures. The JSON collection-to-battle path remains in the generator/mirror workstream and has not been merged into this direct Unity source branch. Full 1000-creature content, summon-screen/collection UI completion, automated runtime tests, Unity Play Mode and Android device testing remain outstanding. The Unity source branch `main` was not changed.
