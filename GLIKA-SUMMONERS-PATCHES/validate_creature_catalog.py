@@ -252,7 +252,7 @@ def main() -> int:
         for required in (
             "CollectionRosterPanel", "rosterPanel.Initialize", "SquadRosterService.GetSlots",
             "TryGetCreatureStats", "TryGetCreatureSkillData", "ApplyCatalogSignatureSkill", "SkillEffect",
-            "SummonedElementColor", "CollectionRosterService.StarterRewardClaimed", "GrantSquadExperience"
+            "SummonedElementColor", "CollectionRosterService.StarterRewardClaimed", "GrantSquadExperience", "SkillCooldownTurns"
         ):
             require(required in runtime_source, f"Runtime integration is missing {required}")
     except ValidationError as exc:
