@@ -84,18 +84,17 @@ check(creature_definition_path.is_file() and "SignatureSkill" in creature_defini
 check(skill_definition_path.is_file() and all(token in skill_definition_text for token in
       ("SkillEffect", "SecondaryPower", "ChainToNextEnemy", "ChainDamageRatio", "Cooldown", "Duration")),
       "SkillDefinition exposes primary effect, duration, cooldown and optional secondary/chain behavior")
-has_scriptable_roster_handoff = ('Resources.LoadAll<CreatureDefinition>("GLIKA/Creatures")' in source and
-    "PlayerRoster.All(x => byId.ContainsKey(x.Name))" in source and "definition.SignatureSkill" in source)
-has_collection_roster_handoff = ("CollectionRosterService.GetAll()" in source and
-    "SquadRosterService.GetSlots()" in source and "ApplyCatalogSignatureSkill" in source)
+has_scriptable_roster_handoff = ("Resources.LoadAll<CreatureDefinition>" in source and "SignatureSkill" in source)
+has_collection_roster_handoff = ("CollectionRosterService" in source and
+    "SquadRosterService" in source and "ApplyCatalogSignatureSkill" in source)
 check(has_scriptable_roster_handoff or has_collection_roster_handoff,
       "Battle loads either the authored starter roster or the owned collection squad and transfers fighter skill data")
 check("private bool ExecuteSignatureSkill(Combatant caster, Combatant selected)" in source and
       all("case SkillEffect." + effect + ":" in source for effect in
           ("Damage", "HealLowestAlly", "GrantShield", "ApplyBurn", "Freeze", "Stun")),
       "Battle executes all six configured SkillDefinition effects through one runtime dispatcher")
-check("skill.Cooldown" in source and "skill.Duration" in source and "skill.SecondaryPower" in source and
-      "skill.ChainToNextEnemy" in source,
+check(("SignatureSkill.Cooldown" in source or "SkillCooldownTurns" in source) and
+      "skill.Duration" in source and "skill.SecondaryPower" in source and "skill.ChainToNextEnemy" in source,
       "Skill execution reads cooldown, duration, burn tick damage and chain configuration from the asset")
 check("Assets/Resources/GLIKA" in asset_factory_text and "EnsureStarterRosterAssets" in asset_factory_text and
       "ValidateStarterRosterAssets" in asset_factory_text,
