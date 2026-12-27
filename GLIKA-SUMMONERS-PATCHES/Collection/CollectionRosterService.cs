@@ -247,9 +247,10 @@ namespace Glika.Summoners
         public static bool IsSquadValid()
         {
             EnsureLoaded();
-            return data.SquadSlots.Count(x => !string.IsNullOrEmpty(x)) > 0 &&
-                data.SquadSlots.Where(x => !string.IsNullOrEmpty(x)).Distinct().Count() ==
-                data.SquadSlots.Count(x => !string.IsNullOrEmpty(x));
+            var assigned = data.SquadSlots.Where(x => !string.IsNullOrEmpty(x)).ToArray();
+            if (assigned.Length == 0 || assigned.Distinct().Count() != assigned.Length) return false;
+            return assigned.All(id => data.Creatures.Any(creature =>
+                creature != null && creature.InstanceId == id));
         }
 
         private static void EnsureLoaded()
