@@ -115,6 +115,19 @@ require("public void SelectAlly(int lane)" in battle and "battle.SelectAlly(lane
 require('action == "attack" && (target == null || target.IsAlly)' in battle,
         "Normal attacks are not protected from friendly fire")
 
+# B1b. Duplicate collection copies must keep their own health state.
+require("HasHealthSnapshot" in collection and "HealthPermille" in collection,
+        "Collection entries do not persist a per-instance health snapshot")
+require("public static int GetHealthPermille(string instanceId)" in collection and
+        "public static bool SaveSquadHealth(string[] instanceIds" in collection,
+        "CollectionRosterService is missing per-instance health load/save methods")
+require("InstanceId=spec.InstanceId" in generator and
+        "instance.Level, instance.CreatureId, instance.InstanceId" in generator,
+        "The generated battle runtime does not carry collection InstanceId into Combatant")
+require("CollectionRosterService.GetHealthPermille(spec.InstanceId)" in generator and
+        "CollectionRosterService.SaveSquadHealth" in generator,
+        "The generated battle runtime does not load and save health per collection instance")
+
 # B2. Ensure the disposable build corrects known starter ScriptableObject mismatches.
 for marker, label in (
     ("SkillEffect.ApplyBurn, 48, 3, 3", "IGNIS burn duration normalization"),
@@ -229,7 +242,7 @@ if not {"Burn", "Freeze", "Stun"}.issubset(set(effect_counts)):
     warnings.append("The JSON catalog does not yet contain Burn/Freeze/Stun skills; those effects remain only in the legacy starter path")
 if any(factory_skills.get(k) and factory_skills[k][2:5] != legacy_expected[k][1:] for k in legacy_expected):
     warnings.append("Legacy ScriptableObject skill factory values differ from the current hard-coded starter skill contract")
-warnings.append("Health persistence is keyed by CreatureId, so duplicate copies of the same creature currently share health")
+# Summoned squad health is stored per InstanceId; legacy starter fallback remains keyed by stable CreatureId.
 
 print("GLIKA fighter-to-battle audit")
 print(f"Legacy starter stats parsed: {len(roster)}; starter skill definitions parsed: {len(factory_skills)}")
