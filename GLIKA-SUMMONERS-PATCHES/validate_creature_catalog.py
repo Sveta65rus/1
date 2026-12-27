@@ -261,6 +261,8 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
         "var owned = CollectionRosterService.GetAll();",
         "var squadSlots = SquadRosterService.GetSlots();",
         "owned.FirstOrDefault(x => x.InstanceId == instanceId)",
+        "assigned.All(id => data.Creatures.Any(creature",
+        "slots.Any(id => !string.IsNullOrEmpty(id) && !ownedIds.Contains(id))",
         "SummonService.TryGetCreatureStats(instance.CreatureId",
         "SummonService.TryGetCreatureSkillData(instance.CreatureId",
         "new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed",
