@@ -198,7 +198,8 @@ namespace Glika.Summoners
             var eligible = new List<SummonCreatureRecord>();
             foreach (SummonCreatureRecord creature in catalog.creatures)
                 if (creature != null && (creature.rarity == "Rare" ||
-                    creature.rarity == "Epic" || creature.rarity == "Legendary"))
+                    creature.rarity == "Epic" || creature.rarity == "Legendary") &&
+                    !CampaignProgress.HasOwnedCreature(creature.id))
                     eligible.Add(creature);
 
             if (eligible.Count == 0)
@@ -221,15 +222,24 @@ namespace Glika.Summoners
         public static bool TryClaimBasicSummonReward(out SummonResult result, out string error)
         {
             result = null;
-            if (!TrySummonBasic(out SummonResult rolled, out error)) return false;
-            if (!CampaignProgress.TryGrantSummonReward(rolled.CreatureId, rolled.Rarity))
+            // Duplicate protection: keep the configured rarity roll, but retry a bounded
+            // number of times when the chosen creature is already in the collection.
+            const int maxAttempts = 64;
+            for (int attempt = 0; attempt < maxAttempts; attempt++)
             {
-                error = "Summon result was not added: creature is already owned or save failed. No automatic reroll was performed.";
-                return false;
+                if (!TrySummonBasic(out SummonResult rolled, out error)) return false;
+                if (CampaignProgress.HasOwnedCreature(rolled.CreatureId)) continue;
+                if (!CampaignProgress.TryGrantSummonReward(rolled.CreatureId, rolled.Rarity))
+                {
+                    error = "Summon result could not be saved. No duplicate was added.";
+                    return false;
+                }
+                result = rolled;
+                error = null;
+                return true;
             }
-            result = rolled;
-            error = null;
-            return true;
+            error = "No unowned creature was found after 64 summon rolls. Collection may be complete.";
+            return false;
         }
 
         private static SummonResult BuildResult(SummonCreatureRecord selected, string scrollId, int roll, int poolSize)
