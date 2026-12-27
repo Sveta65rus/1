@@ -507,10 +507,6 @@ battle = battle.replace(
     "if (collectionText != null) collectionText.gameObject.SetActive(false);\n            if (collectionCloseButton != null) collectionCloseButton.gameObject.SetActive(false);",
     "if (collectionText != null) collectionText.gameObject.SetActive(false);\n            if (rosterPanel != null) rosterPanel.SetVisible(false);\n            if (collectionCloseButton != null) collectionCloseButton.gameObject.SetActive(false);", 1)
 battle = battle.replace(
-    "bool defeated = enemies.Any(x=>x.Alive);\\n                battleOver=true;",
-    "bool defeated = enemies.Any(x=>x.Alive);\\n                battleOver=true;\\n                bool healthSaved = CollectionRosterService.SaveSquadHealth(allies.Select(x => x.InstanceId).ToArray(), allies.Select(x => x.Hp).ToArray(), allies.Select(x => x.MaxHp).ToArray());\\n                if (!healthSaved) Debug.LogWarning(\\\"[GLIKA] Could not persist per-instance squad health.\\\");", 1)
-
-battle = battle.replace(
     "if (!CampaignProgress.Current.StarterRareRewardClaimed)",
     "if (!CollectionRosterService.StarterRewardClaimed)", 1)
 battle = battle.replace(
@@ -688,7 +684,7 @@ battle = battle.replace(
 
 battle = battle.replace(
     "bool saved = currentStage != null && CampaignProgress.RecordVictory(\n                        currentStage.StageNumber, currentStage.GoldReward, currentStage.ExperienceReward,\n                        partyIds, partyHp, partyMaxHp);",
-    "bool saved = currentStage != null && CampaignProgress.RecordVictory(\n                        currentStage.StageNumber, currentStage.GoldReward, currentStage.ExperienceReward,\n                        partyIds, partyHp, partyMaxHp);\n                    if (saved && firstClear) CollectionRosterService.GrantSquadExperience(currentStage.ExperienceReward);", 1)
+    "bool healthSaved = CollectionRosterService.SaveSquadHealth(\n                        allies.Select(x => x.InstanceId).ToArray(), allies.Select(x => x.Hp).ToArray(), allies.Select(x => x.MaxHp).ToArray());\n                    if (!healthSaved) Debug.LogWarning(\"[GLIKA] Could not persist per-instance squad health.\");\n                    bool saved = currentStage != null && CampaignProgress.RecordVictory(\n                        currentStage.StageNumber, currentStage.GoldReward, currentStage.ExperienceReward,\n                        partyIds, partyHp, partyMaxHp);\n                    if (saved && firstClear) CollectionRosterService.GrantSquadExperience(currentStage.ExperienceReward);", 1)
 start_marker = '            WriteLog("CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING.");'
 starter_startup = """            string startupMessage = "CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING.";
             if (!CollectionRosterService.StarterRewardClaimed)
