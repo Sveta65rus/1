@@ -586,7 +586,7 @@ battle = battle.replace(
 
 battle = battle.replace(
     "        private void ApplyPlayerControl(Combatant target, bool freeze, int duration = 1)",
-    r"""        private bool ApplyCatalogSignatureSkill(Combatant caster, Combatant selected)
+    r'''        private bool ApplyCatalogSignatureSkill(Combatant caster, Combatant selected)
         {
             string effect=(caster.SkillEffect ?? "Damage").Trim().ToLowerInvariant();
             string targetRule=(caster.SkillTargetRule ?? "EnemySingle").Trim();
@@ -651,7 +651,7 @@ battle = battle.replace(
             return true;
         }
 
-        private void ApplyPlayerControl(Combatant target, bool freeze, int duration = 1)""",
+        private void ApplyPlayerControl(Combatant target, bool freeze, int duration = 1)''',
     1)
 
 battle = battle.replace(
