@@ -13,7 +13,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parent
 CATALOG_PATH = ROOT / "Data" / "CreatureCatalog.v1.json"
 ODDS_PATH = ROOT / "Data" / "SummonProbabilities.v1.json"
 RARITY_CODES = {
