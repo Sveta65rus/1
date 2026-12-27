@@ -148,9 +148,9 @@ replace_once(
     "cycle target action",
 )
 
-replace_once(
-    """        private void OnMouseDown(){if(!isAlly&&battle!=null)battle.SelectEnemy(lane);}""",
-    """        public void OnPointerClick(PointerEventData eventData)
+legacy_target_click = """        private void OnMouseDown(){if(!isAlly&&battle!=null)battle.SelectEnemy(lane);}"""
+ally_target_click = """        private void OnMouseDown(){if(battle==null)return;if(isAlly)battle.SelectAlly(lane);else battle.SelectEnemy(lane);}"""
+pointer_target_click = """        public void OnPointerClick(PointerEventData eventData)
         {
             SelectTarget();
         }
@@ -163,11 +163,16 @@ replace_once(
 
         private void SelectTarget()
         {
-            if (!isAlly && battle != null)
-                battle.SelectEnemy(lane);
-        }""",
-    "pointer-based target selection",
-)
+            if (battle == null) return;
+            if (isAlly) battle.SelectAlly(lane);
+            else battle.SelectEnemy(lane);
+        }"""
+if legacy_target_click in source:
+    source = source.replace(legacy_target_click, pointer_target_click, 1)
+elif ally_target_click in source:
+    source = source.replace(ally_target_click, pointer_target_click, 1)
+elif pointer_target_click not in source:
+    raise SystemExit("pointer-based target selection: no known TargetClick implementation found")
 replace_once(
     "    public sealed class TargetClick : MonoBehaviour",
     "    public sealed class TargetClick : MonoBehaviour, IPointerClickHandler",
