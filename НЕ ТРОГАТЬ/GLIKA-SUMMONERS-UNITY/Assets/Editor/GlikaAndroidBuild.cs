@@ -47,6 +47,9 @@ namespace Glika.Summoners.Editor
             };
 
             Debug.Log("[GLIKA] Starting Android ARM64 IL2CPP build: " + output);
+            GlikaSummonersAssetFactory.EnsureStarterRosterAssets();
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
             BuildReport report = BuildPipeline.BuildPlayer(options);
             if (report.summary.result != BuildResult.Succeeded)
                 throw new BuildFailedException("GLIKA Android build failed: " + report.summary.result +
