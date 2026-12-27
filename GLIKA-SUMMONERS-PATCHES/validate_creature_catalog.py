@@ -267,7 +267,7 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
         "instance.Level",
         "allies.Add(CreateCombatant(spec, true, allyIndex++));",
         "private bool ApplyCatalogSignatureSkill(Combatant caster, Combatant target)",
-        'if(effect=="heal")', 'if(effect=="shield")', 'if(effect=="buff")',
+        'if(effect==\\"heal\\")', 'if(effect==\\"shield\\")', 'if(effect==\\"buff\\")',
         "DealDamage(caster,target,damage",
         "active.Cooldown=Mathf.Max(1,active.SkillCooldownTurns)",
     ):
@@ -278,7 +278,7 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
             "Legacy starter roster fallback is missing when no custom squad is assigned")
     require("OrderBy(x=>(float)x.Hp/x.MaxHp)" in runtime_source,
             "Heal must select the living ally with the lowest HP ratio")
-    require('targetRule == "SelfOrAlly"' in runtime_source,
+    require('targetRule == \\"SelfOrAlly\\"' in runtime_source,
             "Shield/Buff must not apply to enemy targets")
 
 def main() -> int:
