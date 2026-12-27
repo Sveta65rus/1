@@ -320,6 +320,55 @@ namespace Glika.Summoners
             return string.Empty;
         }
 
+        public static string GetCreatureName(string creatureId)
+        {
+            string error;
+            if (!EnsureLoaded(out error) || string.IsNullOrEmpty(creatureId)) return creatureId ?? string.Empty;
+            foreach (SummonCreatureRecord creature in catalog.creatures)
+                if (creature != null && creature.id == creatureId) return creature.name ?? creatureId;
+            return creatureId;
+        }
+
+        public static string GetCreatureRarity(string creatureId)
+        {
+            string error;
+            if (!EnsureLoaded(out error) || string.IsNullOrEmpty(creatureId)) return string.Empty;
+            foreach (SummonCreatureRecord creature in catalog.creatures)
+                if (creature != null && creature.id == creatureId) return creature.rarity ?? string.Empty;
+            return string.Empty;
+        }
+
+        public static bool TryGetCreatureStats(string creatureId, out int hp, out int attack, out int defense, out int speed, out string element)
+        {
+            hp=attack=defense=speed=0; element=string.Empty;
+            string error;
+            if (!EnsureLoaded(out error) || string.IsNullOrEmpty(creatureId)) return false;
+            foreach (SummonCreatureRecord creature in catalog.creatures)
+            {
+                if (creature == null || creature.id != creatureId || creature.stats == null) continue;
+                hp=creature.stats.hp; attack=creature.stats.attack; defense=creature.stats.defense;
+                speed=creature.stats.speed; element=creature.element ?? string.Empty;
+                return hp>0 && attack>0 && defense>0 && speed>0;
+            }
+            return false;
+        }
+
+        public static string GetCreatureCardSummary(string creatureId)
+        {
+            string error;
+            if (!EnsureLoaded(out error)) return "CARD DATA UNAVAILABLE: "+error;
+            foreach (SummonCreatureRecord creature in catalog.creatures)
+            {
+                if (creature == null || creature.id != creatureId) continue;
+                var stats=creature.stats; var skill=creature.signatureSkill;
+                return creature.name+"  //  "+creature.rarity+"\\nFACTION: "+creature.faction+"   CLASS: "+creature.@class+
+                    "   ELEMENT: "+creature.element+"\\nHP: "+stats.hp+"   ATK: "+stats.attack+"   DEF: "+stats.defense+"   SPD: "+stats.speed+
+                    "\\n\\nSIGNATURE: "+skill.name+"\\n"+skill.effect+"  |  POWER "+skill.power+"  |  COOLDOWN "+skill.cooldownTurns+
+                    "\\nTARGET: "+skill.targetRule+"\\n\\n"+creature.lore;
+            }
+            return "UNKNOWN CREATURE: "+creatureId;
+        }
+
         private static string ResolveRarity(SummonRarityWeights weights, int roll)
         {
             int total = weights.Common + weights.Uncommon + weights.Rare +
@@ -409,6 +458,14 @@ battle_path = PROJECT / "Assets" / "_Project" / "Scripts" / "Battle" / "BattlePr
 if not battle_path.is_file():
     raise SystemExit("BattlePrototype.cs missing from disposable Unity copy")
 battle = battle_path.read_text(encoding="utf-8")
+battle = battle.replace("private Text collectionText, stageInfoText;", "private Text collectionText, stageInfoText;\\n        private CollectionRosterPanel rosterPanel;", 1)
+battle = battle.replace("collectionCloseButton.gameObject.SetActive(false);\\n            for (int i=0;i<EquipmentCatalog.Items.Count;i++)", "collectionCloseButton.gameObject.SetActive(false);\\n            rosterPanel = gameObject.AddComponent<CollectionRosterPanel>();\\n            rosterPanel.Initialize(safeAreaRoot, ToggleCollection);\\n            for (int i=0;i<EquipmentCatalog.Items.Count;i++)", 1)
+battle = battle.replace("if (collectionText != null) collectionText.gameObject.SetActive(collectionOpen);\\n            if (collectionCloseButton != null)", "if (collectionText != null) collectionText.gameObject.SetActive(false);\\n            if (rosterPanel != null) rosterPanel.SetVisible(collectionOpen);\\n            if (collectionCloseButton != null)", 1)
+battle = battle.replace("if (!CampaignProgress.Current.StarterRareRewardClaimed)", "if (!CollectionRosterService.StarterRewardClaimed)", 1)
+battle = battle.replace("if (collectionText != null) collectionText.gameObject.SetActive(false);\\n            if (collectionCloseButton != null) collectionCloseButton.gameObject.SetActive(false);", "if (collectionText != null) collectionText.gameObject.SetActive(false);\\n            if (rosterPanel != null) rosterPanel.SetVisible(false);\\n            if (collectionCloseButton != null) collectionCloseButton.gameObject.SetActive(false);", 1)
+old_build_combatants = \"\"\"        private void BuildCombatants()\n        {\n            for (int i = 0; i < PlayerRoster.Length; i++)\n                allies.Add(CreateCombatant(PlayerRoster[i], true, i));\n\n            string[] enemyIds = currentStage != null ? currentStage.EnemyIds : new[] { \\\"CINDER\\\", \\\"MOSS\\\", \\\"BASALT\\\", \\\"GLACIER\\\", \\\"SPARK\\\" };\n            for (int i = 0; i < enemyIds.Length; i++)\n            {\n                var enemySpec = EnemyRoster.FirstOrDefault(x => x.Name == enemyIds[i]);\n                if (enemySpec != null)\n                    enemies.Add(CreateCombatant(enemySpec, false, i));\n            }\n        }\n\"\"\"
+new_build_combatants = \"\"\"        private void BuildCombatants()\n        {\n            var owned = CollectionRosterService.GetAll();\n            var squadSlots = SquadRosterService.GetSlots();\n            int allyIndex = 0;\n            foreach (string instanceId in squadSlots)\n            {\n                if (string.IsNullOrEmpty(instanceId)) continue;\n                var instance = owned.FirstOrDefault(x => x.InstanceId == instanceId);\n                if (instance == null) continue;\n                if (!SummonService.TryGetCreatureStats(instance.CreatureId, out int hp, out int attack, out int defense, out int speed, out string element)) continue;\n                string name = SummonService.GetCreatureName(instance.CreatureId);\n                var spec = new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed, SummonedElementColor(element));\n                allies.Add(CreateCombatant(spec, true, allyIndex++));\n            }\n            if (allyIndex == 0)\n                for (int i = 0; i < PlayerRoster.Length; i++) allies.Add(CreateCombatant(PlayerRoster[i], true, i));\n\n            string[] enemyIds = currentStage != null ? currentStage.EnemyIds : new[] { \\\"CINDER\\\", \\\"MOSS\\\", \\\"BASALT\\\", \\\"GLACIER\\\", \\\"SPARK\\\" };\n            for (int i = 0; i < enemyIds.Length; i++)\n            {\n                var enemySpec = EnemyRoster.FirstOrDefault(x => x.Name == enemyIds[i]);\n                if (enemySpec != null) enemies.Add(CreateCombatant(enemySpec, false, i));\n            }\n        }\n\n        private Color SummonedElementColor(string element)\n        {\n            switch ((element ?? string.Empty).ToUpperInvariant())\n            {\n                case \\\"FIRE\\\": return new Color(1f,.30f,.12f);\n                case \\\"NATURE\\\": return new Color(.25f,.82f,.38f);\n                case \\\"EARTH\\\": return new Color(.66f,.48f,.28f);\n                case \\\"ICE\\\": return new Color(.32f,.78f,1f);\n                case \\\"ELECTRIC\\\": return new Color(1f,.86f,.22f);\n                default: return new Color(.55f,.65f,.7f);\n            }\n        }\n\"\"\"
+battle = battle.replace(old_build_combatants, new_build_combatants, 1)
 start_marker = '            WriteLog("CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING.");'
 starter_startup = """            string startupMessage = "CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING.";
             if (!CampaignProgress.Current.StarterRareRewardClaimed)
@@ -786,5 +843,16 @@ namespace Glika.Summoners
 '''
 collection_target = RUNTIME_DIR / "CollectionRosterService.cs"
 collection_target.write_text(collection_source, encoding="utf-8")
+
+# Three focused implementation folders: collection data, squad rules, and the collection UI.
+collection_module = PATCH_DIR / "Collection" / "CollectionRosterService.cs"
+squad_module = PATCH_DIR / "Squad" / "SquadRosterService.cs"
+ui_module = PATCH_DIR / "UI" / "CollectionRosterPanel.cs"
+for module in (collection_module, squad_module, ui_module):
+    if not module.is_file():
+        raise SystemExit("Missing collection/squad module: " + str(module))
+shutil.copyfile(collection_module, RUNTIME_DIR / "CollectionRosterService.cs")
+shutil.copyfile(squad_module, RUNTIME_DIR / "SquadRosterService.cs")
+shutil.copyfile(ui_module, RUNTIME_DIR / "CollectionRosterPanel.cs")
 
 print("Generated summon, persistent collection and squad runtime services.")
