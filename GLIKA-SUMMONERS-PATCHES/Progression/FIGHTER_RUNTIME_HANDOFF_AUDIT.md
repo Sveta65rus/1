@@ -191,3 +191,17 @@ This section supersedes earlier checklist wording where later implementation not
 - No Unity Editor compile, Play Mode battle test, Android build or device test is claimed.
 
 **Build policy:** keep Android APK generation skipped unless the user explicitly authorizes it. Do not edit `main`.
+
+
+## Direct-source Buff duration correction — 2026-12-28
+
+The direct Unity starter-skill path now includes `SkillEffect.Buff` and applies an attack bonus to the caster or selected living ally. A follow-up timing review found that decrementing `BuffTurns` at the start of the affected fighter's turn could expire a one-turn buff before that fighter could act.
+
+The direct source now records `BuffAppliedAtTurn` and consumes duration in `EndTurn()`, after the affected fighter has completed a turn later than the application turn. This means a self-applied buff is not consumed by the casting action, a selected ally receives the full configured number of their own turns, and replacing an existing buff removes its previous bonus before applying the replacement. The validator explicitly checks this ordering.
+
+- Source branch: `feature/summoners-gameplay-hardening`
+- Fix commit: `b93343e105b03c51a3950e7b9d7f301c9dc44f93`
+- Validator commit: `05f9f687baad34fe8ba3fdbcd7bd66ad2cee79a0`
+- GitHub Actions run `52130901570`: static validation **passed**; Android ARM64 and Windows player jobs **skipped**; no artifacts produced.
+
+This remains static source validation, not a Unity Editor compile, Play Mode test or device test. No APK was built.
