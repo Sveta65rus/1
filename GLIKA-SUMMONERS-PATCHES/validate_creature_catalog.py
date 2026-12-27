@@ -237,7 +237,7 @@ def main() -> int:
         for required in (
             "InstanceId", "ClaimedRewardIds", "LegacyCampaignImported", "Shards",
             "GetFiltered", "duplicatesOnly", "newOnly", "CollectionSort.Level",
-            "CollectionSort.Power", "ImportLegacyCampaignCollection", ".bak",
+            "CollectionSort.Power", "ImportLegacyCampaignCollection", ".bak", "GetViewSettings", "SetViewSettings",
             "SetFavorite", "MarkViewed", "SetSquadSlot", "SwapSquadSlots", "GrantExperience", "GrantSquadExperience", "GetExperienceToNextLevel"
         ):
             require(required in collection_source, f"Collection module is missing {required}")
@@ -251,7 +251,8 @@ def main() -> int:
             require(required in ui_source, f"Collection UI is missing {required}")
         for required in (
             "CollectionRosterPanel", "rosterPanel.Initialize", "SquadRosterService.GetSlots",
-            "TryGetCreatureStats", "SummonedElementColor", "CollectionRosterService.StarterRewardClaimed", "GrantSquadExperience"
+            "TryGetCreatureStats", "TryGetCreatureSkillData", "ApplyCatalogSignatureSkill", "SkillEffect",
+            "SummonedElementColor", "CollectionRosterService.StarterRewardClaimed", "GrantSquadExperience"
         ):
             require(required in runtime_source, f"Runtime integration is missing {required}")
     except ValidationError as exc:
