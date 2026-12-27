@@ -513,22 +513,21 @@ battle = battle.replace(
     "public readonly string Name, Element;",
     "public readonly string Name, Element, CreatureId, SkillName, SkillEffect, SkillTargetRule;\n            public readonly float SkillPower;\n            public readonly int SkillCooldownTurns;\n            public readonly int Level;", 1)
 battle = battle.replace(
-    "public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color)\n            { Name=name; Element=element; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; }",
-    "public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color, string skillName=null, string skillEffect=null, float skillPower=1f, int skillCooldown=3, string skillTargetRule=null, int level=1, string creatureId=null)\n            { Name=name; Element=element; CreatureId=string.IsNullOrEmpty(creatureId)?name:creatureId; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; SkillName=skillName; SkillEffect=skillEffect; SkillPower=skillPower; SkillCooldownTurns=skillCooldown; SkillTargetRule=skillTargetRule; Level=Mathf.Max(1,level); }", 1)
+    "public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color, CreatureDefinition definition = null)\n            { Name=name; Element=element; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; Definition=definition; }",
+    "public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color, string skillName=null, string skillEffect=null, float skillPower=1f, int skillCooldown=3, string skillTargetRule=null, int level=1, string creatureId=null, CreatureDefinition definition=null)\n            { Name=name; Element=element; CreatureId=string.IsNullOrEmpty(creatureId)?name:creatureId; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; SkillName=skillName; SkillEffect=skillEffect; SkillPower=skillPower; SkillCooldownTurns=skillCooldown; SkillTargetRule=skillTargetRule; Level=Mathf.Max(1,level); Definition=definition; }", 1)
 battle = battle.replace(
     "int creatureLevel = ally ? CampaignProgress.GetCreatureLevel(spec.Name) : 1;",
     "int creatureLevel = ally ? Mathf.Max(spec.Level, CampaignProgress.GetCreatureLevel(spec.CreatureId ?? spec.Name)) : 1;", 1)
 battle = battle.replace(
-    "public string Name, Element;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown,",
-    "public string Name, Element, CreatureId, SkillName, SkillEffect, SkillTargetRule;\n            public float SkillPower;\n            public int SkillCooldownTurns, BuffTurns, BuffAttackBonus;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown,", 1)
+    "public string Name, Element;\n            public SkillDefinition SignatureSkill;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown,",
+    "public string Name, Element, CreatureId, SkillName, SkillEffect, SkillTargetRule;\n            public SkillDefinition SignatureSkill;\n            public float SkillPower;\n            public int SkillCooldownTurns, BuffTurns, BuffAttackBonus;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown,", 1)
 battle = battle.replace(
-    "Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),IsAlly=ally,IsBoss=isBoss,Lane=lane};",
-    "Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),CreatureId=spec.CreatureId,SkillName=spec.SkillName,SkillEffect=spec.SkillEffect,SkillPower=spec.SkillPower,SkillCooldownTurns=spec.SkillCooldownTurns,SkillTargetRule=spec.SkillTargetRule,IsAlly=ally,IsBoss=isBoss,Lane=lane};", 1)
+    "Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),SignatureSkill=ally && spec.Definition != null ? spec.Definition.SignatureSkill : null,IsAlly=ally,IsBoss=isBoss,Lane=lane};",
+    "Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),CreatureId=spec.CreatureId,SkillName=spec.SkillName,SkillEffect=spec.SkillEffect,SkillPower=spec.SkillPower,SkillCooldownTurns=spec.SkillCooldownTurns,SkillTargetRule=spec.SkillTargetRule,SignatureSkill=ally && spec.Definition != null ? spec.Definition.SignatureSkill : null,IsAlly=ally,IsBoss=isBoss,Lane=lane};", 1)
 battle = battle.replace(
     "else if(action==\"skill\")\n            {",
     "else if(action==\"skill\" && !string.IsNullOrEmpty(active.SkillEffect))\n            {\n                if (!ApplyCatalogSignatureSkill(active, target)) { RefreshHud(); return; }\n                active.Cooldown=Mathf.Max(1,active.SkillCooldownTurns);\n            }\n            else if(action==\"skill\")\n            {", 1)
-battle = battle.replace(
-    """        public void SelectEnemy(int lane)
+select_enemy_block = """        public void SelectEnemy(int lane)
         {
             if(!battleStarted||battleOver||paused||enemyTurnPending||active==null||!active.IsAlly)return;
             ClearTargetSelection();
@@ -539,19 +538,8 @@ battle = battle.replace(
                 RefreshHud();WriteLog("Target selected: "+selectedTarget.Name+".");
             }
         }
-""",
-    """        public void SelectEnemy(int lane)
-        {
-            if(!battleStarted||battleOver||paused||enemyTurnPending||active==null||!active.IsAlly)return;
-            ClearTargetSelection();
-            selectedTarget=enemies.FirstOrDefault(x=>x.Lane==lane&&x.Alive);
-            if(selectedTarget!=null)
-            {
-                if(targetMarkers.TryGetValue(selectedTarget,out var marker))marker.SetActive(true);
-                RefreshHud();WriteLog("Target selected: "+selectedTarget.Name+".");
-            }
-        }
-        public void SelectAlly(int lane)
+"""
+select_enemy_with_ally = select_enemy_block + """        public void SelectAlly(int lane)
         {
             if(!battleStarted||battleOver||paused||enemyTurnPending||active==null||!active.IsAlly)return;
             ClearTargetSelection();
@@ -561,16 +549,25 @@ battle = battle.replace(
                 RefreshHud();WriteLog("Ally selected: "+selectedTarget.Name+".");
             }
         }
-""", 1)
-battle = battle.replace(
-    "var target=selectedTarget!=null&&selectedTarget.Alive?selectedTarget:enemies.FirstOrDefault(x=>x.Alive);",
-    "var target=selectedTarget!=null&&selectedTarget.Alive?selectedTarget:enemies.FirstOrDefault(x=>x.Alive);\n            if(action==\"attack\" && (target==null || target.IsAlly)) target=enemies.FirstOrDefault(x=>x.Alive);", 1)
+"""
+if "public void SelectAlly(int lane)" not in battle:
+    if select_enemy_block not in battle:
+        raise SystemExit("BattlePrototype enemy target selection block is missing")
+    battle = battle.replace(select_enemy_block, select_enemy_with_ally, 1)
+
+attack_target_line = "var target=selectedTarget!=null&&selectedTarget.Alive?selectedTarget:enemies.FirstOrDefault(x=>x.Alive);"
+friendly_fire_guard = 'if (action == "attack" && (target == null || target.IsAlly))'
+friendly_fire_guard_compact = 'if(action=="attack" && (target==null || target.IsAlly))'
+if friendly_fire_guard not in battle and friendly_fire_guard_compact not in battle:
+    if attack_target_line not in battle:
+        raise SystemExit("BattlePrototype player target resolution line is missing")
+    battle = battle.replace(attack_target_line, attack_target_line + '\n            if(action=="attack" && (target==null || target.IsAlly)) target=enemies.FirstOrDefault(x=>x.Alive);', 1)
 battle = battle.replace(
     "private void OnMouseDown(){if(!isAlly&&battle!=null)battle.SelectEnemy(lane);}",
     "private void OnMouseDown(){if(battle==null)return;if(isAlly)battle.SelectAlly(lane);else battle.SelectEnemy(lane);}", 1)
 
 battle = battle.replace(
-    "        private void ApplyPlayerControl(Combatant target, bool freeze)",
+    "        private void ApplyPlayerControl(Combatant target, bool freeze, int duration = 1)",
     "        private bool ApplyCatalogSignatureSkill(Combatant caster, Combatant target)\n        {\n            string effect=(caster.SkillEffect ?? \"Damage\").Trim().ToLowerInvariant();\n            string targetRule=(caster.SkillTargetRule ?? \"EnemySingle\").Trim();\n            float scale=Mathf.Max(.05f,caster.SkillPower);\n            if(effect==\"heal\")\n            {\n                var wounded=allies.Where(x=>x.Alive && x.Hp<x.MaxHp).OrderBy(x=>(float)x.Hp/x.MaxHp).FirstOrDefault();\n                if(wounded==null){WriteLog(caster.SkillName+\" — ALL ALLIES ARE HEALTHY.\");return false;}\n                int restored=Mathf.Min(wounded.MaxHp-wounded.Hp,Mathf.Max(1,Mathf.RoundToInt(wounded.MaxHp*scale)));\n                wounded.Hp+=restored; UpdateHealthBar(wounded);\n                if(visuals.ContainsKey(wounded)) SpawnRecoveryNumber(visuals[wounded].transform.position+Vector3.up*1.8f,\"+\"+restored+\" HP\",new Color(.3f,1f,.48f));\n                WriteLog(caster.Name+\" uses \"+caster.SkillName+\" — \"+wounded.Name+\" restores \"+restored+\" HP.\"); return true;\n            }\n            Combatant allyTarget = targetRule == \"SelfOrAlly\" && target!=null && target.Alive && target.IsAlly ? target : caster;\n            if(effect==\"shield\")\n            {\n                int cap=Mathf.Max(1,allyTarget.MaxHp/2); int before=allyTarget.Shield;\n                allyTarget.Shield=Mathf.Min(cap,allyTarget.Shield+Mathf.Max(1,Mathf.RoundToInt(allyTarget.MaxHp*scale)));\n                if(allyTarget.Shield==before){WriteLog(caster.SkillName+\" — SHIELD IS ALREADY FULL.\");return false;}\n                WriteLog(caster.Name+\" uses \"+caster.SkillName+\" — \"+allyTarget.Name+\" gains \"+(allyTarget.Shield-before)+\" SHIELD.\"); return true;\n            }\n            if(effect==\"buff\")\n            {\n                int bonus=Mathf.Max(1,Mathf.RoundToInt(allyTarget.Attack*scale));\n                if(allyTarget.BuffTurns>0) allyTarget.Attack-=allyTarget.BuffAttackBonus;\n                allyTarget.BuffAttackBonus=bonus; allyTarget.BuffTurns=3; allyTarget.Attack+=bonus;\n                WriteLog(caster.Name+\" uses \"+caster.SkillName+\" — \"+allyTarget.Name+\" gains +\"+bonus+\" ATK for 3 turns.\"); return true;\n            }\n            if(effect!=\"damage\") { WriteLog(caster.SkillName+\" — UNSUPPORTED SKILL EFFECT: \"+caster.SkillEffect); return false; }\n            if(target==null || !target.Alive || target.IsAlly) target=enemies.FirstOrDefault(x=>x.Alive);\n            if(target==null) return false;\n            int damage=Mathf.Max(1,Mathf.RoundToInt(caster.Attack*scale));\n            DealDamage(caster,target,damage,\"uses \"+caster.SkillName+\" on\");\n            return true;\n        }\n\n        private void ApplyPlayerControl(Combatant target, bool freeze)", 1)
 battle = battle.replace(
     "            if (unit.Defending) states.Add(\"GUARD\");",
@@ -579,8 +576,8 @@ battle = battle.replace(
     "            if(active.Cooldown>0)active.Cooldown--;",
     "            if(active.Cooldown>0)active.Cooldown--;\n            if(active.BuffTurns>0 && --active.BuffTurns==0){active.Attack=Mathf.Max(1,active.Attack-active.BuffAttackBonus);active.BuffAttackBonus=0;}", 1)
 battle = battle.replace(
-    "        private string SkillName(string guardian)\n        {\n            switch (guardian)",
-    "        private string SkillName(string guardian)\n        {\n            if(active!=null && active.Name==guardian && !string.IsNullOrEmpty(active.SkillName)) return active.SkillName;\n            switch (guardian)", 1)
+    "        private string SkillName(string guardian)\n        {\n            if (active != null && active.Name == guardian &&\n                active.SignatureSkill != null && !string.IsNullOrEmpty(active.SignatureSkill.DisplayName))\n                return active.SignatureSkill.DisplayName;\n            switch (guardian)",
+    "        private string SkillName(string guardian)\n        {\n            if(active!=null && active.Name==guardian && !string.IsNullOrEmpty(active.SkillName)) return active.SkillName;\n            if (active != null && active.Name == guardian && active.SignatureSkill != null && !string.IsNullOrEmpty(active.SignatureSkill.DisplayName)) return active.SignatureSkill.DisplayName;\n            switch (guardian)", 1)
 
 
 old_build_combatants = """        private void BuildCombatants()
@@ -617,9 +614,31 @@ new_build_combatants = """        private void BuildCombatants()
                 var spec = new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed, SummonedElementColor(element), skillName, skillEffect, skillPower, skillCooldown, skillTarget, instance.Level, instance.CreatureId);
                 allies.Add(CreateCombatant(spec, true, allyIndex++));
             }
-            // Preserve the existing starter roster until a custom squad is formed.
+            // If no collection squad is assigned, use the authored ScriptableObject starter roster.
             if (allyIndex == 0)
-                for (int i = 0; i < PlayerRoster.Length; i++) allies.Add(CreateCombatant(PlayerRoster[i], true, i));
+            {
+                var starterDefinitions = Resources.LoadAll<CreatureDefinition>("GLIKA/Creatures");
+                var starterById = new Dictionary<string, CreatureDefinition>(StringComparer.Ordinal);
+                foreach (var definition in starterDefinitions)
+                    if (definition != null && !string.IsNullOrEmpty(definition.CreatureId) && !starterById.ContainsKey(definition.CreatureId))
+                        starterById.Add(definition.CreatureId, definition);
+                bool hasCompleteStarter = PlayerRoster.All(x => starterById.ContainsKey(x.Name));
+                if (hasCompleteStarter)
+                {
+                    for (int i = 0; i < PlayerRoster.Length; i++)
+                    {
+                        var definition = starterById[PlayerRoster[i].Name];
+                        var starterSpec = new CreatureSpec(definition.DisplayName, definition.Element.ToString().ToUpperInvariant(),
+                            definition.MaxHealth, definition.Attack, definition.Defense, definition.Speed, definition.AccentColor,
+                            definition: definition);
+                        allies.Add(CreateCombatant(starterSpec, true, i));
+                    }
+                }
+                else
+                {
+                    for (int i = 0; i < PlayerRoster.Length; i++) allies.Add(CreateCombatant(PlayerRoster[i], true, i));
+                }
+            }
 
             string[] enemyIds = currentStage != null ? currentStage.EnemyIds : new[] { "CINDER", "MOSS", "BASALT", "GLACIER", "SPARK" };
             for (int i = 0; i < enemyIds.Length; i++)
@@ -642,7 +661,14 @@ new_build_combatants = """        private void BuildCombatants()
             }
         }
 """
-battle = battle.replace(old_build_combatants, new_build_combatants, 1)
+if old_build_combatants in battle:
+    battle = battle.replace(old_build_combatants, new_build_combatants, 1)
+else:
+    build_start = battle.find("        private void BuildCombatants()")
+    build_end = battle.find("        private Combatant CreateCombatant", build_start)
+    if build_start < 0 or build_end < 0:
+        raise SystemExit("BattlePrototype BuildCombatants replacement points are missing")
+    battle = battle[:build_start] + new_build_combatants + "\n" + battle[build_end:]
 
 if "string[] partyIds = allies.Select(x => x.Name).ToArray();" not in battle:
     raise SystemExit("BattlePrototype party ID save point missing")
