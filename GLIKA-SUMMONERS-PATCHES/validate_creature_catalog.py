@@ -216,7 +216,7 @@ def main() -> int:
         for required in (
             "SaveVersion = 4", "OwnedCreatureData", "OwnedCreatures",
             "TryGrantStarterRare", "TryGrantSummonReward", "GetOwnedCreatureIds",
-            "loaded.SaveVersion == 3", "loaded.SaveVersion = 4"
+            "CollectionRosterService", "CollectionCreatureInstance", "SquadSlots"
         ):
             require(required in runtime_source, f"Collection save migration is missing {required}")
         for required in (
