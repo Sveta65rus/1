@@ -314,6 +314,9 @@ namespace Glika.Summoners
                 }
                 SummonScrollOdds basic = FindBasicScroll();
                 if (basic == null || basic.rarityWeights == null ||
+                    basic.rarityWeights.Common < 0 || basic.rarityWeights.Uncommon < 0 ||
+                    basic.rarityWeights.Rare < 0 || basic.rarityWeights.Epic < 0 ||
+                    basic.rarityWeights.Legendary < 0 ||
                     basic.rarityWeights.Common + basic.rarityWeights.Uncommon +
                     basic.rarityWeights.Rare + basic.rarityWeights.Epic +
                     basic.rarityWeights.Legendary != RollRange)
