@@ -492,6 +492,104 @@ hit_code = r'''        private IEnumerator AnimateHitReaction(Transform target)
 '''
 s = s[:hit_start] + hit_code + s[hit_end:]
 
+
+# IGNIS signature skill: a distinct forward-moving inferno with curling flame tongues.
+ignis_call_old = '''                    DealDamage(active,target,power,"unleashes "+active.Name+" skill on");'''
+ignis_call_new = '''                    if (active.Name == "IGNIS" &&
+                        visuals.TryGetValue(active, out var ignisAttacker) &&
+                        visuals.TryGetValue(target, out var ignisVictim))
+                        StartCoroutine(AnimateIgnisFlame(ignisAttacker.transform, ignisVictim.transform));
+                    DealDamage(active,target,power,"unleashes "+active.Name+" skill on");'''
+assert ignis_call_old in s, "IGNIS skill damage call not found"
+s = s.replace(ignis_call_old, ignis_call_new, 1)
+
+ignis_method = r"""
+        private IEnumerator AnimateIgnisFlame(Transform attacker, Transform target)
+        {
+            if (attacker == null || target == null) yield break;
+            var material = Resources.Load<Material>("GLIKA_RuntimeUnlit");
+            if (material == null)
+            {
+                Debug.LogWarning("[GLIKA] IGNIS flame skipped: GLIKA_RuntimeUnlit is missing.");
+                yield break;
+            }
+
+            Vector3 origin = attacker.position + Vector3.up * 1.05f;
+            Vector3 destination = target.position + Vector3.up * .95f;
+            Vector3 direction = (destination - origin).normalized;
+            float distance = Vector3.Distance(origin, destination);
+            if (distance < .25f) yield break;
+
+            Vector3 side = Vector3.Cross(direction, Vector3.up).normalized;
+            if (side.sqrMagnitude < .01f) side = Vector3.right;
+
+            const int flameCount = 5;
+            var flames = new List<Transform>();
+            var offsets = new List<Vector3>();
+            var widths = new List<float>();
+            var colors = new List<Color>();
+
+            for (int i = 0; i < flameCount; i++)
+            {
+                var flame = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                flame.name = i == 0 ? "IGNIS Inferno Core" : "IGNIS Flame Tongue " + i;
+                var collider = flame.GetComponent<Collider>();
+                if (collider != null) Destroy(collider);
+
+                float lane = i == 0 ? 0f : (i % 2 == 0 ? 1f : -1f) * (.10f + (i / 2) * .075f);
+                float height = i == 0 ? 0f : Mathf.Sin(i * 2.1f) * .12f;
+                float width = i == 0 ? .24f : .105f + (i % 2) * .025f;
+                Color flameColor = i == 0
+                    ? new Color(1f, .78f, .24f, 1f)
+                    : (i % 2 == 0 ? new Color(1f, .24f, .035f, 1f) : new Color(1f, .48f, .055f, 1f));
+
+                var renderer = flame.GetComponent<Renderer>();
+                renderer.sharedMaterial = material;
+                var block = new MaterialPropertyBlock();
+                block.SetColor("_BaseColor", flameColor);
+                block.SetColor("_Color", flameColor);
+                block.SetColor("_EmissionColor", flameColor * (i == 0 ? 3.2f : 2.2f));
+                renderer.SetPropertyBlock(block);
+
+                flames.Add(flame.transform);
+                offsets.Add(side * lane + Vector3.up * height);
+                widths.Add(width);
+                colors.Add(flameColor);
+            }
+
+            const float duration = .34f;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float travel = t * t * (3f - 2f * t);
+                for (int i = 0; i < flames.Count; i++)
+                {
+                    if (flames[i] == null) continue;
+                    float flutter = Mathf.Sin(t * 15f + i * 1.7f) * .045f * (1f - t * .45f);
+                    Vector3 lateral = offsets[i] + side * flutter;
+                    Vector3 point = Vector3.Lerp(origin, destination, travel) + lateral * Mathf.Sin(Mathf.PI * t);
+                    flames[i].position = point;
+                    flames[i].rotation = Quaternion.LookRotation(direction, Vector3.up) *
+                        Quaternion.Euler(0f, 0f, Mathf.Sin(t * 12f + i) * 13f);
+                    float taper = Mathf.Lerp(1f, .22f, t);
+                    float pulse = 1f + Mathf.Sin(t * 22f + i * 1.3f) * .13f;
+                    flames[i].localScale = new Vector3(widths[i] * pulse, widths[i] * pulse, .48f * taper);
+                }
+                yield return null;
+            }
+
+            for (int i = 0; i < flames.Count; i++)
+                if (flames[i] != null) Destroy(flames[i].gameObject);
+        }
+
+"""
+method_marker = "        private void ShowStageSelection()";
+assert method_marker in s, "BattlePrototype method insertion point missing"
+if "private IEnumerator AnimateIgnisFlame(" not in s:
+    s = s.replace(method_marker, ignis_method + method_marker, 1)
+
 battle.write_text(s, encoding="utf-8")
 # Add a hard pre-build guard so a missing or shaderless material fails before APK compilation.
 android_build = root / "Assets/Editor/GlikaAndroidBuild.cs"
