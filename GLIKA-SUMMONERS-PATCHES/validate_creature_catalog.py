@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Static validation for the GLIKA: SUMMONERS creature catalog and summon odds.
+
+This validator deliberately accepts a partial draft catalog (currently 30/1000),
+while enforcing the declared batch totals and the eventual 1000-unit target.
+It does not run Unity, modify assets, or perform a game build.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CATALOG_PATH = ROOT / "Data" / "CreatureCatalog.v1.json"
+ODDS_PATH = ROOT / "Data" / "SummonProbabilities.v1.json"
+RARITY_CODES = {
+    "Common": "CMN",
+    "Uncommon": "UNC",
+    "Rare": "RAR",
+    "Epic": "EPC",
+    "Legendary": "LGD",
+}
+EXPECTED_TARGET = {
+    "Common": 500,
+    "Uncommon": 280,
+    "Rare": 150,
+    "Epic": 60,
+    "Legendary": 10,
+}
+EXPECTED_CLASSES = {
+    "Defender", "Warrior", "Ranger", "Mage",
+    "Healer", "Assassin", "Summoner", "Commander",
+}
+EXPECTED_FACTIONS = {
+    "Crownward", "Wildborn", "Stoneforged", "Arcanum", "Umbral",
+}
+EXPECTED_ELEMENTS = {"Fire", "Nature", "Earth", "Ice", "Electric"}
+
+
+class ValidationError(Exception):
+    pass
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise ValidationError(message)
+
+
+def load_json(path: Path) -> dict:
+    require(path.is_file(), f"Missing file: {path}")
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValidationError(f"Invalid JSON in {path}: {exc}") from exc
+    require(isinstance(value, dict), f"Top-level JSON value must be an object: {path}")
+    return value
+
+
+def validate_catalog(data: dict) -> int:
+    require(data.get("schemaVersion") == 1, "Unsupported catalog schemaVersion")
+    require(data.get("catalogId") == "GLIKA_SUMMONERS_CREATURE_CATALOG", "Unexpected catalogId")
+    require(data.get("targetRoster", {}).get("total") == 1000, "Target roster must be 1000")
+    target = data["targetRoster"].get("rarityCounts", {})
+    require(target == EXPECTED_TARGET, f"Target rarity counts mismatch: {target}")
+    require(sum(target.values()) == 1000, "Target rarity counts must sum to 1000")
+
+    enums = data.get("enums", {})
+    for key, expected in (
+        ("rarities", set(RARITY_CODES)),
+        ("classes", EXPECTED_CLASSES),
+        ("factions", EXPECTED_FACTIONS),
+        ("elements", EXPECTED_ELEMENTS),
+    ):
+        values = enums.get(key)
+        require(isinstance(values, list), f"enums.{key} must be an array")
+        require(len(values) == len(set(values)), f"Duplicate value in enums.{key}")
+        require(set(values) == expected, f"Unexpected values in enums.{key}: {values}")
+
+    creatures = data.get("creatures")
+    require(isinstance(creatures, list) and creatures, "creatures must be a non-empty array")
+    creature_ids: set[str] = set()
+    skill_ids: set[str] = set()
+    counts: Counter[str] = Counter()
+
+    for index, creature in enumerate(creatures):
+        label = f"creatures[{index}]"
+        require(isinstance(creature, dict), f"{label} must be an object")
+        cid = creature.get("id")
+        require(isinstance(cid, str), f"{label}.id must be a string")
+        require(re.fullmatch(r"GLK-(CMN|UNC|RAR|EPC|LGD)-\d{3}", cid) is not None,
+                f"{label} has invalid stable ID: {cid}")
+        require(cid not in creature_ids, f"Duplicate creature ID: {cid}")
+        creature_ids.add(cid)
+
+        rarity = creature.get("rarity")
+        require(rarity in RARITY_CODES, f"{cid}: unknown rarity {rarity}")
+        require(cid.startswith(f"GLK-{RARITY_CODES[rarity]}-"),
+                f"{cid}: ID rarity prefix does not match {rarity}")
+        counts[rarity] += 1
+
+        require(isinstance(creature.get("name"), str) and creature["name"].strip(),
+                f"{cid}: missing display name")
+        require(creature.get("faction") in EXPECTED_FACTIONS, f"{cid}: invalid faction")
+        require(creature.get("class") in EXPECTED_CLASSES, f"{cid}: invalid class")
+        require(creature.get("element") in EXPECTED_ELEMENTS, f"{cid}: invalid element")
+
+        stats = creature.get("stats")
+        require(isinstance(stats, dict), f"{cid}: stats must be an object")
+        for stat in ("hp", "attack", "defense", "speed"):
+            value = stats.get(stat)
+            require(type(value) is int and value > 0, f"{cid}: {stat} must be a positive integer")
+
+        skill = creature.get("signatureSkill")
+        require(isinstance(skill, dict), f"{cid}: missing signatureSkill")
+        sid = skill.get("id")
+        require(isinstance(sid, str) and sid.strip(), f"{cid}: missing skill ID")
+        require(sid not in skill_ids, f"Duplicate skill ID: {sid}")
+        skill_ids.add(sid)
+        require(isinstance(skill.get("name"), str) and skill["name"].strip(),
+                f"{cid}: missing skill name")
+        require(isinstance(skill.get("effect"), str) and skill["effect"].strip(),
+                f"{cid}: missing skill effect")
+        require(isinstance(skill.get("targetRule"), str) and skill["targetRule"].strip(),
+                f"{cid}: missing skill targetRule")
+        power = skill.get("power")
+        require(type(power) in (int, float) and power >= 0, f"{cid}: invalid skill power")
+        cooldown = skill.get("cooldownTurns")
+        require(type(cooldown) is int and cooldown >= 0, f"{cid}: invalid cooldownTurns")
+
+    batch = data.get("batchSummary", {})
+    require(batch.get("count") == len(creatures), "batchSummary.count does not match records")
+    require(batch.get("uniqueIds") == len(creature_ids), "batchSummary.uniqueIds mismatch")
+    declared_counts = batch.get("rarityCounts", {})
+    actual_counts = {rarity: counts.get(rarity, 0) for rarity in RARITY_CODES}
+    require(declared_counts == actual_counts,
+            f"batchSummary rarity counts mismatch: declared={declared_counts}, actual={actual_counts}")
+    return len(creatures)
+
+
+def validate_odds(data: dict) -> int:
+    require(data.get("schemaVersion") == 1, "Unsupported summon odds schemaVersion")
+    require(data.get("configId") == "GLIKA_SUMMON_BASIC_SCROLL_ODDS", "Unexpected odds configId")
+    require(data.get("basis") == "basis-points", "Odds basis must be basis-points")
+    total = data.get("probabilityTotal")
+    require(type(total) is int and total == 10000, "probabilityTotal must equal 10000 basis points")
+    scrolls = data.get("scrolls")
+    require(isinstance(scrolls, list) and scrolls, "scrolls must be a non-empty array")
+    scroll_ids: set[str] = set()
+    for scroll in scrolls:
+        require(isinstance(scroll, dict), "Each scroll must be an object")
+        sid = scroll.get("id")
+        require(isinstance(sid, str) and sid.strip(), "Scroll is missing ID")
+        require(sid not in scroll_ids, f"Duplicate scroll ID: {sid}")
+        scroll_ids.add(sid)
+        weights = scroll.get("rarityWeights")
+        require(isinstance(weights, dict), f"{sid}: rarityWeights must be an object")
+        require(set(weights) == set(RARITY_CODES), f"{sid}: rarity keys must cover all five rarities")
+        for rarity, weight in weights.items():
+            require(type(weight) is int and weight >= 0,
+                    f"{sid}: {rarity} weight must be a non-negative integer")
+        require(sum(weights.values()) == total,
+                f"{sid}: rarity weights sum to {sum(weights.values())}, expected {total}")
+    return len(scrolls)
+
+
+def main() -> int:
+    try:
+        catalog = load_json(CATALOG_PATH)
+        odds = load_json(ODDS_PATH)
+        creature_count = validate_catalog(catalog)
+        scroll_count = validate_odds(odds)
+    except ValidationError as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
+        return 1
+    print(
+        f"PASS: catalog records={creature_count}; "
+        f"unique creature/skill IDs; enums and positive stats valid; "
+        f"target roster=1000; scroll configs={scroll_count}; odds sum=10000 bp."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
