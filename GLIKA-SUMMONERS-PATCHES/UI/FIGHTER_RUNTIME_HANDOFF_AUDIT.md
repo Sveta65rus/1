@@ -151,3 +151,14 @@ Skill records now carry `durationTurns`, `secondaryPower`, `chainToNextEnemy` an
 The generator also now patches the ally target ring and the configured freeze/stun duration in the disposable Unity copy. The direct Unity source branch has the corresponding ally marker and duration-log correction.
 
 **Verification boundary:** this is code/data implementation, not proof of in-game behavior. GitHub validation-only workflow runs are queued/pending after the latest generator changes; earlier runs that failed were caused by a malformed Python string-replacement boundary, which was corrected by switching the embedded dispatcher to a raw multiline string. The corrected generator still needs a successful static CI result. GitLab mirror pipelines are running their static validation jobs. No APK, Unity Play Mode result or device test is claimed.
+
+
+## Verification update — static checks only (2026-12-28)
+
+- GitHub `feature/summoners-parallel-1`, run #511: **static validation passed**. Python patch syntax, generated disposable Unity runtime C# syntax, Unity project validation (170 checks), summon catalog/probability validation, and fighter-to-battle handoff audit all passed. Android and Windows jobs were skipped.
+- GitHub `claude/review-fixes`, run #512: **static validation passed** with the same validation stages; Android and Windows jobs were skipped.
+- GitHub `feature/summoners-parallel-2`, run #513: queued at the time of this update; no pass is claimed yet.
+- GitLab `feature/summoners-ui`, `feature/summoners-battle`, and `feature/summoners-progression`: pipelines #95, #96 and #97 all **passed** their static mirror validation job.
+- GitHub direct Unity source branch `feature/summoners-gameplay-hardening`, run #501: static Unity validation **passed**; Android was skipped.
+
+Android APK generation is now explicit opt-in: it runs only for a manual workflow dispatch or a commit marked `[build-apk]`. No APK was built or uploaded. Static checks do not replace Unity Play Mode or real-device testing.
