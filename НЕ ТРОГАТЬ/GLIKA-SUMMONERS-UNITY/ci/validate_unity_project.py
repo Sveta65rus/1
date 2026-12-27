@@ -84,10 +84,12 @@ check(creature_definition_path.is_file() and "SignatureSkill" in creature_defini
 check(skill_definition_path.is_file() and all(token in skill_definition_text for token in
       ("SkillEffect", "SecondaryPower", "ChainToNextEnemy", "ChainDamageRatio", "Cooldown", "Duration")),
       "SkillDefinition exposes primary effect, duration, cooldown and optional secondary/chain behavior")
-check("Resources.LoadAll<CreatureDefinition>(\\"GLIKA/Creatures\\")" in source and
-      "PlayerRoster.All(x => byId.ContainsKey(x.Name))" in source and
-      "definition.SignatureSkill" in source,
-      "Battle loads the complete starter ScriptableObject roster and transfers each signature skill to its combatant")
+has_scriptable_roster_handoff = ('Resources.LoadAll<CreatureDefinition>("GLIKA/Creatures")' in source and
+    "PlayerRoster.All(x => byId.ContainsKey(x.Name))" in source and "definition.SignatureSkill" in source)
+has_collection_roster_handoff = ("CollectionRosterService.GetAll()" in source and
+    "SquadRosterService.GetSlots()" in source and "ApplyCatalogSignatureSkill" in source)
+check(has_scriptable_roster_handoff or has_collection_roster_handoff,
+      "Battle loads either the authored starter roster or the owned collection squad and transfers fighter skill data")
 check("private bool ExecuteSignatureSkill(Combatant caster, Combatant selected)" in source and
       all("case SkillEffect." + effect + ":" in source for effect in
           ("Damage", "HealLowestAlly", "GrantShield", "ApplyBurn", "Freeze", "Stun")),
@@ -333,7 +335,7 @@ check("ExperienceIntoLevel" in source and "ExperienceToNextLevel" in source,
 
 check("CreatureProgressData" in progress_text and "AwardCreatureExperience" in progress_text,
       "Campaign save tracks individual experience for all five guardians")
-check("GetCreatureLevel(spec.Name)" in source and "float growth" in source,
+check(("GetCreatureLevel(spec.Name)" in source or "GetCreatureLevel(spec.CreatureId ?? spec.Name)" in source) and "float growth" in source,
       "Guardian levels increase their health, attack and defense in battle")
 check("Lv." in source, "Player guardian nameplates display individual levels")
 check("GUARDIAN CODEX" in source and "RefreshCollection" in source and "GetCreatureExperience" in source,
@@ -420,7 +422,7 @@ check("PurchaseEquipment" in progress_text and "GoldBalance" in progress_text,
       "Equipment purchases spend a persisted gold balance")
 check("EquipEquipment" in progress_text and "GetEquippedEquipment" in progress_text,
       "Equipment can be equipped per guardian and restored from save")
-check("GetEquippedEquipment(spec.Name)" in source and "equipment.Health" in source and "equipment.Attack" in source,
+check(("GetEquippedEquipment(spec.Name)" in source or "GetEquippedEquipment(spec.CreatureId ?? spec.Name)" in source) and "equipment.Health" in source and "equipment.Attack" in source,
       "Equipped gear affects guardian battle attributes")
 
 check("SaveVersion = 3" in progress_text and "GoldBalance" in progress_text and
@@ -430,7 +432,7 @@ check("CreatureHealthData" in progress_text and "GetCreatureHealthPermille" in p
       "Mathf.CeilToInt(maxHp[i] * 0.25f)" in progress_text,
       "Party health persists between stages with 25 percent max-HP recovery and defaults old saves to full health")
 check("partyIds, partyHp, partyMaxHp" in source and
-      "CampaignProgress.GetCreatureHealthPermille(spec.Name)" in source,
+      ("CampaignProgress.GetCreatureHealthPermille(spec.Name)" in source or "CampaignProgress.GetCreatureHealthPermille(spec.CreatureId ?? spec.Name)" in source),
       "Battle records and restores each guardian's partially recovered health across stages")
 check("x.Hp < x.MaxHp" in source and "VERDANT RENEWAL IS UNNECESSARY" in source and
       "BRUM'S STONE AEGIS IS AT MAXIMUM CAPACITY" in source and "RefreshHud();\n                        return;" in source,
@@ -440,7 +442,7 @@ check("stageSteps * 0.04f + stageSteps * stageSteps * 0.0008f" in source and
       "Challenging mode uses a rising enemy stage curve and explicit boss durability and damage multipliers")
 check("PurchaseEquipment" in progress_text and "EquipEquipment" in progress_text,
       "Equipment can be purchased and equipped through campaign progress")
-check("GetEquippedEquipment(spec.Name)" in source,
+check("GetEquippedEquipment(spec.Name)" in source or "GetEquippedEquipment(spec.CreatureId ?? spec.Name)" in source,
       "Battle applies each guardian's equipped item")
 check("EQUIPMENT SHOP" in source and "PurchaseOrEquipItem" in source and "RefreshShopButtons" in source,
       "Equipment shop UI supports purchases and guardian equipment selection")
