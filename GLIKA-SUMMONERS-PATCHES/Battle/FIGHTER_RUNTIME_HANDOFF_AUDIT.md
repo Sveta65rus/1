@@ -69,7 +69,7 @@ The ScriptableObject model needs an explicit secondary-effect schema and a delib
 - Stable catalog IDs are now carried through `CreatureSpec` and `Combatant`.
 - Victory health-save IDs use `CreatureId`; `CampaignProgress.IsKnownCreature` now accepts a `GLK-` ID only if the catalog resolves it.
 - Collection fighter XP is awarded by the collection service after a successful first-clear save.
-- **Per-instance health is now implemented in the generated collection runtime:** `InstanceId` is carried through `CreatureSpec` and `Combatant`; `CollectionCreatureInstance` stores `HasHealthSnapshot` and `HealthPermille`; battle loads and saves each summoned copy's health by its own `InstanceId` at battle end, on both victory and defeat. The legacy `CampaignProgress` health field remains keyed by stable `CreatureId` for the five-fighter fallback, while summoned collection copies use the per-instance snapshot.
+- **Per-instance health is now implemented in the generated collection runtime:** `InstanceId` is carried through `CreatureSpec` and `Combatant`; `CollectionCreatureInstance` stores `HasHealthSnapshot` and `HealthPermille`; battle loads and saves each summoned copy's health by its own `InstanceId` after a successful victory; a defeat deliberately retains the previous health checkpoint so a retry does not load an entirely defeated squad. The legacy `CampaignProgress` health field remains keyed by stable `CreatureId` for the five-fighter fallback, while summoned collection copies use the per-instance snapshot.
 - The legacy `PlayerRoster` fallback remains available when the custom squad is empty; it has not been removed.
 
 ## CI verification boundary
