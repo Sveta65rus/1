@@ -308,6 +308,8 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
         'effect==\\"applyburn\\"', 'effect==\\"freeze\\"', 'effect==\\"stun\\"',
         "ApplyPlayerControl(enemyTarget,true,durationTurns)",
         "ApplyPlayerControl(enemyTarget,false,durationTurns)",
+        "int appliedDuration = Mathf.Max(1, duration);",
+        "appliedDuration + durationLabel",
         "DealDamage(caster,enemyTarget,damage",
         "active.Cooldown=Mathf.Max(1,active.SkillCooldownTurns)",
         "CreatureId=spec.CreatureId",
