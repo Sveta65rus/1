@@ -162,3 +162,32 @@ The generator also now patches the ally target ring and the configured freeze/st
 - GitHub direct Unity source branch `feature/summoners-gameplay-hardening`, run #501: static Unity validation **passed**; Android was skipped.
 
 Android APK generation is now explicit opt-in: it runs only for a manual workflow dispatch or a commit marked `[build-apk]`. No APK was built or uploaded. Static checks do not replace Unity Play Mode or real-device testing.
+
+
+## Current consolidated status — 2026-12-28 (after direct-source Buff follow-up)
+
+This section supersedes earlier checklist wording where later implementation notes had already completed an item.
+
+### Confirmed implemented in the generated disposable runtime
+
+- The collection-to-battle handoff resolves squad slots by owned-copy `InstanceId` and stable catalog `CreatureId`.
+- Seven JSON skill effects are dispatched: Damage, Heal, Shield, Buff, ApplyBurn, Freeze and Stun. Duration, secondary burn power and optional stun chain data are transferred to the runtime combatant.
+- Per-instance health snapshots are stored and restored for summoned copies. The legacy starter save remains keyed by starter creature ID.
+- Static CI validates the patch script, generated C# syntax, catalog/probability rules and fighter-to-battle source handoff. This is not a Unity Editor compile or Play Mode test.
+
+### Confirmed implemented in the direct Unity source branch
+
+- The five starter ScriptableObject definitions are loaded as an all-or-nothing roster and their authored skills are executed through `ExecuteSignatureSkill`.
+- `SkillEffect.Buff` is now part of the direct `SkillDefinition` enum. `BattlePrototype` applies an attack bonus to the selected living ally (or caster), displays the buff duration in combat status, and removes the bonus when the duration expires.
+- The direct-source validator now checks that Buff is declared and executed.
+- Source branch: `feature/summoners-gameplay-hardening`; commits: `9ab310d601cfdf51b5ebd7c576e46b3439471ec4`, `ed025d057476b0cd27c6c541ce43db5ce445afc4`, `c2319b51a8d298b2379e5d24c50ba9465129379a`.
+- GitHub Actions run `52129609025`: static validation **passed**; Android ARM64 and Windows player jobs were **skipped**; no artifacts were produced.
+
+### Still not complete
+
+- The JSON catalog contains **30 draft creatures out of the 1,000 target**. The target distribution (500 Common, 280 Uncommon, 150 Rare, 60 Epic, 10 Legendary) is configured, but the records are not yet present.
+- Production portraits, final lore/art pass, and full 1,000-creature asset generation are not complete.
+- The direct Unity source branch still loads the five starter ScriptableObject fighters. The 30-record collection/summon runtime currently exists in the generated disposable build path and is not merged into the protected direct-source branch.
+- No Unity Editor compile, Play Mode battle test, Android build or device test is claimed.
+
+**Build policy:** keep Android APK generation skipped unless the user explicitly authorizes it. Do not edit `main`.
