@@ -301,6 +301,197 @@ for old_text, new_text in replacements:
     if old_text not in s:
         raise AssertionError("Dynamic localization replacement not found: " + old_text[:70])
     s = s.replace(old_text, new_text, 1)
+
+# Improve combat readability: layered elemental impact, visible lunge and hit response.
+impact_start = s.index("        private IEnumerator AnimateImpact(")
+impact_end = s.index("        private void ShowStageSelection()", impact_start)
+impact_code = r'''        private IEnumerator AnimateImpact(Vector3 position, Color color)
+        {
+            // Three short expanding energy rings plus a bright core and radial sparks.
+            // All effects share the retained URP unlit material; no runtime material allocations.
+            var material = Resources.Load<Material>("GLIKA_RuntimeUnlit");
+            if (material == null) yield break;
+
+            var effects = new List<Transform>();
+            var renderers = new List<Renderer>();
+            var startPositions = new List<Vector3>();
+            var endPositions = new List<Vector3>();
+            var startScales = new List<Vector3>();
+
+            for (int i = 0; i < 3; i++)
+            {
+                var ring = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                ring.name = "GLIKA Impact Ring " + i;
+                ring.transform.position = position + Vector3.up * (i * .035f);
+                ring.transform.localScale = new Vector3(.16f, .025f, .16f);
+                var collider = ring.GetComponent<Collider>();
+                if (collider != null) Destroy(collider);
+                var renderer = ring.GetComponent<Renderer>();
+                renderer.sharedMaterial = material;
+                var block = new MaterialPropertyBlock();
+                Color ringColor = Color.Lerp(color, Color.white, i * .16f);
+                block.SetColor("_BaseColor", ringColor);
+                block.SetColor("_Color", ringColor);
+                block.SetColor("_EmissionColor", ringColor * 2.1f);
+                renderer.SetPropertyBlock(block);
+                effects.Add(ring.transform);
+                renderers.Add(renderer);
+                startPositions.Add(ring.transform.position);
+                endPositions.Add(ring.transform.position + Vector3.up * (.08f + i * .035f));
+                startScales.Add(ring.transform.localScale);
+            }
+
+            var core = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            core.name = "GLIKA Impact Core";
+            core.transform.position = position;
+            core.transform.localScale = Vector3.one * .12f;
+            var coreCollider = core.GetComponent<Collider>();
+            if (coreCollider != null) Destroy(coreCollider);
+            var coreRenderer = core.GetComponent<Renderer>();
+            coreRenderer.sharedMaterial = material;
+            var coreBlock = new MaterialPropertyBlock();
+            coreBlock.SetColor("_BaseColor", Color.white);
+            coreBlock.SetColor("_Color", Color.white);
+            coreBlock.SetColor("_EmissionColor", color * 2.8f);
+            coreRenderer.SetPropertyBlock(coreBlock);
+            effects.Add(core.transform);
+            renderers.Add(coreRenderer);
+            startPositions.Add(position);
+            endPositions.Add(position + Vector3.up * .18f);
+            startScales.Add(Vector3.one * .12f);
+
+            const int sparkCount = 7;
+            for (int i = 0; i < sparkCount; i++)
+            {
+                float angle = (Mathf.PI * 2f * i / sparkCount) + UnityEngine.Random.Range(-.18f, .18f);
+                Vector3 direction = new Vector3(Mathf.Cos(angle), UnityEngine.Random.Range(.35f, 1.1f), Mathf.Sin(angle)).normalized;
+                var spark = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                spark.name = "GLIKA Impact Spark";
+                spark.transform.position = position + direction * .12f;
+                float size = UnityEngine.Random.Range(.045f, .075f);
+                spark.transform.localScale = Vector3.one * size;
+                var sparkCollider = spark.GetComponent<Collider>();
+                if (sparkCollider != null) Destroy(sparkCollider);
+                var sparkRenderer = spark.GetComponent<Renderer>();
+                sparkRenderer.sharedMaterial = material;
+                var sparkBlock = new MaterialPropertyBlock();
+                sparkBlock.SetColor("_BaseColor", color);
+                sparkBlock.SetColor("_Color", color);
+                sparkBlock.SetColor("_EmissionColor", color * 2.4f);
+                sparkRenderer.SetPropertyBlock(sparkBlock);
+                effects.Add(spark.transform);
+                renderers.Add(sparkRenderer);
+                startPositions.Add(spark.transform.position);
+                endPositions.Add(position + direction * UnityEngine.Random.Range(.65f, 1.05f));
+                startScales.Add(Vector3.one * size);
+            }
+
+            const float duration = .42f;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float eased = 1f - Mathf.Pow(1f - t, 2.4f);
+                for (int i = 0; i < effects.Count; i++)
+                {
+                    if (effects[i] == null) continue;
+                    if (i < 3)
+                    {
+                        float radius = Mathf.Lerp(.16f, 1.45f + i * .18f, eased);
+                        effects[i].localScale = new Vector3(radius, .018f, radius);
+                        effects[i].position = Vector3.Lerp(startPositions[i], endPositions[i], eased);
+                    }
+                    else if (i == 3)
+                    {
+                        float pulse = t < .22f ? Mathf.Lerp(.12f, .48f, t / .22f) : Mathf.Lerp(.48f, .025f, (t - .22f) / .78f);
+                        effects[i].localScale = Vector3.one * pulse;
+                    }
+                    else
+                    {
+                        effects[i].position = Vector3.Lerp(startPositions[i], endPositions[i], eased);
+                        float scale = Mathf.Lerp(1f, .08f, t);
+                        effects[i].localScale = startScales[i] * scale;
+                    }
+                }
+                yield return null;
+            }
+            foreach (var effect in effects)
+                if (effect != null) Destroy(effect.gameObject);
+        }
+
+'''
+s = s[:impact_start] + impact_code + s[impact_end:]
+
+strike_start = s.index("        private IEnumerator AnimateStrike(")
+strike_end = s.index("        private IEnumerator AnimateHitReaction(", strike_start)
+strike_code = r'''        private IEnumerator AnimateStrike(Transform attacker, Transform target)
+        {
+            if (attacker == null || target == null || attacker.parent == null) yield break;
+            Vector3 start = attacker.localPosition;
+            Quaternion startRotation = attacker.localRotation;
+            Vector3 direction = (target.position - attacker.position).normalized;
+            Vector3 destination = attacker.parent.InverseTransformPoint(attacker.position + direction * 1.15f);
+            const float forwardTime = .16f;
+            float elapsed = 0f;
+            while (elapsed < forwardTime && attacker != null)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / forwardTime);
+                float punch = t * t * (3f - 2f * t);
+                attacker.localPosition = Vector3.Lerp(start, destination, punch);
+                attacker.localRotation = startRotation * Quaternion.Euler(-8f * Mathf.Sin(t * Mathf.PI), 0f, 0f);
+                yield return null;
+            }
+            const float returnTime = .2f;
+            elapsed = 0f;
+            while (elapsed < returnTime && attacker != null)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / returnTime);
+                attacker.localPosition = Vector3.Lerp(destination, start, t * t * (3f - 2f * t));
+                attacker.localRotation = Quaternion.Slerp(attacker.localRotation, startRotation, t);
+                yield return null;
+            }
+            if (attacker != null)
+            {
+                attacker.localPosition = start;
+                attacker.localRotation = startRotation;
+            }
+        }
+
+'''
+s = s[:strike_start] + strike_code + s[strike_end:]
+
+hit_start = s.index("        private IEnumerator AnimateHitReaction(")
+hit_end = s.index("        private IEnumerator AnimateImpact(", hit_start)
+hit_code = r'''        private IEnumerator AnimateHitReaction(Transform target)
+        {
+            if (target == null) yield break;
+            Vector3 original = target.localPosition;
+            Quaternion originalRotation = target.localRotation;
+            const float duration = .24f;
+            float elapsed = 0f;
+            while (elapsed < duration && target != null)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float envelope = 1f - t;
+                float shake = Mathf.Sin(elapsed * 82f) * .14f * envelope;
+                target.localPosition = original + Vector3.right * shake;
+                target.localRotation = originalRotation * Quaternion.Euler(0f, 0f, Mathf.Sin(elapsed * 54f) * 5f * envelope);
+                yield return null;
+            }
+            if (target != null)
+            {
+                target.localPosition = original;
+                target.localRotation = originalRotation;
+            }
+        }
+
+'''
+s = s[:hit_start] + hit_code + s[hit_end:]
+
 battle.write_text(s, encoding="utf-8")
 # Add a hard pre-build guard so a missing or shaderless material fails before APK compilation.
 android_build = root / "Assets/Editor/GlikaAndroidBuild.cs"
