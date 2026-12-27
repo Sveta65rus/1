@@ -210,7 +210,7 @@ namespace Glika.Summoners
             }
 
             SummonCreatureRecord selected = eligible[UnityEngine.Random.Range(0, eligible.Count)];
-            if (!CollectionRosterService.TryAddSummon(selected.id, selected.rarity, true, Guid.NewGuid().ToString("N")))
+            if (!CampaignProgress.TryGrantStarterRare(selected.id, selected.rarity, Guid.NewGuid().ToString("N")))
             {
                 error = "Starter reward could not be saved or was already claimed.";
                 return false;
@@ -224,7 +224,7 @@ namespace Glika.Summoners
         {
             result = null;
             if (!TrySummonBasic(out SummonResult rolled, out error)) return false;
-            if (!CollectionRosterService.TryAddSummon(rolled.CreatureId, rolled.Rarity, false, rolled.RewardId))
+            if (!CampaignProgress.TryGrantSummonReward(rolled.CreatureId, rolled.Rarity, rolled.RewardId))
             {
                 error = "Summon result was not committed to the persistent collection. No automatic reroll was performed.";
                 return false;
@@ -477,12 +477,14 @@ collection_api = """
             return ids.ToArray();
         }
 
-        public static bool TryGrantStarterRare(string creatureId, string rarity)
+        public static bool TryGrantStarterRare(string creatureId, string rarity, string rewardId = null)
         {
             EnsureLoaded();
             if (current.StarterRareRewardClaimed || string.IsNullOrEmpty(creatureId)) return false;
             if (rarity != "Rare" && rarity != "Epic" && rarity != "Legendary") return false;
-            if (!creatureId.StartsWith("GLK-", StringComparison.Ordinal) || HasOwnedCreature(creatureId)) return false;
+            if (!creatureId.StartsWith("GLK-", StringComparison.Ordinal)) return false;
+            if (!CollectionRosterService.TryAddSummon(creatureId, rarity, true,
+                string.IsNullOrEmpty(rewardId) ? Guid.NewGuid().ToString("N") : rewardId)) return false;
             string previous = JsonUtility.ToJson(current);
             var list = new System.Collections.Generic.List<OwnedCreatureData>(current.OwnedCreatures ?? Array.Empty<OwnedCreatureData>());
             list.Add(new OwnedCreatureData { CreatureId = creatureId, Rarity = rarity, AcquiredUtcTicks = DateTime.UtcNow.Ticks });
@@ -493,11 +495,13 @@ collection_api = """
             return false;
         }
 
-        public static bool TryGrantSummonReward(string creatureId, string rarity)
+        public static bool TryGrantSummonReward(string creatureId, string rarity, string rewardId = null)
         {
             EnsureLoaded();
             if (string.IsNullOrEmpty(creatureId) || string.IsNullOrEmpty(rarity) ||
-                !creatureId.StartsWith("GLK-", StringComparison.Ordinal) || HasOwnedCreature(creatureId)) return false;
+                !creatureId.StartsWith("GLK-", StringComparison.Ordinal)) return false;
+            if (!CollectionRosterService.TryAddSummon(creatureId, rarity, false,
+                string.IsNullOrEmpty(rewardId) ? Guid.NewGuid().ToString("N") : rewardId)) return false;
             string previous = JsonUtility.ToJson(current);
             var list = new System.Collections.Generic.List<OwnedCreatureData>(current.OwnedCreatures ?? Array.Empty<OwnedCreatureData>());
             list.Add(new OwnedCreatureData { CreatureId = creatureId, Rarity = rarity, AcquiredUtcTicks = DateTime.UtcNow.Ticks });
