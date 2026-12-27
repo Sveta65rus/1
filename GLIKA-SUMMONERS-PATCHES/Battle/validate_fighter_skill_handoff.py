@@ -50,7 +50,8 @@ factory_creature_pattern = re.compile(
     r'CreateCreature\("([A-Z_]+)",\s*CreatureElement\.\w+,\s*CreatureRole\.\w+,\s*'
     r'(\d+),\s*(\d+),\s*(\d+),\s*(\d+)'
 )
-roster = {m.group(1): tuple(map(int, m.groups()[2:])) for m in roster_pattern.finditer(battle)}
+roster_section = battle.split("private static readonly CreatureSpec[] PlayerRoster", 1)[1].split("private static readonly CreatureSpec[] EnemyRoster", 1)[0] if "private static readonly CreatureSpec[] PlayerRoster" in battle and "private static readonly CreatureSpec[] EnemyRoster" in battle else ""
+roster = {m.group(1): tuple(map(int, m.groups()[2:])) for m in roster_pattern.finditer(roster_section)}
 factory_stats = {m.group(1): tuple(map(int, m.groups()[1:])) for m in factory_creature_pattern.finditer(factory)}
 require(len(roster) == 5, f"Expected 5 legacy starter fighters; parsed {len(roster)}")
 require(set(roster) == {"IGNIS", "SHIP", "BRUM", "FROST", "VOLT"},
@@ -61,7 +62,7 @@ for fighter, stats in roster.items():
 
 # B. Check the dormant ScriptableObject skill factory against actual legacy battle behavior.
 skill_pattern = re.compile(
-    r'CreateSkill\("(Skill_[A-Z_]+)",\s*"([^"]+)",\s*"[^"]*",\s*SkillEffect\.(\w+),\s*(\d+),\s*(\d+),\s*(\d+)\)'
+    r'CreateSkill\("(Skill_[A-Za-z0-9_]+)",\s*"([^"]+)",\s*"[^"]*",\s*SkillEffect\.(\w+),\s*(\d+),\s*(\d+),\s*(\d+)\)'
 )
 factory_skills = {
     m.group(1): (m.group(2), m.group(3), int(m.group(4)), int(m.group(5)), int(m.group(6)))
