@@ -127,13 +127,12 @@ def validate_catalog(data: dict) -> int:
                 f"{cid}: missing skill targetRule")
         effect = skill["effect"]
         target_rule = skill["targetRule"]
-        require(effect in {"Damage", "Heal", "Shield", "Buff"},
+        require(effect in {"Damage", "Heal", "Shield", "Buff", "ApplyBurn", "Freeze", "Stun"},
                 f"{cid}: unsupported signature skill effect {effect}")
         expected_target = {
-            "Damage": "EnemySingle",
-            "Heal": "AllyLowestHpRatio",
-            "Shield": "SelfOrAlly",
-            "Buff": "SelfOrAlly",
+            "Damage": "EnemySingle", "ApplyBurn": "EnemySingle",
+            "Freeze": "EnemySingle", "Stun": "EnemySingle",
+            "Heal": "AllyLowestHpRatio", "Shield": "SelfOrAlly", "Buff": "SelfOrAlly",
         }[effect]
         require(target_rule == expected_target,
                 f"{cid}: {effect} must target {expected_target}, got {target_rule}")
@@ -141,6 +140,22 @@ def validate_catalog(data: dict) -> int:
         require(type(power) in (int, float) and power >= 0, f"{cid}: invalid skill power")
         cooldown = skill.get("cooldownTurns")
         require(type(cooldown) is int and cooldown >= 0, f"{cid}: invalid cooldownTurns")
+        duration = skill.get("durationTurns", 0)
+        secondary = skill.get("secondaryPower", 0)
+        chain = skill.get("chainToNextEnemy", False)
+        chain_ratio = skill.get("chainDamageRatio", 0.5)
+        require(type(duration) is int and duration >= 0, f"{cid}: invalid durationTurns")
+        require(type(secondary) is int and secondary >= 0, f"{cid}: invalid secondaryPower")
+        require(type(chain) is bool, f"{cid}: chainToNextEnemy must be boolean")
+        require(type(chain_ratio) in (int, float) and 0 <= chain_ratio <= 1,
+                f"{cid}: chainDamageRatio must be between 0 and 1")
+        if effect == "ApplyBurn":
+            require(duration >= 1 and secondary >= 1, f"{cid}: ApplyBurn needs durationTurns and secondaryPower")
+        if effect in {"Freeze", "Stun"}:
+            require(duration >= 1, f"{cid}: {effect} needs durationTurns")
+        if chain:
+            require(effect == "Stun" and chain_ratio > 0,
+                    f"{cid}: chain target is only supported for Stun with a positive ratio")
 
     batch = data.get("batchSummary", {})
     require(batch.get("count") == len(creatures), "batchSummary.count does not match records")
@@ -234,8 +249,10 @@ def validate_basic_summon_transaction(runtime_source: str) -> None:
 
 def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> None:
     """Check every catalog fighter at the roster-to-battle boundary."""
-    expected_targets = {"Damage": "EnemySingle", "Heal": "AllyLowestHpRatio",
-                        "Shield": "SelfOrAlly", "Buff": "SelfOrAlly"}
+    expected_targets = {"Damage": "EnemySingle", "ApplyBurn": "EnemySingle",
+                        "Freeze": "EnemySingle", "Stun": "EnemySingle",
+                        "Heal": "AllyLowestHpRatio", "Shield": "SelfOrAlly",
+                        "Buff": "SelfOrAlly"}
     creatures = catalog.get("creatures", [])
     require(bool(creatures), "Battle roster cannot be validated against an empty catalog")
     for creature in creatures:
@@ -256,6 +273,23 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
         cooldown = skill.get("cooldownTurns")
         require(isinstance(cooldown, int) and not isinstance(cooldown, bool) and cooldown >= 1,
                 f"{creature_id}: skill cooldown must be at least one turn")
+        duration = skill.get("durationTurns", 0)
+        secondary = skill.get("secondaryPower", 0)
+        chain = skill.get("chainToNextEnemy", False)
+        chain_ratio = skill.get("chainDamageRatio", 0.5)
+        require(isinstance(duration, int) and not isinstance(duration, bool) and duration >= 0,
+                f"{creature_id}: invalid durationTurns")
+        require(isinstance(secondary, int) and not isinstance(secondary, bool) and secondary >= 0,
+                f"{creature_id}: invalid secondaryPower")
+        require(isinstance(chain, bool), f"{creature_id}: chainToNextEnemy must be boolean")
+        require(isinstance(chain_ratio, (int, float)) and not isinstance(chain_ratio, bool) and 0 <= chain_ratio <= 1,
+                f"{creature_id}: chainDamageRatio must be between 0 and 1")
+        if effect == "ApplyBurn":
+            require(duration >= 1 and secondary >= 1, f"{creature_id}: ApplyBurn needs duration and secondary damage")
+        if effect in {"Freeze", "Stun"}:
+            require(duration >= 1, f"{creature_id}: {effect} needs duration")
+        if chain:
+            require(effect == "Stun" and chain_ratio > 0, f"{creature_id}: chain is only valid for Stun")
         require(bool(skill.get("name")), f"{creature_id}: signature skill name is missing")
     for required in (
         "var owned = CollectionRosterService.GetAll();",
@@ -263,12 +297,18 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
         "owned.FirstOrDefault(x => x.InstanceId == instanceId)",
         "SummonService.TryGetCreatureStats(instance.CreatureId",
         "SummonService.TryGetCreatureSkillData(instance.CreatureId",
+        "out int skillDuration, out int skillSecondaryPower, out bool skillChain, out float skillChainRatio",
+        "SkillDurationTurns", "SkillSecondaryPower", "SkillChainToNextEnemy", "SkillChainDamageRatio",
         "new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed",
         "instance.Level",
         "allies.Add(CreateCombatant(spec, true, allyIndex++));",
         "private bool ApplyCatalogSignatureSkill(Combatant caster, Combatant target)",
         'if(effect==\\"heal\\")', 'if(effect==\\"shield\\")', 'if(effect==\\"buff\\")',
-        "DealDamage(caster,target,damage",
+        'effect!=\\"applyburn\\"', 'effect!=\\"freeze\\"', 'effect!=\\"stun\\"',
+        'effect==\\"applyburn\\"', 'effect==\\"freeze\\"', 'effect==\\"stun\\"',
+        "ApplyPlayerControl(enemyTarget,true,durationTurns)",
+        "ApplyPlayerControl(enemyTarget,false,durationTurns)",
+        "DealDamage(caster,enemyTarget,damage",
         "active.Cooldown=Mathf.Max(1,active.SkillCooldownTurns)",
         "CreatureId=spec.CreatureId",
         "instance.Level, instance.CreatureId",
@@ -286,6 +326,10 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
             "Heal must select the living ally with the lowest HP ratio")
     require('targetRule == \\"SelfOrAlly\\"' in runtime_source,
             "Shield/Buff must not apply to enemy targets")
+    require("Ally Target Marker" in runtime_source and "Enemy Target Marker" in runtime_source,
+            "Ally and enemy target rings must have distinct visual identities")
+    require("targetMarkers.TryGetValue(selectedTarget,out var marker))marker.SetActive(true);" in runtime_source,
+            "Selecting an ally must activate its target ring")
 
 def main() -> int:
     try:
