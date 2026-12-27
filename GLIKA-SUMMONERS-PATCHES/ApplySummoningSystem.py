@@ -124,7 +124,7 @@ namespace Glika.Summoners
         public string Element { get; internal set; }
         public int RarityRoll { get; internal set; }
         public int PoolSize { get; internal set; }
-        public SummonCreatureRecord Creature { get; internal set; }
+        internal SummonCreatureRecord Creature { get; set; }
     }
 
     /// <summary>
