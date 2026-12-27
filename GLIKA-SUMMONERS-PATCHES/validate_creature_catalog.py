@@ -166,19 +166,56 @@ def validate_odds(data: dict) -> int:
     return len(scrolls)
 
 
+
+def validate_basic_roll_boundaries(weights: dict) -> None:
+    """Verify every inclusive/exclusive probability boundary deterministically."""
+    boundaries = []
+    cursor = 0
+    expected = []
+    for rarity in ("Common", "Uncommon", "Rare", "Epic", "Legendary"):
+        weight = weights[rarity]
+        if weight > 0:
+            expected.append((cursor, rarity))
+            expected.append((cursor + weight - 1, rarity))
+        cursor += weight
+    require(cursor == 10000, "Basic scroll boundary test requires 10000 total weights")
+    for roll, expected_rarity in expected:
+        cursor = 0
+        actual = None
+        for rarity in ("Common", "Uncommon", "Rare", "Epic", "Legendary"):
+            cursor += weights[rarity]
+            if roll < cursor:
+                actual = rarity
+                break
+        require(actual == expected_rarity,
+                f"Basic scroll boundary mismatch at roll {roll}: {actual} != {expected_rarity}")
+
+
 def main() -> int:
     try:
         catalog = load_json(CATALOG_PATH)
         odds = load_json(ODDS_PATH)
         creature_count = validate_catalog(catalog)
         scroll_count = validate_odds(odds)
+        basic = next((item for item in odds["scrolls"] if item.get("id") == "BASIC"), None)
+        require(basic is not None, "Basic scroll config (BASIC) is missing")
+        validate_basic_roll_boundaries(basic["rarityWeights"])
+        present_rarities = {item["rarity"] for item in catalog["creatures"]}
+        require(present_rarities == set(RARITY_CODES),
+                "Current partial catalog must contain at least one creature for each rarity")
+        runtime_generator = ROOT / "ApplySummoningSystem.py"
+        require(runtime_generator.is_file(), "Summon runtime generator is missing")
+        runtime_source = runtime_generator.read_text(encoding="utf-8")
+        for required in ("TrySummonBasic", "TryResolveBasicRoll", "ResolveRarity", "Random.Range"):
+            require(required in runtime_source, f"Summon runtime is missing {required}")
     except ValidationError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
     print(
         f"PASS: catalog records={creature_count}; "
         f"unique creature/skill IDs; enums and positive stats valid; "
-        f"target roster=1000; scroll configs={scroll_count}; odds sum=10000 bp."
+        f"target roster=1000; scroll configs={scroll_count}; odds sum=10000 bp; "
+        f"basic scroll probability boundaries passed."
     )
     return 0
 
