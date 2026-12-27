@@ -124,6 +124,19 @@ require("public static int GetHealthPermille(string instanceId)" in collection a
 require("InstanceId=spec.InstanceId" in generator and
         "instance.Level, instance.CreatureId, instance.InstanceId" in generator,
         "The generated battle runtime does not carry collection InstanceId into Combatant")
+require("SkillDurationTurns" in generator and "SkillSecondaryPower" in generator and
+        "SkillChainToNextEnemy" in generator and "SkillChainDamageRatio" in generator,
+        "The generated runtime does not transfer duration, secondary damage and chain settings")
+require("ApplyPlayerControl(enemyTarget,true,durationTurns)" in generator and
+        "ApplyPlayerControl(enemyTarget,false,durationTurns)" in generator and
+        "chains " in generator,
+        "The generated runtime is missing configured freeze/stun or chain behavior")
+require("Ally Target Marker" in generator and "Enemy Target Marker" in generator and
+        "targetMarkers.TryGetValue(selectedTarget,out var marker))marker.SetActive(true);" in generator,
+        "The generated runtime does not visibly mark selected ally targets")
+require("int appliedDuration = Mathf.Max(1, duration);" in generator and
+        "appliedDuration + durationLabel" in generator,
+        "The generated control-effect log does not report configured duration")
 require("CollectionRosterService.GetHealthPermille(spec.InstanceId)" in generator and
         "CollectionRosterService.SaveSquadHealth" in generator and
         "bool healthSaved = CollectionRosterService.SaveSquadHealth" in generator,
@@ -162,8 +175,8 @@ require("Missing or invalid signature skill" in generator,
         "Missing signature skill is not rejected with a diagnostic")
 require("UNSUPPORTED SKILL EFFECT" in generator,
         "Unknown signature-skill effects are not rejected safely")
-require(r'if(effect!=\"damage\")' in generator,
-        "Unknown effect guard is not present before the damage fallback")
+require('if(effect!="damage" && effect!="applyburn" && effect!="freeze" && effect!="stun")' in generator,
+        "Unknown effect guard is not present before the supported damage/control dispatch")
 
 # Stable IDs must be used for progression, saved health and equipment lookup.
 for marker, label in (
@@ -197,7 +210,7 @@ ids = [x.get("id") for x in creatures if isinstance(x, dict)]
 require(len(creatures) == 30, f"Expected the current 30-record draft batch; found {len(creatures)}")
 require(len(ids) == len(set(ids)) and all(isinstance(x, str) and x.startswith("GLK-") for x in ids),
         "Catalog IDs are missing, duplicated or not stable GLK-* identifiers")
-supported_effects = {"Damage", "Heal", "Shield", "Buff"}
+supported_effects = {"Damage", "Heal", "Shield", "Buff", "ApplyBurn", "Freeze", "Stun"}
 effect_counts: Counter[str] = Counter()
 skill_ids: list[str] = []
 supported_targets = {"EnemySingle", "AllyLowestHpRatio", "SelfOrAlly"}
@@ -216,8 +229,10 @@ for index, item in enumerate(creatures):
     require(isinstance(skill_id, str) and bool(skill_id), f"{label}: stable signature skill ID is missing")
     require(effect in supported_effects, f"{label}: unsupported catalog skill effect {effect!r}")
     require(target_rule in supported_targets, f"{label}: unsupported target rule {target_rule!r}")
-    expected_target = {"Damage": "EnemySingle", "Heal": "AllyLowestHpRatio",
-                       "Shield": "SelfOrAlly", "Buff": "SelfOrAlly"}.get(effect)
+    expected_target = {"Damage": "EnemySingle", "ApplyBurn": "EnemySingle",
+                       "Freeze": "EnemySingle", "Stun": "EnemySingle",
+                       "Heal": "AllyLowestHpRatio", "Shield": "SelfOrAlly",
+                       "Buff": "SelfOrAlly"}.get(effect)
     require(target_rule == expected_target,
             f"{label}: {effect} must use target rule {expected_target}, got {target_rule!r}")
     require(bool(sig.get("name")) and bool(target_rule),
@@ -226,6 +241,21 @@ for index, item in enumerate(creatures):
             and sig.get("power") > 0, f"{label}: skill power must be positive")
     require(type(sig.get("cooldownTurns")) is int and sig.get("cooldownTurns") >= 1,
             f"{label}: skill cooldown must be at least one turn")
+    duration = sig.get("durationTurns", 0)
+    secondary = sig.get("secondaryPower", 0)
+    chain = sig.get("chainToNextEnemy", False)
+    chain_ratio = sig.get("chainDamageRatio", 0.5)
+    require(type(duration) is int and duration >= 0, f"{label}: invalid durationTurns")
+    require(type(secondary) is int and secondary >= 0, f"{label}: invalid secondaryPower")
+    require(type(chain) is bool, f"{label}: chainToNextEnemy must be boolean")
+    require(isinstance(chain_ratio, (int, float)) and 0 <= chain_ratio <= 1,
+            f"{label}: invalid chainDamageRatio")
+    if effect == "ApplyBurn":
+        require(duration >= 1 and secondary >= 1, f"{label}: ApplyBurn needs duration and secondary damage")
+    if effect in {"Freeze", "Stun"}:
+        require(duration >= 1, f"{label}: {effect} needs duration")
+    if chain:
+        require(effect == "Stun" and chain_ratio > 0, f"{label}: chain is only valid for Stun")
 
 if creatures:
     require(len(skill_ids) == len(set(skill_ids)), "Catalog signature skill IDs are duplicated")
@@ -239,8 +269,8 @@ if creatures:
 # E. Be explicit about the two parallel fighter data models.
 if "CreatureDefinition" not in generator and ".SignatureSkill" not in generator:
     warnings.append("CreatureDefinition/SkillDefinition ScriptableObjects are not consumed by the current summoned-squad runtime")
-if not {"Burn", "Freeze", "Stun"}.issubset(set(effect_counts)):
-    warnings.append("The JSON catalog does not yet contain Burn/Freeze/Stun skills; those effects remain only in the legacy starter path")
+if not {"ApplyBurn", "Freeze", "Stun"}.issubset(set(effect_counts)):
+    warnings.append("The JSON catalog still lacks one or more control/secondary effects (ApplyBurn, Freeze, Stun)")
 if any(factory_skills.get(k) and factory_skills[k][2:5] != legacy_expected[k][1:] for k in legacy_expected):
     warnings.append("Legacy ScriptableObject skill factory values differ from the current hard-coded starter skill contract")
 # Summoned squad health is stored per InstanceId; legacy starter fallback remains keyed by stable CreatureId.
