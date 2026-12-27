@@ -23,7 +23,7 @@ namespace Glika.Summoners
         private bool favoritesOnly, newOnly, duplicatesOnly;
         private static readonly string[] Rarities = { "", "Common", "Uncommon", "Rare", "Epic", "Legendary" };
         private static readonly string[] Classes = { "", "Defender", "Warrior", "Ranger", "Mage", "Healer", "Assassin", "Summoner", "Commander" };
-        private static readonly CollectionSort[] Sorts = { CollectionSort.AcquiredNewest, CollectionSort.AcquiredOldest, CollectionSort.Name, CollectionSort.Rarity, CollectionSort.Copies };
+        private static readonly CollectionSort[] Sorts = { CollectionSort.AcquiredNewest, CollectionSort.AcquiredOldest, CollectionSort.Name, CollectionSort.Rarity, CollectionSort.Copies, CollectionSort.Level, CollectionSort.Power };
 
         public void Initialize(Transform parent, Action close)
         {
@@ -103,7 +103,7 @@ namespace Glika.Summoners
             {
                 string name=SummonService.GetCreatureName(entry.CreatureId);
                 int copies=CollectionRosterService.GetCopyCount(entry.CreatureId);
-                string label=(entry.IsNew?"◆ NEW  ":"")+(entry.IsFavorite?"★ ":"")+name+"  //  "+entry.Rarity+"  //  x"+copies;
+                string label=(entry.IsNew?"◆ NEW  ":"")+(entry.IsFavorite?"★ ":"")+name+"  //  "+entry.Rarity+"  //  LV."+entry.Level+"  //  x"+copies;
                 var button=ButtonAt(listContent,label,Vector2.zero,new Vector2(0,64),()=>Select(entry.InstanceId),true);
                 rows.Add(button.gameObject);
             }
