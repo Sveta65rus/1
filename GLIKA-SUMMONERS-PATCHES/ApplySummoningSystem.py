@@ -634,8 +634,8 @@ def replace_once(text, old, new, label):
 
 campaign = replace_once(campaign,
     "                if (item != null && !string.IsNullOrEmpty(item.Id)) validItems.Add(item.Id);",
-    "                if (item != null && !string.IsNullOrEmpty(item.Id)) validItems.Add(item.Id);\\n            validItems.Add(\\"BASIC_SUMMON_SCROLL\\");",
     "                if (item != null && !string.IsNullOrEmpty(item.Id)) validItems.Add(item.Id);\n            validItems.Add(\"BASIC_SUMMON_SCROLL\");",
+    "basic summon scroll inventory normalization")
 
 campaign = replace_once(campaign,
     "    [Serializable]\n    public sealed class InventoryItemData",
