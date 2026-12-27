@@ -206,8 +206,25 @@ def main() -> int:
         runtime_generator = ROOT / "ApplySummoningSystem.py"
         require(runtime_generator.is_file(), "Summon runtime generator is missing")
         runtime_source = runtime_generator.read_text(encoding="utf-8")
-        for required in ("TrySummonBasic", "TryResolveBasicRoll", "ResolveRarity", "Random.Range"):
+        for required in (
+            "TrySummonBasic", "TryResolveBasicRoll", "TryClaimStarterRare",
+            "TryClaimBasicSummonReward", "BuildResult", "ResolveRarity",
+            "Random.Range", "CampaignProgress.TryGrantStarterRare",
+            "CampaignProgress.TryGrantSummonReward", "StarterRareRewardClaimed"
+        ):
             require(required in runtime_source, f"Summon runtime is missing {required}")
+        for required in (
+            "SaveVersion = 4", "OwnedCreatureData", "OwnedCreatures",
+            "TryGrantStarterRare", "TryGrantSummonReward", "GetOwnedCreatureIds",
+            "loaded.SaveVersion == 3", "loaded.SaveVersion = 4"
+        ):
+            require(required in runtime_source, f"Collection save migration is missing {required}")
+        for required in (
+            "BattlePrototype.cs", "STARTER REWARD:", "TryClaimStarterRare",
+            "already been claimed", "rarity == \"Rare\"", "rarity == \"Epic\"",
+            "rarity == \"Legendary\""
+        ):
+            require(required in runtime_source, f"Guaranteed starter flow is missing {required}")
     except ValidationError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
