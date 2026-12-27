@@ -208,7 +208,7 @@ def main() -> int:
         runtime_source = runtime_generator.read_text(encoding="utf-8")
         for required in (
             "TrySummonBasic", "TryResolveBasicRoll", "TryClaimStarterRare",
-            "TryClaimBasicSummonReward", "BuildResult", "ResolveRarity",
+            "TryClaimBasicSummonReward", "HasOwnedCreature", "maxAttempts = 64", "BuildResult", "ResolveRarity",
             "Random.Range", "CampaignProgress.TryGrantStarterRare",
             "CampaignProgress.TryGrantSummonReward", "StarterRareRewardClaimed"
         ):
