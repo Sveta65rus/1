@@ -95,6 +95,26 @@ require(ignis_skill is not None and ignis_skill[5] == 10,
 require(volt_skill is not None and volt_skill[6] and abs(volt_skill[7] - 0.5) < 0.001,
         "VOLT ScriptableObject must configure a half-power chain to a second enemy")
 
+# B1. The protected Unity source must actually consume its ScriptableObject definitions in combat.
+require('Resources.LoadAll<CreatureDefinition>("GLIKA/Creatures")' in battle,
+        "Battle does not load starter CreatureDefinition assets from Resources")
+require("SignatureSkill=ally && spec.Definition != null ? spec.Definition.SignatureSkill : null" in battle,
+        "Runtime Combatant does not receive CreatureDefinition.SignatureSkill")
+require("private bool ExecuteSignatureSkill(Combatant caster, Combatant selected)" in battle,
+        "The ScriptableObject skill dispatcher is missing from BattlePrototype")
+for effect in ("Damage", "HealLowestAlly", "GrantShield", "ApplyBurn", "Freeze", "Stun"):
+    require("case SkillEffect." + effect + ":" in battle,
+            "The ScriptableObject skill dispatcher is missing effect " + effect)
+require("active.SignatureSkill.Cooldown" in battle and "skill.Duration" in battle and
+        "skill.SecondaryPower" in battle and "skill.ChainToNextEnemy" in battle,
+        "Battle does not read cooldown, duration, burn tick and chain settings from skill assets")
+require("private void ApplyPlayerControl(Combatant target, bool freeze, int duration = 1)" in battle,
+        "Control effects do not preserve the configured skill duration")
+require("public void SelectAlly(int lane)" in battle and "battle.SelectAlly(lane)" in battle,
+        "Support skills cannot select another living ally")
+require('action == "attack" && (target == null || target.IsAlly)' in battle,
+        "Normal attacks are not protected from friendly fire")
+
 # B2. Ensure the disposable build corrects known starter ScriptableObject mismatches.
 for marker, label in (
     ("SkillEffect.ApplyBurn, 48, 3, 3", "IGNIS burn duration normalization"),
