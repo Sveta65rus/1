@@ -203,6 +203,35 @@ def validate_basic_roll_boundaries(weights: dict) -> None:
                 f"Basic scroll boundary mismatch at roll {roll}: {actual} != {expected_rarity}")
 
 
+
+def validate_basic_summon_transaction(runtime_source: str) -> None:
+    """Guard the transaction order: check inventory, roll, consume, commit, refund on failure."""
+    start = runtime_source.find("public static bool TryClaimBasicSummonReward")
+    require(start >= 0, "Basic summon claim method is missing")
+    end = runtime_source.find("private static SummonResult BuildResult", start)
+    require(end > start, "Basic summon claim method boundary is missing")
+    method = runtime_source[start:end]
+    required = (
+        "CampaignProgress.GetInventoryQuantity(\"BASIC_SUMMON_SCROLL\") <= 0",
+        "TrySummonBasic(out SummonResult rolled, out error)",
+        "CampaignProgress.TryConsumeBasicSummonScroll()",
+        "CampaignProgress.TryGrantSummonReward(rolled.CreatureId, rolled.Rarity, rolled.RewardId)",
+        "CampaignProgress.GrantBasicSummonScroll(1)",
+    )
+    positions = [method.find(token) for token in required]
+    require(all(position >= 0 for position in positions),
+            "Basic summon transaction is missing inventory/roll/consume/commit/refund guard")
+    require(positions == sorted(positions),
+            "Basic summon transaction order must be check -> roll -> consume -> commit -> refund")
+    no_scroll = method.find("No Basic Summon Scroll is available")
+    require(no_scroll > positions[0] and no_scroll < positions[1],
+            "No-scroll rejection must happen before the summon roll")
+    refund_message = method.find("the scroll was refunded")
+    require(refund_message > positions[4],
+            "Refund path must be explicit after failed reward commit")
+
+
+
 def main() -> int:
     try:
         catalog = load_json(CATALOG_PATH)
@@ -218,6 +247,7 @@ def main() -> int:
         runtime_generator = ROOT / "ApplySummoningSystem.py"
         require(runtime_generator.is_file(), "Summon runtime generator is missing")
         runtime_source = runtime_generator.read_text(encoding="utf-8")
+        validate_basic_summon_transaction(runtime_source)
         for required in (
             "TrySummonBasic", "TryResolveBasicRoll", "TryClaimStarterRare",
             "TryClaimBasicSummonReward", "BuildResult", "ResolveRarity",
