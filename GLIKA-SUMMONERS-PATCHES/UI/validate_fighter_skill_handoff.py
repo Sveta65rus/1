@@ -150,6 +150,8 @@ require(len(ids) == len(set(ids)) and all(isinstance(x, str) and x.startswith("G
         "Catalog IDs are missing, duplicated or not stable GLK-* identifiers")
 supported_effects = {"Damage", "Heal", "Shield", "Buff"}
 effect_counts: Counter[str] = Counter()
+skill_ids: list[str] = []
+supported_targets = {"EnemySingle", "AllyLowestHpRatio", "SelfOrAlly"}
 for index, item in enumerate(creatures):
     label = item.get("id", f"creatures[{index}]")
     stats = item.get("stats") or {}
@@ -158,9 +160,18 @@ for index, item in enumerate(creatures):
         require(type(value) is int and value > 0, f"{label}: {stat} must be a positive integer")
     sig = item.get("signatureSkill") or {}
     effect = sig.get("effect")
+    target_rule = sig.get("targetRule")
+    skill_id = sig.get("id")
     effect_counts[str(effect)] += 1
+    skill_ids.append(skill_id)
+    require(isinstance(skill_id, str) and bool(skill_id), f"{label}: stable signature skill ID is missing")
     require(effect in supported_effects, f"{label}: unsupported catalog skill effect {effect!r}")
-    require(bool(sig.get("name")) and bool(sig.get("targetRule")),
+    require(target_rule in supported_targets, f"{label}: unsupported target rule {target_rule!r}")
+    expected_target = {"Damage": "EnemySingle", "Heal": "AllyLowestHpRatio",
+                       "Shield": "SelfOrAlly", "Buff": "SelfOrAlly"}.get(effect)
+    require(target_rule == expected_target,
+            f"{label}: {effect} must use target rule {expected_target}, got {target_rule!r}")
+    require(bool(sig.get("name")) and bool(target_rule),
             f"{label}: signature skill name or target rule is missing")
     require(isinstance(sig.get("power"), (int, float)) and not isinstance(sig.get("power"), bool)
             and sig.get("power") > 0, f"{label}: skill power must be positive")
@@ -168,6 +179,7 @@ for index, item in enumerate(creatures):
             f"{label}: skill cooldown must be at least one turn")
 
 if creatures:
+    require(len(skill_ids) == len(set(skill_ids)), "Catalog signature skill IDs are duplicated")
     if set(effect_counts) - supported_effects:
         errors.append("Catalog contains skill effects the runtime cannot execute")
     if not any(x.get("signatureSkill", {}).get("effect") == "Damage" for x in creatures):
