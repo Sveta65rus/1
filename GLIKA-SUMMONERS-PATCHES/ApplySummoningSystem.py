@@ -223,10 +223,21 @@ namespace Glika.Summoners
         public static bool TryClaimBasicSummonReward(out SummonResult result, out string error)
         {
             result = null;
+            if (CampaignProgress.GetInventoryQuantity("BASIC_SUMMON_SCROLL") <= 0)
+            {
+                error = "No Basic Summon Scroll is available. The summon was not rolled.";
+                return false;
+            }
             if (!TrySummonBasic(out SummonResult rolled, out error)) return false;
+            if (!CampaignProgress.TryConsumeBasicSummonScroll())
+            {
+                error = "Basic Summon Scroll could not be consumed. No reward was committed.";
+                return false;
+            }
             if (!CampaignProgress.TryGrantSummonReward(rolled.CreatureId, rolled.Rarity, rolled.RewardId))
             {
-                error = "Summon result was not committed to the persistent collection. No automatic reroll was performed.";
+                CampaignProgress.GrantBasicSummonScroll(1);
+                error = "Summon result was not committed; the scroll was refunded. No automatic reroll was performed.";
                 return false;
             }
             result = rolled;
@@ -622,6 +633,11 @@ def replace_once(text, old, new, label):
     return text.replace(old, new, 1)
 
 campaign = replace_once(campaign,
+    "                if (item != null && !string.IsNullOrEmpty(item.Id)) validItems.Add(item.Id);",
+    "                if (item != null && !string.IsNullOrEmpty(item.Id)) validItems.Add(item.Id);\n            validItems.Add(\"BASIC_SUMMON_SCROLL\");",
+    "basic summon scroll inventory normalization")
+
+campaign = replace_once(campaign,
     "    [Serializable]\n    public sealed class InventoryItemData",
     "    [Serializable]\n    public sealed class OwnedCreatureData\n    {\n        public string CreatureId;\n        public string Rarity;\n        public long AcquiredUtcTicks;\n    }\n\n    [Serializable]\n    public sealed class InventoryItemData",
     "owned data model")
@@ -647,6 +663,28 @@ campaign = replace_once(campaign,
     "            data.CreatureHealth = savedHealth.ToArray();\n\n            var owned = new System.Collections.Generic.List<OwnedCreatureData>();\n            var ownedIds = new System.Collections.Generic.HashSet<string>();\n            foreach (var entry in data.OwnedCreatures ?? Array.Empty<OwnedCreatureData>())\n            {\n                if (entry == null || string.IsNullOrEmpty(entry.CreatureId) || !entry.CreatureId.StartsWith(\"GLK-\", StringComparison.Ordinal) || entry.CreatureId.Length > 40 || ownedIds.Contains(entry.CreatureId)) continue;\n                ownedIds.Add(entry.CreatureId);\n                owned.Add(entry);\n            }\n            data.OwnedCreatures = owned.ToArray();\n        }",
     "owned collection normalization")
 collection_api = """
+        public static bool GrantBasicSummonScroll(int quantity = 1)
+        {
+            EnsureLoaded();
+            if (quantity <= 0) return false;
+            string previous = JsonUtility.ToJson(current);
+            ChangeInventoryQuantity("BASIC_SUMMON_SCROLL", quantity);
+            if (Save()) return true;
+            current = JsonUtility.FromJson<CampaignSaveData>(previous) ?? new CampaignSaveData();
+            return false;
+        }
+
+        public static bool TryConsumeBasicSummonScroll()
+        {
+            EnsureLoaded();
+            if (GetInventoryQuantity("BASIC_SUMMON_SCROLL") <= 0) return false;
+            string previous = JsonUtility.ToJson(current);
+            ChangeInventoryQuantity("BASIC_SUMMON_SCROLL", -1);
+            if (Save()) return true;
+            current = JsonUtility.FromJson<CampaignSaveData>(previous) ?? new CampaignSaveData();
+            return false;
+        }
+
         public static bool HasOwnedCreature(string creatureId)
         {
             EnsureLoaded();
