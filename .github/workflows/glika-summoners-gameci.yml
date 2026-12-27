@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: glika-summoners-gameci-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   UNITY_PROJECT_PATH: GLIKA-SUMMONERS-UNITY
@@ -97,7 +97,7 @@ jobs:
         run: python GLIKA-SUMMONERS-UNITY/ci/validate_unity_project.py
 
   build-android:
-    if: ${{ !contains(github.event.head_commit.message, '[validate-only]') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]') }}
     name: Android ARM64 APK — Unity 6.3
     runs-on: ubuntu-latest
     timeout-minutes: 120
