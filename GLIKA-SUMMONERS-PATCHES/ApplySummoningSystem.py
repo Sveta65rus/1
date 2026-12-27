@@ -511,19 +511,19 @@ battle = battle.replace(
     "if (!CollectionRosterService.StarterRewardClaimed)", 1)
 battle = battle.replace(
     "public readonly string Name, Element;",
-    "public readonly string Name, Element, SkillName, SkillEffect, SkillTargetRule;\n            public readonly float SkillPower;\n            public readonly int SkillCooldownTurns;\n            public readonly int Level;", 1)
+    "public readonly string Name, Element, CreatureId, SkillName, SkillEffect, SkillTargetRule;\n            public readonly float SkillPower;\n            public readonly int SkillCooldownTurns;\n            public readonly int Level;", 1)
 battle = battle.replace(
     "public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color)\n            { Name=name; Element=element; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; }",
-    "public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color, string skillName=null, string skillEffect=null, float skillPower=1f, int skillCooldown=3, string skillTargetRule=null, int level=1)\n            { Name=name; Element=element; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; SkillName=skillName; SkillEffect=skillEffect; SkillPower=skillPower; SkillCooldownTurns=skillCooldown; SkillTargetRule=skillTargetRule; Level=Mathf.Max(1,level); }", 1)
+    "public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color, string skillName=null, string skillEffect=null, float skillPower=1f, int skillCooldown=3, string skillTargetRule=null, int level=1, string creatureId=null)\n            { Name=name; Element=element; CreatureId=string.IsNullOrEmpty(creatureId)?name:creatureId; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; SkillName=skillName; SkillEffect=skillEffect; SkillPower=skillPower; SkillCooldownTurns=skillCooldown; SkillTargetRule=skillTargetRule; Level=Mathf.Max(1,level); }", 1)
 battle = battle.replace(
     "int creatureLevel = ally ? CampaignProgress.GetCreatureLevel(spec.Name) : 1;",
-    "int creatureLevel = ally ? Mathf.Max(spec.Level, CampaignProgress.GetCreatureLevel(spec.Name)) : 1;", 1)
+    "int creatureLevel = ally ? Mathf.Max(spec.Level, CampaignProgress.GetCreatureLevel(spec.CreatureId ?? spec.Name)) : 1;", 1)
 battle = battle.replace(
     "public string Name, Element;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown,",
-    "public string Name, Element, SkillName, SkillEffect, SkillTargetRule;\n            public float SkillPower;\n            public int SkillCooldownTurns, BuffTurns, BuffAttackBonus;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown,", 1)
+    "public string Name, Element, CreatureId, SkillName, SkillEffect, SkillTargetRule;\n            public float SkillPower;\n            public int SkillCooldownTurns, BuffTurns, BuffAttackBonus;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown,", 1)
 battle = battle.replace(
     "Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),IsAlly=ally,IsBoss=isBoss,Lane=lane};",
-    "Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),SkillName=spec.SkillName,SkillEffect=spec.SkillEffect,SkillPower=spec.SkillPower,SkillCooldownTurns=spec.SkillCooldownTurns,SkillTargetRule=spec.SkillTargetRule,IsAlly=ally,IsBoss=isBoss,Lane=lane};", 1)
+    "Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),CreatureId=spec.CreatureId,SkillName=spec.SkillName,SkillEffect=spec.SkillEffect,SkillPower=spec.SkillPower,SkillCooldownTurns=spec.SkillCooldownTurns,SkillTargetRule=spec.SkillTargetRule,IsAlly=ally,IsBoss=isBoss,Lane=lane};", 1)
 battle = battle.replace(
     "else if(action==\"skill\")\n            {",
     "else if(action==\"skill\" && !string.IsNullOrEmpty(active.SkillEffect))\n            {\n                if (!ApplyCatalogSignatureSkill(active, target)) { RefreshHud(); return; }\n                active.Cooldown=Mathf.Max(1,active.SkillCooldownTurns);\n            }\n            else if(action==\"skill\")\n            {", 1)
@@ -568,7 +568,7 @@ new_build_combatants = """        private void BuildCombatants()
                 if (!SummonService.TryGetCreatureStats(instance.CreatureId, out int hp, out int attack, out int defense, out int speed, out string element)) continue;
                 string name = SummonService.GetCreatureName(instance.CreatureId);
                 SummonService.TryGetCreatureSkillData(instance.CreatureId, out string skillName, out string skillEffect, out float skillPower, out int skillCooldown, out string skillTarget);
-                var spec = new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed, SummonedElementColor(element), skillName, skillEffect, skillPower, skillCooldown, skillTarget, instance.Level);
+                var spec = new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed, SummonedElementColor(element), skillName, skillEffect, skillPower, skillCooldown, skillTarget, instance.Level, instance.CreatureId);
                 allies.Add(CreateCombatant(spec, true, allyIndex++));
             }
             // Preserve the existing starter roster until a custom squad is formed.
@@ -597,6 +597,19 @@ new_build_combatants = """        private void BuildCombatants()
         }
 """
 battle = battle.replace(old_build_combatants, new_build_combatants, 1)
+
+if "string[] partyIds = allies.Select(x => x.Name).ToArray();" not in battle:
+    raise SystemExit("BattlePrototype party ID save point missing")
+battle = battle.replace(
+    "string[] partyIds = allies.Select(x => x.Name).ToArray();",
+    "string[] partyIds = allies.Select(x => string.IsNullOrEmpty(x.CreatureId) ? x.Name : x.CreatureId).ToArray();", 1)
+battle = battle.replace(
+    "CampaignProgress.GetEquippedEquipment(spec.Name)",
+    "CampaignProgress.GetEquippedEquipment(spec.CreatureId ?? spec.Name)", 1)
+battle = battle.replace(
+    "CampaignProgress.GetCreatureHealthPermille(spec.Name)",
+    "CampaignProgress.GetCreatureHealthPermille(spec.CreatureId ?? spec.Name)", 1)
+
 battle = battle.replace(
     "bool saved = currentStage != null && CampaignProgress.RecordVictory(\n                        currentStage.StageNumber, currentStage.GoldReward, currentStage.ExperienceReward,\n                        partyIds, partyHp, partyMaxHp);",
     "bool saved = currentStage != null && CampaignProgress.RecordVictory(\n                        currentStage.StageNumber, currentStage.GoldReward, currentStage.ExperienceReward,\n                        partyIds, partyHp, partyMaxHp);\n                    if (saved && firstClear) CollectionRosterService.GrantSquadExperience(currentStage.ExperienceReward);", 1)
@@ -724,6 +737,11 @@ collection_api = """
         }
 
 """
+campaign = replace_once(campaign,
+    "        private static bool IsKnownCreature(string creatureId)\\n        {\\n            switch (creatureId)",
+    "        private static bool IsKnownCreature(string creatureId)\\n        {\\n            if (!string.IsNullOrEmpty(creatureId) && creatureId.StartsWith(\\\"GLK-\\\", StringComparison.Ordinal))\\n                return SummonService.TryGetCreatureStats(creatureId, out int hp, out int attack, out int defense, out int speed, out string element);\\n            switch (creatureId)",
+    "catalog creature health IDs")
+
 campaign = replace_once(campaign, "        private static int SaturatingAdd(int currentValue, int increment)", collection_api + "        private static int SaturatingAdd(int currentValue, int increment)", "collection API")
 campaign_path.write_text(campaign, encoding="utf-8")
 
