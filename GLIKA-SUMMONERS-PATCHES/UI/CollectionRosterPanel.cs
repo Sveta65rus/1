@@ -11,7 +11,7 @@ namespace Glika.Summoners
     {
         private Transform root;
         private Action closeAction;
-        private Text titleText, detailText, shardsText, filterText;
+        private Text titleText, detailText, shardsText, filterText, scrollsText;
         private RectTransform listContent;
         private ScrollRect scroll;
         private readonly List<GameObject> rows = new List<GameObject>();
@@ -36,8 +36,10 @@ namespace Glika.Summoners
             rect.offsetMin = Vector2.zero; rect.offsetMax = Vector2.zero;
             var bg = panel.AddComponent<Image>(); bg.color = new Color(.008f, .035f, .028f, .98f);
 
-            titleText = TextAt(root, "GLIKA // COLLECTION", new Vector2(.03f,.94f), new Vector2(.94f,.08f), 30, TextAnchor.MiddleLeft);
-            shardsText = TextAt(root, "SHARDS: 0", new Vector2(.72f,.94f), new Vector2(.25f,.08f), 24, TextAnchor.MiddleRight);
+            titleText = TextAt(root, "GLIKA // COLLECTION", new Vector2(.03f,.94f), new Vector2(.52f,.08f), 30, TextAnchor.MiddleLeft);
+            shardsText = TextAt(root, "SHARDS: 0", new Vector2(.60f,.94f), new Vector2(.16f,.08f), 20, TextAnchor.MiddleRight);
+            scrollsText = TextAt(root, "SCROLLS: 0", new Vector2(.78f,.94f), new Vector2(.10f,.08f), 16, TextAnchor.MiddleRight);
+            ButtonAt(root, "SUMMON", new Vector2(.93f,.94f), new Vector2(150,44), SummonBasic);
             filterText = TextAt(root, "", new Vector2(.03f,.82f), new Vector2(.94f,.04f), 16, TextAnchor.MiddleLeft);
 
             ButtonAt(root, "RARITY", new Vector2(.08f,.875f), new Vector2(150,44), CycleRarity);
@@ -97,6 +99,7 @@ namespace Glika.Summoners
             if (root == null) return;
             CollectionRosterService.SetViewSettings(rarityFilter,classFilter,favoritesOnly,newOnly,duplicatesOnly,sort);
             shardsText.text = "SHARDS: " + CollectionRosterService.Shards;
+            scrollsText.text = "SCROLLS: " + CampaignProgress.GetInventoryQuantity("BASIC_SUMMON_SCROLL");
             filterText.text = "RARITY: "+(rarityFilter==""?"ALL":rarityFilter)+"   CLASS: "+(classFilter==""?"ALL":classFilter)+
                 "   SORT: "+sort+"   FAVORITES: "+(favoritesOnly?"ON":"OFF")+"   NEW: "+(newOnly?"ON":"OFF")+"   DUPLICATES: "+(duplicatesOnly?"ON":"OFF");
             foreach(var row in rows) Destroy(row);
@@ -129,6 +132,33 @@ namespace Glika.Summoners
         }
 
         private void Deselect(){selectedInstanceId=null;detailText.text="Выбор снят. Нажмите на слот отряда, чтобы освободить его.";}
+
+        private void SummonBasic()
+        {
+            int available = CampaignProgress.GetInventoryQuantity("BASIC_SUMMON_SCROLL");
+            if (available <= 0)
+            {
+                detailText.text = "НЕТ СВИТКОВ ПРИЗЫВА. Получите BASIC SUMMON SCROLL в наградах кампании.";
+                return;
+            }
+
+            if (!SummonService.TryClaimBasicSummonReward(out SummonResult result, out string error))
+            {
+                detailText.text = "ПРИЗЫВ НЕ ВЫПОЛНЕН: " + error;
+                Refresh();
+                return;
+            }
+
+            selectedInstanceId = null;
+            detailText.text = "НОВОЕ СУЩЕСТВО!\\n" + result.DisplayName +
+                "\\nРЕДКОСТЬ: " + result.Rarity +
+                "\\nФРАКЦИЯ: " + result.Faction +
+                "\\nКЛАСС: " + result.Class +
+                "\\nСТИХИЯ: " + result.Element +
+                "\\nОСТАЛОСЬ СВИТКОВ: " + CampaignProgress.GetInventoryQuantity("BASIC_SUMMON_SCROLL");
+            Refresh();
+        }
+
 
         private void ToggleSelectedFavorite()
         {
