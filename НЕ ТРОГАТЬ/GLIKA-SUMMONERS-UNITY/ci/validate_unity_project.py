@@ -465,6 +465,24 @@ check("item.Description" in source and '"  ATK "' in source and "label.fontSize 
 check("new Vector2(.50f,.66f-i*.09f)" in source,
       "Equipment shop item rows use non-overlapping vertical positions")
 
+check('marker.name=ally ? "Ally Target Marker" : "Enemy Target Marker"' in source and "targetMarkers[unit]=marker;" in source,
+      "Both ally and enemy units receive a hidden target marker with distinct colors")
+check("selectedTarget=allies.FirstOrDefault(x=>x.Lane==lane&&x.Alive);" in source and
+      "if(targetMarkers.TryGetValue(selectedTarget,out var marker))marker.SetActive(true);" in source,
+      "Selecting an ally visibly marks the ally for ally-target skills")
+check("int appliedDuration = Mathf.Max(1, duration);" in source and
+      "string durationLabel = appliedDuration == 1 ? \" turn.\" : \" turns.\";" in source and
+      "appliedDuration + durationLabel" in source,
+      "Freeze and stun combat log reports the configured effect duration")
+check("private bool ExecuteSignatureSkill(Combatant caster, Combatant selected)" in source and
+      "skill.SecondaryPower" in source and "skill.ChainToNextEnemy" in source and
+      "skill.ChainDamageRatio" in source,
+      "Signature skill dispatcher consumes primary, secondary and chain settings from SkillDefinition")
+check("active.Cooldown = Mathf.Max(0, active.SignatureSkill.Cooldown);" in source,
+      "Signature skill cooldown is read from the authored skill definition")
+check("active.SignatureSkill.DisplayName" in source and "SkillName(active.Name)" in source,
+      "Combat HUD displays the active fighter's authored signature skill name")
+
 print("\n".join(f"PASS: {item}" for item in checks))
 if errors:
     print("\n".join(f"FAIL: {item}" for item in errors), file=sys.stderr)
