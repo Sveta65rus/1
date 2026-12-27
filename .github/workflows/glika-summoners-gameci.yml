@@ -54,6 +54,7 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py
           python GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py
+          python GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py
           python - <<'PY'
           from pathlib import Path
           from tree_sitter import Language, Parser
@@ -150,6 +151,7 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py
           python GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py
+          python GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py
           test -f "$UNITY_PROJECT_PATH/Assets/Editor/GlikaRuntimeShaderSetup.cs"
           test -f "$UNITY_PROJECT_PATH/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
           echo "Build-only fixes applied. Protected source folder remains unchanged."
