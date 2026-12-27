@@ -153,7 +153,7 @@ namespace Glika.Summoners
             }
 
             selectedInstanceId = null;
-            detailText.text = "НОВОЕ СУЩЕСТВО!\\n" + result.DisplayName +
+            detailText.text = "НОВОЕ СУЩЕСТВО!\n" + result.DisplayName +
                 "\\nРЕДКОСТЬ: " + result.Rarity +
                 "\\nФРАКЦИЯ: " + result.Faction +
                 "\\nКЛАСС: " + result.Class +
