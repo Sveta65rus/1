@@ -17,6 +17,8 @@ namespace Glika.Summoners
         public bool IsNew;
         public int Level = 1;
         public int Experience;
+        public bool HasHealthSnapshot;
+        public int HealthPermille = 1000;
     }
 
     [Serializable]
@@ -75,6 +77,39 @@ namespace Glika.Summoners
         {
             EnsureLoaded();
             return data.Creatures.Select(Clone).ToArray();
+        }
+
+        public static int GetHealthPermille(string instanceId)
+        {
+            EnsureLoaded();
+            var entry = data.Creatures.FirstOrDefault(x => x.InstanceId == instanceId);
+            if (entry == null || !entry.HasHealthSnapshot) return 1000;
+            return Mathf.Clamp(entry.HealthPermille, 0, 1000);
+        }
+
+        public static bool SaveSquadHealth(string[] instanceIds, int[] currentHp, int[] maxHp)
+        {
+            EnsureLoaded();
+            if (instanceIds == null || currentHp == null || maxHp == null ||
+                instanceIds.Length != currentHp.Length || instanceIds.Length != maxHp.Length) return false;
+
+            string previous = JsonUtility.ToJson(data);
+            bool changed = false;
+            for (int i = 0; i < instanceIds.Length; i++)
+            {
+                if (string.IsNullOrEmpty(instanceIds[i])) continue;
+                var entry = data.Creatures.FirstOrDefault(x => x.InstanceId == instanceIds[i]);
+                if (entry == null) continue;
+                int safeMax = Math.Max(1, maxHp[i]);
+                int permille = Mathf.Clamp(Mathf.RoundToInt((float)Mathf.Clamp(currentHp[i], 0, safeMax) / safeMax * 1000f), 0, 1000);
+                if (!entry.HasHealthSnapshot || entry.HealthPermille != permille)
+                {
+                    entry.HasHealthSnapshot = true;
+                    entry.HealthPermille = permille;
+                    changed = true;
+                }
+            }
+            return !changed || SaveOrRestore(previous);
         }
 
         public static CollectionCreatureInstance[] GetFiltered(string rarity, string className,
@@ -348,7 +383,8 @@ namespace Glika.Summoners
         {
             return new CollectionCreatureInstance { InstanceId=x.InstanceId, CreatureId=x.CreatureId,
                 Rarity=x.Rarity, AcquiredUtcTicks=x.AcquiredUtcTicks, IsFavorite=x.IsFavorite, IsNew=x.IsNew,
-                Level=Math.Max(1,x.Level), Experience=Math.Max(0,x.Experience) };
+                Level=Math.Max(1,x.Level), Experience=Math.Max(0,x.Experience),
+                HasHealthSnapshot=x.HasHealthSnapshot, HealthPermille=x.HasHealthSnapshot ? Math.Max(0, Math.Min(1000, x.HealthPermille)) : 1000 };
         }
         private static bool IsValidRarity(string rarity)
         {
