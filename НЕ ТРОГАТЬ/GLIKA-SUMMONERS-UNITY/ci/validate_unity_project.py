@@ -454,7 +454,7 @@ check("stageSteps * 0.04f + stageSteps * stageSteps * 0.0008f" in source and
       "Challenging mode uses a rising enemy stage curve and explicit boss durability and damage multipliers")
 check("PurchaseEquipment" in progress_text and "EquipEquipment" in progress_text,
       "Equipment can be purchased and equipped through campaign progress")
-check("GetEquippedEquipment(spec.Name)" in source or "GetEquippedEquipment(spec.CreatureId ?? spec.Name)" in source,
+check("GetEquippedEquipment(spec.Id)" in source,
       "Battle applies each guardian's equipped item")
 check("EQUIPMENT SHOP" in source and "PurchaseOrEquipItem" in source and "RefreshShopButtons" in source,
       "Equipment shop UI supports purchases and guardian equipment selection")
