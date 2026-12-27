@@ -226,7 +226,7 @@ namespace Glika.Summoners
             if (!TrySummonBasic(out SummonResult rolled, out error)) return false;
             if (!CollectionRosterService.TryAddSummon(rolled.CreatureId, rolled.Rarity, false, rolled.RewardId))
             {
-                error = "Summon result was not added: creature is already owned or save failed. No automatic reroll was performed.";
+                error = "Summon result was not committed to the persistent collection. No automatic reroll was performed.";
                 return false;
             }
             result = rolled;
@@ -309,6 +309,15 @@ namespace Glika.Summoners
             };
             error = null;
             return true;
+        }
+
+        public static string GetCreatureClass(string creatureId)
+        {
+            string error;
+            if (!EnsureLoaded(out error) || string.IsNullOrEmpty(creatureId)) return string.Empty;
+            foreach (SummonCreatureRecord creature in catalog.creatures)
+                if (creature != null && creature.id == creatureId) return creature.@class ?? string.Empty;
+            return string.Empty;
         }
 
         private static string ResolveRarity(SummonRarityWeights weights, int roll)
@@ -565,6 +574,8 @@ namespace Glika.Summoners
             IEnumerable<CollectionCreatureInstance> query = data.Creatures;
             if (!string.IsNullOrEmpty(rarity))
                 query = query.Where(x => string.Equals(x.Rarity, rarity, StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrEmpty(className))
+                query = query.Where(x => string.Equals(SummonService.GetCreatureClass(x.CreatureId), className, StringComparison.OrdinalIgnoreCase));
             if (favoritesOnly) query = query.Where(x => x.IsFavorite);
             // Class filtering is resolved against the summon catalog by the presentation layer.
             switch (sort)
@@ -589,8 +600,9 @@ namespace Glika.Summoners
             EnsureLoaded();
             var entry = data.Creatures.FirstOrDefault(x => x.InstanceId == instanceId);
             if (entry == null) return false;
+            string previous = JsonUtility.ToJson(data);
             entry.IsFavorite = favorite;
-            return SaveOrRestore();
+            return SaveOrRestore(previous);
         }
 
         public static bool MarkViewed(string instanceId)
@@ -598,8 +610,9 @@ namespace Glika.Summoners
             EnsureLoaded();
             var entry = data.Creatures.FirstOrDefault(x => x.InstanceId == instanceId);
             if (entry == null) return false;
+            string previous = JsonUtility.ToJson(data);
             entry.IsNew = false;
-            return SaveOrRestore();
+            return SaveOrRestore(previous);
         }
 
         public static bool TryAddSummon(string creatureId, string rarity, bool starter, string rewardId)
@@ -738,7 +751,6 @@ namespace Glika.Summoners
             catch (Exception e) { Debug.LogError("GLIKA collection save failed: " + e.Message); return false; }
         }
 
-        private static bool SaveOrRestore() { string previous = JsonUtility.ToJson(data); return Save() || Restore(previous); }
         private static bool SaveOrRestore(string previous) { return Save() || Restore(previous); }
         private static bool Restore(string json)
         {
