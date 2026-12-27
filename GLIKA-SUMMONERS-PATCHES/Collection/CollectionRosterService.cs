@@ -15,6 +15,8 @@ namespace Glika.Summoners
         public long AcquiredUtcTicks;
         public bool IsFavorite;
         public bool IsNew;
+        public int Level = 1;
+        public int Experience;
     }
 
     [Serializable]
@@ -31,7 +33,7 @@ namespace Glika.Summoners
 
     public enum CollectionSort
     {
-        AcquiredNewest, AcquiredOldest, Name, Rarity, Copies
+        AcquiredNewest, AcquiredOldest, Name, Rarity, Copies, Level, Power
     }
 
     public static class CollectionRosterService
@@ -69,6 +71,8 @@ namespace Glika.Summoners
                 case CollectionSort.Rarity: query = query.OrderByDescending(x => RarityRank(x.Rarity)); break;
                 case CollectionSort.Copies:
                     query = query.OrderByDescending(x => data.Creatures.Count(y => y.CreatureId == x.CreatureId)); break;
+                case CollectionSort.Level: query = query.OrderByDescending(x => x.Level).ThenByDescending(x => x.Experience); break;
+                case CollectionSort.Power: query = query.OrderByDescending(x => SummonService.GetCreaturePower(x.CreatureId)); break;
                 case CollectionSort.Name: query = query.OrderBy(x => SummonService.GetCreatureName(x.CreatureId), StringComparer.OrdinalIgnoreCase); break;
                 default: query = query.OrderByDescending(x => x.AcquiredUtcTicks); break;
             }
@@ -117,7 +121,9 @@ namespace Glika.Summoners
                 CreatureId = creatureId,
                 Rarity = rarity,
                 AcquiredUtcTicks = DateTime.UtcNow.Ticks,
-                IsNew = true
+                IsNew = true,
+                Level = 1,
+                Experience = 0
             });
             var claims = new List<string>(data.ClaimedRewardIds);
             claims.Add(rewardId);
@@ -277,7 +283,8 @@ namespace Glika.Summoners
         private static CollectionCreatureInstance Clone(CollectionCreatureInstance x)
         {
             return new CollectionCreatureInstance { InstanceId=x.InstanceId, CreatureId=x.CreatureId,
-                Rarity=x.Rarity, AcquiredUtcTicks=x.AcquiredUtcTicks, IsFavorite=x.IsFavorite, IsNew=x.IsNew };
+                Rarity=x.Rarity, AcquiredUtcTicks=x.AcquiredUtcTicks, IsFavorite=x.IsFavorite, IsNew=x.IsNew,
+                Level=Math.Max(1,x.Level), Experience=Math.Max(0,x.Experience) };
         }
         private static bool IsValidRarity(string rarity)
         {
