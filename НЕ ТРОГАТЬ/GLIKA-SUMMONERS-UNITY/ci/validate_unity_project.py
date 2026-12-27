@@ -84,7 +84,7 @@ check(creature_definition_path.is_file() and "SignatureSkill" in creature_defini
 check(skill_definition_path.is_file() and all(token in skill_definition_text for token in
       ("SkillEffect", "SecondaryPower", "ChainToNextEnemy", "ChainDamageRatio", "Cooldown", "Duration")),
       "SkillDefinition exposes primary effect, duration, cooldown and optional secondary/chain behavior")
-has_scriptable_roster_handoff = ("Resources.LoadAll<CreatureDefinition>(\\"GLIKA/Creatures\\")" in source and
+has_scriptable_roster_handoff = ('Resources.LoadAll<CreatureDefinition>("GLIKA/Creatures")' in source and
     "PlayerRoster.All(x => byId.ContainsKey(x.Name))" in source and "definition.SignatureSkill" in source)
 has_collection_roster_handoff = ("CollectionRosterService.GetAll()" in source and
     "SquadRosterService.GetSlots()" in source and "ApplyCatalogSignatureSkill" in source)
