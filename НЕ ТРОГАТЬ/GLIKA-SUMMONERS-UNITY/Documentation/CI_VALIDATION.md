@@ -12,6 +12,10 @@ py .\GLIKA-SUMMONERS-UNITY\ci\validate_unity_project.py
 A passing static validation is not a Unity Editor compilation, Play Mode test, Android build, or physical-device test. A release APK is not considered ready until the checks in [BUILD_ANDROID.md](BUILD_ANDROID.md) are completed.
 
 
+## Starter asset preflight
+
+The Android build method calls `GlikaSummonersAssetFactory.EnsureStarterRosterAssets()` before `BuildPipeline.BuildPlayer`. It creates or repairs the five starter creature and skill assets under `Assets/Resources/GLIKA`, saves and refreshes the AssetDatabase, then validates stable IDs, positive base stats and expected skill values (including IGNIS burn, SHIP heal, BRUM shield and VOLT chain settings). A missing or mismatched starter asset stops the build before APK compilation.
+
 ## GameCI automation
 
 The workflow `.github/workflows/glika-summoners-gameci.yml` runs the static validator, then builds Android APK and Windows x64 artifacts with GameCI. It runs on pushes to non-main branches, pull requests targeting `main`, and manual dispatch.
