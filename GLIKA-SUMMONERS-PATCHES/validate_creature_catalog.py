@@ -232,6 +232,55 @@ def validate_basic_summon_transaction(runtime_source: str) -> None:
 
 
 
+def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> None:
+    """Check every catalog fighter at the roster-to-battle boundary."""
+    expected_targets = {"Damage": "EnemySingle", "Heal": "AllyLowestHpRatio",
+                        "Shield": "SelfOrAlly", "Buff": "SelfOrAlly"}
+    creatures = catalog.get("creatures", [])
+    require(bool(creatures), "Battle roster cannot be validated against an empty catalog")
+    for creature in creatures:
+        creature_id = creature.get("id", "<unknown>")
+        stats = creature.get("stats") or {}
+        for stat in ("hp", "attack", "defense", "speed"):
+            value = stats.get(stat)
+            require(isinstance(value, int) and not isinstance(value, bool) and value > 0,
+                    f"{creature_id}: battle stat {stat} must be a positive integer")
+        skill = creature.get("signatureSkill") or {}
+        effect = skill.get("effect")
+        require(effect in expected_targets, f"{creature_id}: unsupported battle skill effect {effect!r}")
+        require(skill.get("targetRule") == expected_targets[effect],
+                f"{creature_id}: {effect} must target {expected_targets[effect]}")
+        power = skill.get("power")
+        require(isinstance(power, (int, float)) and not isinstance(power, bool) and power > 0,
+                f"{creature_id}: skill power must be positive")
+        cooldown = skill.get("cooldownTurns")
+        require(isinstance(cooldown, int) and not isinstance(cooldown, bool) and cooldown >= 1,
+                f"{creature_id}: skill cooldown must be at least one turn")
+        require(bool(skill.get("name")), f"{creature_id}: signature skill name is missing")
+    for required in (
+        "var owned = CollectionRosterService.GetAll();",
+        "var squadSlots = SquadRosterService.GetSlots();",
+        "owned.FirstOrDefault(x => x.InstanceId == instanceId)",
+        "SummonService.TryGetCreatureStats(instance.CreatureId",
+        "SummonService.TryGetCreatureSkillData(instance.CreatureId",
+        "new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed",
+        "instance.Level",
+        "allies.Add(CreateCombatant(spec, true, allyIndex++));",
+        "private bool ApplyCatalogSignatureSkill(Combatant caster, Combatant target)",
+        'if(effect=="heal")', 'if(effect=="shield")', 'if(effect=="buff")',
+        "DealDamage(caster,target,damage",
+        "active.Cooldown=Mathf.Max(1,active.SkillCooldownTurns)",
+    ):
+        require(required in runtime_source, f"Battle roster/skill integration is missing {required!r}")
+    require("SummonedElementColor(element)" in runtime_source,
+            "Summoned fighter element is not transferred to the battle visual spec")
+    require("if (allyIndex == 0)" in runtime_source,
+            "Legacy starter roster fallback is missing when no custom squad is assigned")
+    require("OrderBy(x=>(float)x.Hp/x.MaxHp)" in runtime_source,
+            "Heal must select the living ally with the lowest HP ratio")
+    require('targetRule == "SelfOrAlly"' in runtime_source,
+            "Shield/Buff must not apply to enemy targets")
+
 def main() -> int:
     try:
         catalog = load_json(CATALOG_PATH)
@@ -241,6 +290,7 @@ def main() -> int:
         basic = next((item for item in odds["scrolls"] if item.get("id") == "BASIC"), None)
         require(basic is not None, "Basic scroll config (BASIC) is missing")
         validate_basic_roll_boundaries(basic["rarityWeights"])
+        validate_battle_roster_and_skills(catalog, runtime_source)
         present_rarities = {item["rarity"] for item in catalog["creatures"]}
         require(present_rarities == set(RARITY_CODES),
                 "Current partial catalog must contain at least one creature for each rarity")
