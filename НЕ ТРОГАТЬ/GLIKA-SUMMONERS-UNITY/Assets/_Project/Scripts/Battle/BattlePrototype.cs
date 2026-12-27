@@ -58,16 +58,16 @@ namespace Glika.Summoners
 
         private sealed class CreatureSpec
         {
-            public readonly string Name, Element;
+            public readonly string Id, Name, Element;
             public readonly int Hp, Attack, Defense, Speed;
             public readonly Color Color;
             public readonly CreatureDefinition Definition;
-            public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color, CreatureDefinition definition = null)
-            { Name=name; Element=element; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; Definition=definition; }
+            public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color, CreatureDefinition definition = null, string id = null)
+            { Id=string.IsNullOrEmpty(id) ? name : id; Name=name; Element=element; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; Definition=definition; }
         }
         private sealed class Combatant
         {
-            public string Name, Element;
+            public string CreatureId, Name, Element;
             public SkillDefinition SignatureSkill;
             public int MaxHp, Hp, Attack, Defense, Speed, Cooldown, EnemySkillCooldown, BossControlCooldown, Shield, BurnTurns, BurnDamage, StunTurns, FreezeTurns, BuffTurns, BuffAttackBonus, BuffAppliedAtTurn;
             public bool IsAlly, IsBoss, Defending, BossAbilityPrimed, BossPhaseTwo;
@@ -338,7 +338,8 @@ namespace Glika.Summoners
                         definition.Defense,
                         definition.Speed,
                         definition.AccentColor,
-                        definition);
+                        definition,
+                        definition.CreatureId);
                     allies.Add(CreateCombatant(spec, true, i));
                 }
             }
@@ -368,21 +369,21 @@ namespace Glika.Summoners
             float stageScale = !ally && currentStage != null
                 ? 1f + stageSteps * 0.04f + stageSteps * stageSteps * 0.0008f
                 : 1f;
-            int creatureLevel = ally ? CampaignProgress.GetCreatureLevel(spec.Name) : 1;
+            int creatureLevel = ally ? CampaignProgress.GetCreatureLevel(spec.Id) : 1;
             float growth = ally ? 1f + (creatureLevel - 1) * 0.035f : 1f;
-            EquipmentDefinition equipment = ally ? CampaignProgress.GetEquippedEquipment(spec.Name) : null;
+            EquipmentDefinition equipment = ally ? CampaignProgress.GetEquippedEquipment(spec.Id) : null;
             int maxHp = Mathf.RoundToInt(spec.Hp * growth * stageScale * (isBoss ? 2.3f : 1f)) + (equipment == null ? 0 : equipment.Health);
             string combatElement = isBoss ? BossElement(currentStage.BossId) : spec.Element;
-            var unit=new Combatant{Name=displayName,Element=combatElement,MaxHp=maxHp,Hp=maxHp,
+            var unit=new Combatant{CreatureId=spec.Id,Name=displayName,Element=combatElement,MaxHp=maxHp,Hp=maxHp,
                 Attack=Mathf.RoundToInt(spec.Attack * growth * stageScale * (isBoss ? 1.45f : 1f)) + (equipment == null ? 0 : equipment.Attack),
                 Defense=Mathf.RoundToInt(spec.Defense * growth * stageScale * (isBoss ? 1.25f : 1f)) + (equipment == null ? 0 : equipment.Defense),
                 Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),SignatureSkill=ally && spec.Definition != null ? spec.Definition.SignatureSkill : null,IsAlly=ally,IsBoss=isBoss,Lane=lane};
             if (ally)
-                unit.Hp = Mathf.Clamp(Mathf.RoundToInt(maxHp * CampaignProgress.GetCreatureHealthPermille(spec.Name) / 1000f), 1, maxHp);
+                unit.Hp = Mathf.Clamp(Mathf.RoundToInt(maxHp * CampaignProgress.GetCreatureHealthPermille(spec.Id) / 1000f), 1, maxHp);
             var root=new GameObject(displayName);
             if (isBoss) root.transform.localScale = Vector3.one * 1.35f;
             root.transform.position=new Vector3(ally?-4.5f:4.5f,.05f,(lane-2)*1.5f);
-            string visualId = ally ? spec.Name : isBoss ? BossVisualId(currentStage.BossId) : EnemyVisualId(spec.Name);
+            string visualId = ally ? spec.Id : isBoss ? BossVisualId(currentStage.BossId) : EnemyVisualId(spec.Name);
             Color visualAccent = isBoss ? BossAccent(currentStage.BossId) : spec.Color;
             var model=GuardianVisualFactory.Create(visualId,visualAccent,!ally,root.transform,isBoss);
             StartCoroutine(AnimateIdle(model.transform));
@@ -590,7 +591,7 @@ namespace Glika.Summoners
                         x => CampaignProgress.GetCreatureLevel(x.Name));
                     bool firstClear = currentStage != null &&
                                       currentStage.StageNumber > CampaignProgress.HighestCompletedStage;
-                    string[] partyIds = allies.Select(x => x.Name).ToArray();
+                    string[] partyIds = allies.Select(x => x.CreatureId).ToArray();
                     int[] partyHp = allies.Select(x => x.Hp).ToArray();
                     int[] partyMaxHp = allies.Select(x => x.MaxHp).ToArray();
                     bool saved = currentStage != null && CampaignProgress.RecordVictory(
@@ -1321,10 +1322,10 @@ namespace Glika.Summoners
             var lines = new List<string> { "GLIKA GUARDIAN CODEX", "YOUR SUMMONED TEAM  //  LEVELS • STATS • EQUIPMENT", "" };
             foreach (var spec in PlayerRoster)
             {
-                int level = CampaignProgress.GetCreatureLevel(spec.Name);
-                int xp = CampaignProgress.GetCreatureExperience(spec.Name);
+                int level = CampaignProgress.GetCreatureLevel(spec.Id);
+                int xp = CampaignProgress.GetCreatureExperience(spec.Id);
                 float growth = 1f + (level - 1) * 0.035f;
-                var gear = CampaignProgress.GetEquippedEquipment(spec.Name);
+                var gear = CampaignProgress.GetEquippedEquipment(spec.Id);
                 int hp = Mathf.RoundToInt(spec.Hp * growth) + (gear == null ? 0 : gear.Health);
                 int attack = Mathf.RoundToInt(spec.Attack * growth) + (gear == null ? 0 : gear.Attack);
                 int defense = Mathf.RoundToInt(spec.Defense * growth) + (gear == null ? 0 : gear.Defense);
