@@ -25,11 +25,6 @@ replace_once(
     "combat action hint field",
 )
 replace_once(
-    "        private Text statusText, turnText, logText, combatActionHint;",
-    "        private Text statusText, turnText, logText, combatActionHint;\n        private float lastAcceptedUiClickTime = -1f;",
-    "global UI click debounce state",
-)
-replace_once(
     "        private Button attackButton, skillButton, defendButton, continueButton;",
     "        private Button attackButton, skillButton, defendButton, targetButton, continueButton;",
     "target button field",
@@ -183,15 +178,16 @@ replace_once(
     "button=go.AddComponent<Button>();button.targetGraphic=image;button.onClick.AddListener(()=>action());",
     """button=go.AddComponent<Button>();
             button.targetGraphic=image;
+            // Debounce this control only: selecting a target must not suppress the next action button.
+            float lastAcceptedClickTime = -1f;
             button.onClick.AddListener(() =>
             {
-                // Shared gate blocks accidental rapid taps across all runtime buttons.
                 float now = Time.unscaledTime;
-                if (now - lastAcceptedUiClickTime < 0.35f) return;
-                lastAcceptedUiClickTime = now;
+                if (now - lastAcceptedClickTime < 0.18f) return;
+                lastAcceptedClickTime = now;
                 action();
             });""",
-    "global runtime button double-click protection",
+    "per-button double-click protection",
 )
 
 path.write_text(source, encoding="utf-8")
@@ -205,7 +201,7 @@ checks = {
     "pointer target selection is implemented": "IPointerClickHandler" in source and "OnPointerClick(PointerEventData eventData)" in source,
     "only one EventSystem is created": "FindObjectOfType<UnityEngine.EventSystems.EventSystem>()" in source,
     "skill cooldown is enforced": "active.Cooldown==0" in source,
-    "all runtime buttons share a double-click debounce": "lastAcceptedUiClickTime" in source and "now - lastAcceptedUiClickTime < 0.35f" in source,
+    "each runtime button has an independent double-click debounce": "lastAcceptedClickTime" in source and "now - lastAcceptedClickTime < 0.18f" in source and "lastAcceptedUiClickTime" not in source,
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
