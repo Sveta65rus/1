@@ -36,7 +36,7 @@ jobs:
           python-version: '3.12'
 
       - name: Validate runtime patch script syntax
-        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py
+        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py
 
       - name: Install C# syntax parser
         run: python -m pip install tree-sitter tree-sitter-c-sharp
