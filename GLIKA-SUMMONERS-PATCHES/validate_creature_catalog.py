@@ -292,13 +292,13 @@ def main() -> int:
         basic = next((item for item in odds["scrolls"] if item.get("id") == "BASIC"), None)
         require(basic is not None, "Basic scroll config (BASIC) is missing")
         validate_basic_roll_boundaries(basic["rarityWeights"])
-        validate_battle_roster_and_skills(catalog, runtime_source)
         present_rarities = {item["rarity"] for item in catalog["creatures"]}
         require(present_rarities == set(RARITY_CODES),
                 "Current partial catalog must contain at least one creature for each rarity")
         runtime_generator = ROOT / "ApplySummoningSystem.py"
         require(runtime_generator.is_file(), "Summon runtime generator is missing")
         runtime_source = runtime_generator.read_text(encoding="utf-8")
+        validate_battle_roster_and_skills(catalog, runtime_source)
         validate_basic_summon_transaction(runtime_source)
         for required in (
             "TrySummonBasic", "TryResolveBasicRoll", "TryClaimStarterRare",
