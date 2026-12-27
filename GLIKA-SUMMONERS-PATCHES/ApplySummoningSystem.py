@@ -578,8 +578,11 @@ new_build_combatants = """        private void BuildCombatants()
 """
 battle = battle.replace(old_build_combatants, new_build_combatants, 1)
 battle = battle.replace(
-    "bool saved = currentStage != null && CampaignProgress.RecordVictory(\\n                        currentStage.StageNumber, currentStage.GoldReward, currentStage.ExperienceReward,\\n                        partyIds, partyHp, partyMaxHp);",
-    "bool saved = currentStage != null && CampaignProgress.RecordVictory(\\n                        currentStage.StageNumber, currentStage.GoldReward, currentStage.ExperienceReward,\\n                        partyIds, partyHp, partyMaxHp);\\n                    if (saved && currentStage != null) CollectionRosterService.GrantSquadExperience(currentStage.ExperienceReward);", 1)
+    "partyIds, partyHp, partyMaxHp);",
+    "partyIds, partyHp, partyMaxHp);\n                    if (saved && currentStage != null) CollectionRosterService.GrantSquadExperience(currentStage.ExperienceReward);", 1)
+battle = battle.replace(
+    "bool saved = currentStage != null && CampaignProgress.RecordVictory(\n                        currentStage.StageNumber, currentStage.GoldReward, currentStage.ExperienceReward,\n                        partyIds, partyHp, partyMaxHp);",
+    "bool saved = currentStage != null && CampaignProgress.RecordVictory(\n                        currentStage.StageNumber, currentStage.GoldReward, currentStage.ExperienceReward,\n                        partyIds, partyHp, partyMaxHp);\n                    if (saved && currentStage != null) CollectionRosterService.GrantSquadExperience(currentStage.ExperienceReward);", 1)
 start_marker = '            WriteLog("CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING.");'
 starter_startup = """            string startupMessage = "CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING.";
             if (!CollectionRosterService.StarterRewardClaimed)
