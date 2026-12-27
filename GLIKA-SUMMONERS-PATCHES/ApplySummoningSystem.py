@@ -4,7 +4,7 @@ from pathlib import Path
 import json
 import shutil
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parent
 PROJECT = ROOT / "GLIKA-SUMMONERS-UNITY"
 DATA = ROOT / "GLIKA-SUMMONERS-PATCHES" / "Data"
 RESOURCE_DIR = PROJECT / "Assets" / "Resources"
