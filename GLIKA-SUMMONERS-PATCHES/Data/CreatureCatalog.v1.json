@@ -1,0 +1,759 @@
+{
+  "schemaVersion": 1,
+  "catalogId": "GLIKA_SUMMONERS_CREATURE_CATALOG",
+  "status": "prototype-data-draft-not-integrated",
+  "targetRoster": {
+    "total": 1000,
+    "rarityCounts": {
+      "Common": 500,
+      "Uncommon": 280,
+      "Rare": 150,
+      "Epic": 60,
+      "Legendary": 10
+    }
+  },
+  "enums": {
+    "factions": [
+      "Crownward",
+      "Wildborn",
+      "Stoneforged",
+      "Arcanum",
+      "Umbral"
+    ],
+    "classes": [
+      "Defender",
+      "Warrior",
+      "Ranger",
+      "Mage",
+      "Healer",
+      "Assassin",
+      "Summoner",
+      "Commander"
+    ],
+    "elements": [
+      "Fire",
+      "Nature",
+      "Earth",
+      "Ice",
+      "Electric"
+    ],
+    "rarities": [
+      "Common",
+      "Uncommon",
+      "Rare",
+      "Epic",
+      "Legendary"
+    ]
+  },
+  "validationRules": [
+    "id is stable, unique, uppercase ASCII and never derived from display name",
+    "every creature has exactly one faction, class, element and rarity",
+    "class and rarity are independent axes",
+    "stats are positive integers; speed is tuned separately from power",
+    "skill IDs are unique; skill effect and target rule must be supported by combat runtime",
+    "all 1000 IDs must be unique; no cosmetic variants count as separate gameplay creatures"
+  ],
+  "batchSummary": {
+    "count": 30,
+    "rarityCounts": {
+      "Common": 15,
+      "Uncommon": 8,
+      "Rare": 4,
+      "Epic": 2,
+      "Legendary": 1
+    },
+    "uniqueIds": 30
+  },
+  "creatures": [
+    {
+      "id": "GLK-CMN-001",
+      "name": "Alden",
+      "rarity": "Common",
+      "faction": "Crownward",
+      "class": "Warrior",
+      "element": "Fire",
+      "stats": {
+        "hp": 128,
+        "attack": 21,
+        "defense": 13,
+        "speed": 14
+      },
+      "signatureSkill": {
+        "id": "GLK-CMN-001-SK1",
+        "name": "Squire's Cut",
+        "effect": "Damage",
+        "power": 1.25,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-CMN-002",
+      "name": "Mira",
+      "rarity": "Common",
+      "faction": "Crownward",
+      "class": "Healer",
+      "element": "Nature",
+      "stats": {
+        "hp": 118,
+        "attack": 12,
+        "defense": 15,
+        "speed": 17
+      },
+      "signatureSkill": {
+        "id": "GLK-CMN-002-SK1",
+        "name": "Field Remedy",
+        "effect": "Heal",
+        "power": 0.18,
+        "cooldownTurns": 3,
+        "targetRule": "AllyLowestHpRatio"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-CMN-003",
+      "name": "Tarin",
+      "rarity": "Common",
+      "faction": "Crownward",
+      "class": "Ranger",
+      "element": "Electric",
+      "stats": {
+        "hp": 105,
+        "attack": 20,
+        "defense": 10,
+        "speed": 21
+      },
+      "signatureSkill": {
+        "id": "GLK-CMN-003-SK1",
+        "name": "Quick Bolt",
+        "effect": "Damage",
+        "power": 1.2,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-CMN-004",
+      "name": "Brann",
+      "rarity": "Common",
+      "faction": "Crownward",
+      "class": "Defender",
+      "element": "Earth",
+      "stats": {
+        "hp": 155,
+        "attack": 14,
+        "defense": 21,
+        "speed": 8
+      },
+      "signatureSkill": {
+        "id": "GLK-CMN-004-SK1",
+        "name": "Brace",
+        "effect": "Shield",
+        "power": 0.2,
+        "cooldownTurns": 3,
+        "targetRule": "SelfOrAlly"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-CMN-005",
+      "name": "Elowen",
+      "rarity": "Common",
+      "faction": "Wildborn",
+      "class": "Healer",
+      "element": "Nature",
+      "stats": {
+        "hp": 132,
+        "attack": 11,
+        "defense": 17,
+        "speed": 13
+      },
+      "signatureSkill": {
+        "id": "GLK-CMN-005-SK1",
+        "name": "Rootsong",
+        "effect": "Heal",
+        "power": 0.16,
+        "cooldownTurns": 3,
+        "targetRule": "AllyLowestHpRatio"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-CMN-006",
+      "name": "Rusk",
+      "rarity": "Common",
+      "faction": "Wildborn",
+      "class": "Assassin",
+      "element": "Ice",
+      "stats": {
+        "hp": 98,
+        "attack": 23,
+        "defense": 9,
+        "speed": 22
+      },
+      "signatureSkill": {
+        "id": "GLK-CMN-006-SK1",
+        "name": "Rime Fang",
+        "effect": "Damage",
+        "power": 1.35,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-CMN-007",
+      "name": "Ketta",
+      "rarity": "Common",
+      "faction": "Wildborn",
+      "class": "Ranger",
+      "element": "Fire",
+      "stats": {
+        "hp": 112,
+        "attack": 19,
+        "defense": 11,
+        "speed": 18
+      },
+      "signatureSkill": {
+        "id": "GLK-CMN-007-SK1",
+        "name": "Thorn Shot",
+        "effect": "Damage",
+        "power": 1.15,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-CMN-008",
+      "name": "Mosskin",
+      "rarity": "Common",
+      "faction": "Wildborn",
+      "class": "Summoner",
+      "element": "Nature",
+      "stats": {
+        "hp": 125,
+        "attack": 14,
+        "defense": 14,
+        "speed": 12
+      },
+      "signatureSkill": {
+        "id": "GLK-CMN-008-SK1",
+        "name": "Sprout Wisp",
+        "effect": "Damage",
+        "power": 1.1,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-CMN-009",
+      "name": "Dorn",
+      "rarity": "Common",
+      "faction": "Stoneforged",
+      "class": "Defender",
+      "element": "Earth",
+      "stats": {
+        "hp": 168,
+        "attack": 13,
+        "defense": 23,
+        "speed": 6
+      },
+      "signatureSkill": {
+        "id": "GLK-CMN-009-SK1",
+        "name": "Granite Guard",
+        "effect": "Shield",
+        "power": 0.22,
+        "cooldownTurns": 3,
+        "targetRule": "SelfOrAlly"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-CMN-010",
+      "name": "Pella",
+      "rarity": "Common",
+      "faction": "Stoneforged",
+      "class": "Warrior",
+      "element": "Electric",
+      "stats": {
+        "hp": 136,
+        "attack": 20,
+        "defense": 16,
+        "speed": 10
+      },
+      "signatureSkill": {
+        "id": "GLK-CMN-010-SK1",
+        "name": "Hammer Arc",
+        "effect": "Damage",
+        "power": 1.2,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-CMN-011",
+      "name": "Iven",
+      "rarity": "Common",
+      "faction": "Arcanum",
+      "class": "Mage",
+      "element": "Ice",
+      "stats": {
+        "hp": 101,
+        "attack": 24,
+        "defense": 9,
+        "speed": 19
+      },
+      "signatureSkill": {
+        "id": "GLK-CMN-011-SK1",
+        "name": "Frost Spark",
+        "effect": "Damage",
+        "power": 1.4,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-CMN-012",
+      "name": "Seli",
+      "rarity": "Common",
+      "faction": "Arcanum",
+      "class": "Commander",
+      "element": "Fire",
+      "stats": {
+        "hp": 120,
+        "attack": 16,
+        "defense": 13,
+        "speed": 16
+      },
+      "signatureSkill": {
+        "id": "GLK-CMN-012-SK1",
+        "name": "Rallying Sign",
+        "effect": "Buff",
+        "power": 0.08,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-CMN-013",
+      "name": "Nox",
+      "rarity": "Common",
+      "faction": "Umbral",
+      "class": "Assassin",
+      "element": "Fire",
+      "stats": {
+        "hp": 96,
+        "attack": 24,
+        "defense": 8,
+        "speed": 23
+      },
+      "signatureSkill": {
+        "id": "GLK-CMN-013-SK1",
+        "name": "Shadow Nick",
+        "effect": "Damage",
+        "power": 1.3,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-CMN-014",
+      "name": "Vey",
+      "rarity": "Common",
+      "faction": "Umbral",
+      "class": "Mage",
+      "element": "Electric",
+      "stats": {
+        "hp": 108,
+        "attack": 22,
+        "defense": 10,
+        "speed": 18
+      },
+      "signatureSkill": {
+        "id": "GLK-CMN-014-SK1",
+        "name": "Static Hex",
+        "effect": "Damage",
+        "power": 1.25,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-CMN-015",
+      "name": "Orrin",
+      "rarity": "Common",
+      "faction": "Umbral",
+      "class": "Defender",
+      "element": "Ice",
+      "stats": {
+        "hp": 148,
+        "attack": 15,
+        "defense": 19,
+        "speed": 9
+      },
+      "signatureSkill": {
+        "id": "GLK-CMN-015-SK1",
+        "name": "Dusk Ward",
+        "effect": "Shield",
+        "power": 0.18,
+        "cooldownTurns": 3,
+        "targetRule": "SelfOrAlly"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-UNC-001",
+      "name": "Serah",
+      "rarity": "Uncommon",
+      "faction": "Crownward",
+      "class": "Commander",
+      "element": "Fire",
+      "stats": {
+        "hp": 142,
+        "attack": 19,
+        "defense": 16,
+        "speed": 17
+      },
+      "signatureSkill": {
+        "id": "GLK-UNC-001-SK1",
+        "name": "Banner of Dawn",
+        "effect": "Buff",
+        "power": 0.12,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-UNC-002",
+      "name": "Fenra",
+      "rarity": "Uncommon",
+      "faction": "Wildborn",
+      "class": "Ranger",
+      "element": "Nature",
+      "stats": {
+        "hp": 124,
+        "attack": 23,
+        "defense": 12,
+        "speed": 20
+      },
+      "signatureSkill": {
+        "id": "GLK-UNC-002-SK1",
+        "name": "Briar Volley",
+        "effect": "Damage",
+        "power": 1.45,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-UNC-003",
+      "name": "Korr",
+      "rarity": "Uncommon",
+      "faction": "Stoneforged",
+      "class": "Warrior",
+      "element": "Earth",
+      "stats": {
+        "hp": 176,
+        "attack": 22,
+        "defense": 22,
+        "speed": 9
+      },
+      "signatureSkill": {
+        "id": "GLK-UNC-003-SK1",
+        "name": "Faultline",
+        "effect": "Damage",
+        "power": 1.5,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-UNC-004",
+      "name": "Lysette",
+      "rarity": "Uncommon",
+      "faction": "Arcanum",
+      "class": "Mage",
+      "element": "Ice",
+      "stats": {
+        "hp": 116,
+        "attack": 27,
+        "defense": 11,
+        "speed": 18
+      },
+      "signatureSkill": {
+        "id": "GLK-UNC-004-SK1",
+        "name": "Glass Comet",
+        "effect": "Damage",
+        "power": 1.55,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-UNC-005",
+      "name": "Varka",
+      "rarity": "Uncommon",
+      "faction": "Umbral",
+      "class": "Assassin",
+      "element": "Electric",
+      "stats": {
+        "hp": 108,
+        "attack": 26,
+        "defense": 10,
+        "speed": 24
+      },
+      "signatureSkill": {
+        "id": "GLK-UNC-005-SK1",
+        "name": "Night Circuit",
+        "effect": "Damage",
+        "power": 1.5,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-UNC-006",
+      "name": "Toma",
+      "rarity": "Uncommon",
+      "faction": "Crownward",
+      "class": "Defender",
+      "element": "Nature",
+      "stats": {
+        "hp": 184,
+        "attack": 16,
+        "defense": 24,
+        "speed": 8
+      },
+      "signatureSkill": {
+        "id": "GLK-UNC-006-SK1",
+        "name": "Oathwall",
+        "effect": "Shield",
+        "power": 0.28,
+        "cooldownTurns": 3,
+        "targetRule": "SelfOrAlly"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-UNC-007",
+      "name": "Asha",
+      "rarity": "Uncommon",
+      "faction": "Wildborn",
+      "class": "Healer",
+      "element": "Fire",
+      "stats": {
+        "hp": 138,
+        "attack": 14,
+        "defense": 18,
+        "speed": 16
+      },
+      "signatureSkill": {
+        "id": "GLK-UNC-007-SK1",
+        "name": "Ember Balm",
+        "effect": "Heal",
+        "power": 0.24,
+        "cooldownTurns": 3,
+        "targetRule": "AllyLowestHpRatio"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-UNC-008",
+      "name": "Rell",
+      "rarity": "Uncommon",
+      "faction": "Arcanum",
+      "class": "Summoner",
+      "element": "Electric",
+      "stats": {
+        "hp": 130,
+        "attack": 20,
+        "defense": 14,
+        "speed": 19
+      },
+      "signatureSkill": {
+        "id": "GLK-UNC-008-SK1",
+        "name": "Twin Wisps",
+        "effect": "Damage",
+        "power": 1.35,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-RAR-001",
+      "name": "Maelis",
+      "rarity": "Rare",
+      "faction": "Crownward",
+      "class": "Healer",
+      "element": "Ice",
+      "stats": {
+        "hp": 158,
+        "attack": 16,
+        "defense": 21,
+        "speed": 18
+      },
+      "signatureSkill": {
+        "id": "GLK-RAR-001-SK1",
+        "name": "Winter Grace",
+        "effect": "Heal",
+        "power": 0.32,
+        "cooldownTurns": 3,
+        "targetRule": "AllyLowestHpRatio"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-RAR-002",
+      "name": "Thornak",
+      "rarity": "Rare",
+      "faction": "Wildborn",
+      "class": "Defender",
+      "element": "Nature",
+      "stats": {
+        "hp": 205,
+        "attack": 19,
+        "defense": 27,
+        "speed": 10
+      },
+      "signatureSkill": {
+        "id": "GLK-RAR-002-SK1",
+        "name": "Ancient Bark",
+        "effect": "Shield",
+        "power": 0.36,
+        "cooldownTurns": 3,
+        "targetRule": "SelfOrAlly"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-RAR-003",
+      "name": "Zerik",
+      "rarity": "Rare",
+      "faction": "Umbral",
+      "class": "Assassin",
+      "element": "Fire",
+      "stats": {
+        "hp": 124,
+        "attack": 31,
+        "defense": 12,
+        "speed": 27
+      },
+      "signatureSkill": {
+        "id": "GLK-RAR-003-SK1",
+        "name": "Cinder Veil",
+        "effect": "Damage",
+        "power": 1.85,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-RAR-004",
+      "name": "Oria",
+      "rarity": "Rare",
+      "faction": "Arcanum",
+      "class": "Mage",
+      "element": "Electric",
+      "stats": {
+        "hp": 142,
+        "attack": 30,
+        "defense": 14,
+        "speed": 21
+      },
+      "signatureSkill": {
+        "id": "GLK-RAR-004-SK1",
+        "name": "Storm Prism",
+        "effect": "Damage",
+        "power": 1.75,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-EPC-001",
+      "name": "Vaeloria",
+      "rarity": "Epic",
+      "faction": "Arcanum",
+      "class": "Summoner",
+      "element": "Ice",
+      "stats": {
+        "hp": 176,
+        "attack": 28,
+        "defense": 19,
+        "speed": 22
+      },
+      "signatureSkill": {
+        "id": "GLK-EPC-001-SK1",
+        "name": "Astral Familiar",
+        "effect": "Damage",
+        "power": 1.8,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-EPC-002",
+      "name": "Draegor",
+      "rarity": "Epic",
+      "faction": "Stoneforged",
+      "class": "Commander",
+      "element": "Earth",
+      "stats": {
+        "hp": 238,
+        "attack": 24,
+        "defense": 31,
+        "speed": 12
+      },
+      "signatureSkill": {
+        "id": "GLK-EPC-002-SK1",
+        "name": "Citadel March",
+        "effect": "Buff",
+        "power": 0.18,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    },
+    {
+      "id": "GLK-LGD-001",
+      "name": "Aureth",
+      "rarity": "Legendary",
+      "faction": "Crownward",
+      "class": "Warrior",
+      "element": "Fire",
+      "stats": {
+        "hp": 220,
+        "attack": 36,
+        "defense": 24,
+        "speed": 25
+      },
+      "signatureSkill": {
+        "id": "GLK-LGD-001-SK1",
+        "name": "Solar Verdict",
+        "effect": "Damage",
+        "power": 2.1,
+        "cooldownTurns": 3,
+        "targetRule": "EnemySingle"
+      },
+      "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
+    }
+  ]
+}
