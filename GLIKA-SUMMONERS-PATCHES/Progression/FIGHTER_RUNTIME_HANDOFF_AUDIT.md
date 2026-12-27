@@ -88,3 +88,7 @@ Static validation is not equivalent to Unity Play Mode, Android compilation, APK
 - [ ] Expand the catalog beyond the current 30-record draft only after the runtime and balance schema are stable.
 
 **Current status:** collection-to-battle transfer exists in the generated disposable runtime and has static CI coverage. Full ScriptableObject integration, per-instance health, complete starter-skill consolidation, Android APK and device verification are not yet complete.
+
+## Starter ScriptableObject correction in the generated build
+
+The build patch generator now normalizes the three known legacy asset mismatches in the disposable Unity copy only: IGNIS burn duration 2 → 3 turns, SHIP heal power 35 → 40, and BRUM shield power 45 → 55. The protected source asset factory remains unchanged. This keeps generated starter definitions aligned with the current legacy battle behavior without editing the protected project tree. VOLT chain behavior remains legacy-only because `SkillDefinition` has no chain-target schema.
