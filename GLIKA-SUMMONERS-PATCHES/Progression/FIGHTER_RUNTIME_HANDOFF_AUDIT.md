@@ -1,88 +1,90 @@
-# Fighter-to-Battle Runtime Handoff — verified audit
+# Fighter-to-Battle Handoff — corrected implementation audit
 
-**Scope:** inspect the current Unity runtime on feature/summoners-gameplay-hardening; prepare the three parallel workstreams.
-**Status:** source audit completed; runtime integration NOT implemented or Unity-tested in this commit.
+**Audit scope:** GitHub work branches and their disposable-build patch pipeline. The protected Unity source under `НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY` was not edited directly.
 
-## Verified source facts
+## Correction to the previous audit
 
-The Unity project is stored under НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY. This folder is explicitly protected and must not be edited by this workstream. Changes here are documentation/patch-planning only until the owner authorizes a controlled patch application.
+The earlier audit inspected the unchanged `BattlePrototype.cs` and did not fully account for `GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py`. That patch generator already performs a real collection-to-battle handoff in the disposable Unity copy used by GameCI. The statement that there was no fighter handoff at all was incomplete.
 
-### Current battle roster and stat path
+## Existing handoff path — verified in the patch generator
 
-BattlePrototype.BuildCombatants() creates allies exclusively from the hard-coded PlayerRoster array:
+`CreatureCatalog.v1.json` → `SummonService` → `CollectionRosterService` → `SquadRosterService` → `BattlePrototype.BuildCombatants()` → `CreateCombatant()` → `ApplyCatalogSignatureSkill()`.
 
-| Fighter | Element | Base HP | ATK | DEF | SPD |
-|---|---|---:|---:|---:|---:|
-| IGNIS | FIRE | 125 | 24 | 13 | 18 |
-| SHIP | NATURE | 145 | 13 | 17 | 15 |
-| BRUM | EARTH | 175 | 17 | 23 | 8 |
-| FROST | ICE | 120 | 19 | 12 | 17 |
-| VOLT | ELECTRIC | 112 | 21 | 11 | 23 |
+- The battle reads owned collection instances and five squad slots.
+- Each assigned instance is resolved by `InstanceId`; stats and signature-skill data are looked up by stable catalog `CreatureId`.
+- The runtime combatant receives the catalog's base stats, skill name/effect/power/cooldown/target rule and collection level.
+- Existing starter `PlayerRoster` remains as a fallback when no valid squad members are assigned.
+- `CollectionRosterService.GrantSquadExperience()` awards squad XP only after a saved first-clear victory.
+- Enemy and boss creation continues through the existing enemy roster and campaign-stage scaling.
 
-CreateCombatant() then applies ally level growth (3.5% per level above 1), equipped item bonuses, and saved health permille. Enemy stats use stage scaling; boss scaling is applied separately. These existing progression/equipment/health rules must remain intact.
+## Catalog audit — current checked data
 
-### Missing handoff
+| Check | Result |
+|---|---:|
+| Current catalog records | 30 / target 1000 |
+| Unique stable creature IDs | 30 / 30 |
+| Missing or invalid base stat fields | 0 |
+| Missing signature-skill records | 0 |
+| Damage skills | 18 |
+| Heal skills | 4 |
+| Shield skills | 5 |
+| Buff skills | 3 |
 
-CreatureDefinition already exposes CreatureId, DisplayName, Element, Role, MaxHealth, Attack, Defense, Speed, and SignatureSkill. SkillDefinition exposes DisplayName, Description, Effect, Power, Cooldown, and Duration.
+The 1000-creature target is not complete: the repository currently contains a 30-creature draft batch. The catalog is not a finished 1000-creature roster.
 
-- BuildCombatants() does not load or resolve any CreatureDefinition; it uses PlayerRoster.
-- CreateCombatant() takes CreatureSpec, not CreatureDefinition.
-- Combatant has no definition/skill reference.
-- PlayerAction(skill) resolves skills by hard-coded fighter name and constants.
-- The six SkillEffect enum values are not dispatched by the battle runtime.
-- The inspected tree contains .gitkeep placeholders in the Creature and Skills ScriptableObject asset folders; no actual fighter/skill asset set was found in that tree.
+## Runtime stat rules
 
-Therefore the configured ScriptableObject stats/abilities are currently not the source of truth for battle. Do not claim that fighters are already transferred from the collection/catalog.
+- Catalog HP/ATK/DEF/SPD are the base values for summoned fighters.
+- Collection instance level is transferred into `CreatureSpec`; battle growth is currently 3.5% per level above 1 for HP/ATK/DEF. Speed receives equipment bonus but no level multiplier in this path.
+- Enemy stage scaling and boss multipliers remain separate from player growth.
+- Equipment lookup, saved-health lookup, and victory health-save IDs now use stable `CreatureId` rather than a summoned display name.
+- Legacy five-fighter progression remains supported. The new collection service separately tracks instance level/experience.
 
-## Existing ability behavior that must be preserved during migration
+## Skill behavior and remaining split
 
-| Fighter | Current runtime behavior |
+The summoned JSON catalog currently supports exactly four runtime effects:
+
+| Effect | Runtime behavior |
 |---|---|
-| SHIP | Heal the living ally with the lowest HP ratio; up to 40 HP |
-| BRUM | Add up to 55 shield to self; shield cap = 50% max HP |
-| IGNIS | Deal 2× attack power, then apply 3 turns of 10 burn damage if target survives |
-| FROST | Deal 2× attack power, then apply one-turn freeze if target survives |
-| VOLT | Deal 2× attack power, one-turn stun, then chain half power to the weakest other living enemy and stun it if it survives |
+| Damage | Scaled attack power through the existing `DealDamage` pipeline |
+| Heal | Heals the living ally with the lowest HP ratio; capped at missing HP |
+| Shield | Adds shield to self or selected ally; cap remains 50% of target max HP |
+| Buff | Adds an attack bonus; duration is 3 turns and the combat log now reports 3 turns |
 
-All offensive skill damage still passes through the existing DealDamage pipeline: elemental multiplier, defense, defend reduction, shield absorption, health update, and damage visuals. Boss control resistance uses BossControlCooldown. Status ticking/turn skipping already exists and must not be duplicated.
+Unknown JSON effects are now rejected instead of silently falling through to generic damage. Missing signature-skill data now logs an error and excludes that invalid fighter from the battle.
 
-## Required implementation contract
+Important: the separate `CreatureDefinition` / `SkillDefinition` ScriptableObject system is still not the source of truth for this handoff. The starter asset factory creates five ScriptableObject definitions, but the summoned squad path reads the JSON catalog. The original five-fighter fallback still uses its legacy name-based skill code.
 
-1. Resolve the selected roster fighter by stable CreatureId, not display name or array index.
-2. Build the battle combatant from CreatureDefinition values. Keep current level growth, equipment additions, saved health, stage scaling, and boss multipliers as explicit layers on top of base definition stats.
-3. Attach SignatureSkill to the runtime combatant. Validate missing/null definitions and missing skills with a visible diagnostic; never silently substitute a different fighter.
-4. Route skill activation through one effect dispatcher for all six SkillEffect values:
-   - Damage: use the existing DealDamage pipeline.
-   - HealLowestAlly: clamp to missing HP and select only living allies.
-   - GrantShield: preserve shield cap semantics; define whether cap remains 50% max HP before changing balance.
-   - ApplyBurn: apply duration/power from the skill asset; tick through the existing burn status path.
-   - Freeze / Stun: use existing boss-resistance and turn-skip paths; do not stack duplicate status handlers.
-5. Read cooldown from the skill definition; preserve cooldown decrement timing and ensure unsuccessful/no-op skills do not consume a turn or cooldown.
-6. HUD name/description/cooldown must come from the same skill definition used by the resolver.
-7. Keep enemy and boss special abilities compatible; player skill migration must not overwrite enemy AI behavior.
-8. Persist only stable fighter IDs and progression state; never serialize transient runtime object references.
+### Starter asset discrepancies still awaiting consolidation
 
-## Verification matrix — must pass before calling this complete
+- SHIP ScriptableObject factory power is 35; legacy battle healing is up to 40 HP.
+- BRUM ScriptableObject factory power is 45; legacy battle shield gain is up to 55.
+- IGNIS ScriptableObject factory duration is 2; legacy burn lasts 3 turns and deals 10 burn damage per turn after the initial hit.
+- FROST and VOLT factory base skill values match their legacy initial damage/cooldown/duration, but VOLT's chain-target behavior is not represented by the current `SkillDefinition` fields.
 
-- [ ] Every owned fighter resolves to exactly one definition and one signature skill.
-- [ ] Unknown/duplicate IDs, null definition, and null skill fail safely with actionable diagnostics.
-- [ ] Base HP/ATK/DEF/SPD match assets before modifiers.
-- [ ] Level growth, equipment bonuses, saved HP, stage scaling, and boss scaling remain unchanged.
-- [ ] Damage skill uses elemental advantage/resistance, defense, guard, shield, health bars, and damage log.
-- [ ] Heal handles full-health team, dead allies, ties, and heal overflow.
-- [ ] Shield handles cap, repeated use, and shield absorption.
-- [ ] Burn ticks exactly once per affected turn and expires at the configured duration.
-- [ ] Freeze and stun skip exactly the intended turns; boss resistance remains effective.
-- [ ] Cooldown is correct at 0/1/max, and UI matches actual resolver cooldown.
-- [ ] Enemy roster, enemy skills, boss phases, rewards, save/load, and campaign progression regressions pass.
-- [ ] Unity Editor compile + Android ARM64 build + on-device battle smoke test pass.
+The ScriptableObject model needs an explicit secondary-effect schema and a deliberate migration before it can replace the legacy code. Do not silently reinterpret its `Power` field.
 
-## Workstream split
+## Persistence and data-integrity checks
 
-- **UI:** display the selected fighter's real definition and signature-skill metadata; show actual cooldown and target requirements.
-- **Battle:** implement definition-to-Combatant handoff and a single effect dispatcher while preserving existing damage/status pipelines.
-- **Progression:** guarantee stable IDs, asset completeness, ownership/level/equipment/health persistence, and validation of roster-to-definition mapping.
+- Stable catalog IDs are now carried through `CreatureSpec` and `Combatant`.
+- Victory health-save IDs use `CreatureId`; `CampaignProgress.IsKnownCreature` now accepts a `GLK-` ID only if the catalog resolves it.
+- Collection fighter XP is awarded by the collection service after a successful first-clear save.
+- **Remaining limitation:** campaign health data is keyed by `CreatureId`, not `InstanceId`. Two duplicate copies of the same creature therefore share the same saved health value. Decide whether duplicate species may coexist in one squad or move health persistence to per-instance collection data.
+- The legacy `PlayerRoster` fallback remains available when the custom squad is empty; it has not been removed.
 
-## Honest completion status
+## CI verification boundary
 
-This is a verified source audit and implementation contract only. No protected Unity source was changed, no runtime handoff was committed, and no Unity compilation, Android APK, or device gameplay test has been performed by this commit.
+GameCI runs `ApplySummoningSystem.py` against a disposable copy of the protected Unity project, then performs C# syntax and catalog validation. The protected Unity source remains unchanged by these patch commits.
+
+Static validation is not equivalent to Unity Play Mode, Android compilation, APK artifact creation, or device gameplay testing. Those remain separate acceptance gates.
+
+## Remaining work — do not mark complete yet
+
+- [ ] Decide whether `CreatureDefinition` / `SkillDefinition` will become the canonical data source or remain a separate legacy starter system.
+- [ ] Consolidate the five starter abilities with the JSON catalog schema without losing IGNIS burn, FROST freeze, VOLT chain/stun, SHIP heal and BRUM shield behavior.
+- [ ] Add per-instance health persistence or prevent duplicate copies of one creature from sharing a health record.
+- [ ] Add deterministic tests for stat transfer, level growth, equipment, health restoration, target rules, no-op skills, cooldowns and each effect.
+- [ ] Run Unity compilation, Android ARM64 APK build, and on-device battle tests.
+- [ ] Expand the catalog beyond the current 30-record draft only after the runtime and balance schema are stable.
+
+**Current status:** collection-to-battle transfer exists in the generated disposable runtime and has static CI coverage. Full ScriptableObject integration, per-instance health, complete starter-skill consolidation, Android APK and device verification are not yet complete.
