@@ -62,10 +62,15 @@ for fighter, stats in roster.items():
 
 # B. Check the dormant ScriptableObject skill factory against actual legacy battle behavior.
 skill_pattern = re.compile(
-    r'CreateSkill\("(Skill_[A-Za-z0-9_]+)",\s*"([^"]+)",\s*"[^"]*",\s*SkillEffect\.(\w+),\s*(\d+),\s*(\d+),\s*(\d+)\)'
+    r'CreateSkill\("(Skill_[A-Za-z0-9_]+)",\s*"([^"]+)",\s*"[^"]*",\s*SkillEffect\.(\w+),\s*'
+    r'(\d+),\s*(\d+),\s*(\d+)(?:,\s*(\d+))?(?:,\s*(true|false))?(?:,\s*([0-9.]+)f?)?\)'
 )
 factory_skills = {
-    m.group(1): (m.group(2), m.group(3), int(m.group(4)), int(m.group(5)), int(m.group(6)))
+    m.group(1): (
+        m.group(2), m.group(3), int(m.group(4)), int(m.group(5)), int(m.group(6)),
+        int(m.group(7) or 0), (m.group(8) or "false").lower() == "true",
+        float(m.group(9) or 0.5),
+    )
     for m in skill_pattern.finditer(factory)
 }
 legacy_expected = {
@@ -82,6 +87,13 @@ for key, expected in legacy_expected.items():
         actual_contract = (actual[1], actual[2], actual[3], actual[4])
         if actual_contract != expected:
             warnings.append(f"{key}: factory contract {actual_contract} differs from legacy battle {expected}")
+
+ignis_skill = factory_skills.get("Skill_IGNIS_Flame")
+volt_skill = factory_skills.get("Skill_VOLT_Overload")
+require(ignis_skill is not None and ignis_skill[5] == 10,
+        "IGNIS ScriptableObject must configure 10 burn damage per tick")
+require(volt_skill is not None and volt_skill[6] and abs(volt_skill[7] - 0.5) < 0.001,
+        "VOLT ScriptableObject must configure a half-power chain to a second enemy")
 
 # B2. Ensure the disposable build corrects known starter ScriptableObject mismatches.
 for marker, label in (
@@ -195,7 +207,7 @@ if "CreatureDefinition" not in generator and ".SignatureSkill" not in generator:
     warnings.append("CreatureDefinition/SkillDefinition ScriptableObjects are not consumed by the current summoned-squad runtime")
 if not {"Burn", "Freeze", "Stun"}.issubset(set(effect_counts)):
     warnings.append("The JSON catalog does not yet contain Burn/Freeze/Stun skills; those effects remain only in the legacy starter path")
-if any(factory_skills.get(k) and factory_skills[k][2:] != legacy_expected[k][1:] for k in legacy_expected):
+if any(factory_skills.get(k) and factory_skills[k][2:5] != legacy_expected[k][1:] for k in legacy_expected):
     warnings.append("Legacy ScriptableObject skill factory values differ from the current hard-coded starter skill contract")
 warnings.append("Health persistence is keyed by CreatureId, so duplicate copies of the same creature currently share health")
 
