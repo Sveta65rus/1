@@ -754,6 +754,141 @@ assert method_marker in s, "BattlePrototype method insertion point missing"
 if "private IEnumerator AnimateFrostLock(" not in s:
     s = s.replace(method_marker, frost_method + method_marker, 1)
 
+
+# VOLT signature skill: branching electric arcs that jump between visible combatants.
+volt_call_old = '''                    if (active.Name == "FROST" &&
+                        visuals.TryGetValue(active, out var frostAttacker) &&
+                        visuals.TryGetValue(target, out var frostVictim))
+                        StartCoroutine(AnimateFrostLock(frostAttacker.transform, frostVictim.transform));
+                    DealDamage(active,target,power,"unleashes "+active.Name+" skill on");'''
+volt_call_new = '''                    if (active.Name == "FROST" &&
+                        visuals.TryGetValue(active, out var frostAttacker) &&
+                        visuals.TryGetValue(target, out var frostVictim))
+                        StartCoroutine(AnimateFrostLock(frostAttacker.transform, frostVictim.transform));
+                    if (active.Name == "VOLT" &&
+                        visuals.TryGetValue(active, out var voltAttacker) &&
+                        visuals.TryGetValue(target, out var voltVictim))
+                        StartCoroutine(AnimateVoltChain(voltAttacker.transform, voltVictim.transform));
+                    DealDamage(active,target,power,"unleashes "+active.Name+" skill on");'''
+assert volt_call_old in s, "Existing FROST skill hook not found"
+s = s.replace(volt_call_old, volt_call_new, 1)
+
+volt_method = r"""
+        private IEnumerator AnimateVoltChain(Transform attacker, Transform firstTarget)
+        {
+            if (attacker == null || firstTarget == null) yield break;
+            var material = Resources.Load<Material>("GLIKA_RuntimeUnlit");
+            if (material == null)
+            {
+                Debug.LogWarning("[GLIKA] VOLT effect skipped: GLIKA_RuntimeUnlit is missing.");
+                yield break;
+            }
+
+            Color electricBlue = new Color(.22f, .78f, 1f, 1f);
+            Color electricWhite = new Color(.82f, .98f, 1f, 1f);
+            var visited = new List<Transform>();
+            visited.Add(firstTarget);
+            Transform from = attacker;
+            const int maxHops = 3;
+
+            // Each hop selects the nearest not-yet-visited combatant visual.
+            // This is a presentation chain only; combat damage remains governed by existing battle logic.
+            for (int hop = 0; hop < maxHops; hop++)
+            {
+                if (from == null) yield break;
+                Transform to = null;
+                float nearest = float.MaxValue;
+                foreach (var entry in visuals)
+                {
+                    if (entry.Value == null) continue;
+                    Transform candidate = entry.Value.transform;
+                    if (candidate == attacker || visited.Contains(candidate)) continue;
+                    float distance = (candidate.position - from.position).sqrMagnitude;
+                    if (distance < nearest)
+                    {
+                        nearest = distance;
+                        to = candidate;
+                    }
+                }
+                if (hop == 0) to = firstTarget;
+                if (to == null) break;
+                if (!visited.Contains(to)) visited.Add(to);
+
+                Vector3 start = from.position + Vector3.up * 1.05f;
+                Vector3 finish = to.position + Vector3.up * .95f;
+                Vector3 axis = finish - start;
+                float length = axis.magnitude;
+                if (length < .05f) { from = to; continue; }
+
+                Vector3 direction = axis / length;
+                Vector3 side = Vector3.Cross(direction, Vector3.up).normalized;
+                if (side.sqrMagnitude < .01f) side = Vector3.right;
+                const int segments = 7;
+                var bolts = new List<Transform>();
+                var baseScales = new List<Vector3>();
+                Vector3 previous = start;
+                for (int i = 1; i <= segments; i++)
+                {
+                    float t = i / (float)segments;
+                    Vector3 next = Vector3.Lerp(start, finish, t);
+                    if (i < segments)
+                    {
+                        float jag = Mathf.Sin(i * 19.7f + hop * 3.1f) * .22f;
+                        float lift = Mathf.Cos(i * 11.3f + hop) * .14f;
+                        next += side * jag + Vector3.up * lift;
+                    }
+                    Vector3 segment = next - previous;
+                    var bolt = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    bolt.name = "VOLT Lightning Arc " + hop + "-" + i;
+                    var collider = bolt.GetComponent<Collider>();
+                    if (collider != null) Destroy(collider);
+                    bolt.transform.position = (previous + next) * .5f;
+                    bolt.transform.rotation = Quaternion.FromToRotation(Vector3.up, segment.normalized);
+                    float width = i % 2 == 0 ? .045f : .07f;
+                    Vector3 scale = new Vector3(width, segment.magnitude * .5f, width);
+                    bolt.transform.localScale = scale;
+                    var renderer = bolt.GetComponent<Renderer>();
+                    renderer.sharedMaterial = material;
+                    var block = new MaterialPropertyBlock();
+                    Color boltColor = (i % 3 == 0 || hop % 2 == 1) ? electricWhite : electricBlue;
+                    block.SetColor("_BaseColor", boltColor);
+                    block.SetColor("_Color", boltColor);
+                    block.SetColor("_EmissionColor", boltColor * 3.2f);
+                    renderer.SetPropertyBlock(block);
+                    bolts.Add(bolt.transform);
+                    baseScales.Add(scale);
+                    previous = next;
+                }
+
+                // Fast double-pulse makes the current jump readable before it branches onward.
+                const float pulseDuration = .14f;
+                float elapsed = 0f;
+                while (elapsed < pulseDuration)
+                {
+                    elapsed += Time.deltaTime;
+                    float pulse = .72f + Mathf.Abs(Mathf.Sin(elapsed * 48f)) * .55f;
+                    for (int i = 0; i < bolts.Count; i++)
+                        if (bolts[i] != null) bolts[i].localScale = baseScales[i] * pulse;
+                    yield return null;
+                }
+                foreach (var bolt in bolts)
+                    if (bolt != null) Destroy(bolt.gameObject);
+
+                from = to;
+                if (hop < maxHops - 1) yield return new WaitForSeconds(.045f);
+            }
+
+            // Brief impact flash at the first struck target.
+            if (firstTarget != null)
+                yield return AnimateImpact(firstTarget.position + Vector3.up * .9f, electricBlue);
+        }
+
+"""
+method_marker = "        private void ShowStageSelection()";
+assert method_marker in s, "BattlePrototype method insertion point missing"
+if "private IEnumerator AnimateVoltChain(" not in s:
+    s = s.replace(method_marker, volt_method + method_marker, 1)
+
 battle.write_text(s, encoding="utf-8")
 # Add a hard pre-build guard so a missing or shaderless material fails before APK compilation.
 android_build = root / "Assets/Editor/GlikaAndroidBuild.cs"
