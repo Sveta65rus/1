@@ -103,7 +103,7 @@ jobs:
         run: python GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py
 
   build-android:
-    if: ${{ !contains(github.event.head_commit.message, '[validate-only]') }}
+    if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[build-android]') }}
     name: Android ARM64 APK — Unity 6.3
     runs-on: ubuntu-latest
     timeout-minutes: 120
