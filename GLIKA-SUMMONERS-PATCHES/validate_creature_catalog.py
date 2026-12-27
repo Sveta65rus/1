@@ -302,7 +302,7 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
         "new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed",
         "instance.Level",
         "allies.Add(CreateCombatant(spec, true, allyIndex++));",
-        "private bool ApplyCatalogSignatureSkill(Combatant caster, Combatant target)",
+        "private bool ApplyCatalogSignatureSkill(Combatant caster, Combatant selected)",
         'if(effect==\\"heal\\")', 'if(effect==\\"shield\\")', 'if(effect==\\"buff\\")',
         'effect!=\\"applyburn\\"', 'effect!=\\"freeze\\"', 'effect!=\\"stun\\"',
         'effect==\\"applyburn\\"', 'effect==\\"freeze\\"', 'effect==\\"stun\\"',
@@ -324,7 +324,7 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
             "Legacy starter roster fallback is missing when no custom squad is assigned")
     require("OrderBy(x=>(float)x.Hp/x.MaxHp)" in runtime_source,
             "Heal must select the living ally with the lowest HP ratio")
-    require('targetRule == \\"SelfOrAlly\\"' in runtime_source,
+    require('targetRule=="SelfOrAlly"' in runtime_source,
             "Shield/Buff must not apply to enemy targets")
     require("Ally Target Marker" in runtime_source and "Enemy Target Marker" in runtime_source,
             "Ally and enemy target rings must have distinct visual identities")
