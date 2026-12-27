@@ -85,6 +85,44 @@ namespace Glika.Summoners
             return data.Creatures.Count(x => x.CreatureId == creatureId);
         }
 
+        public static int GetExperienceToNextLevel(string instanceId)
+        {
+            EnsureLoaded();
+            var entry = data.Creatures.FirstOrDefault(x => x.InstanceId == instanceId);
+            return entry == null ? 0 : Math.Max(0, Math.Max(1, entry.Level) * 100 - Math.Max(0, entry.Experience));
+        }
+
+        public static bool GrantExperience(string instanceId, int amount)
+        {
+            EnsureLoaded();
+            if (string.IsNullOrEmpty(instanceId) || amount <= 0) return false;
+            string previous = JsonUtility.ToJson(data);
+            var entry = data.Creatures.FirstOrDefault(x => x.InstanceId == instanceId);
+            if (entry == null) return false;
+            long total = (long)Math.Max(0, entry.Experience) + amount;
+            entry.Experience = total >= int.MaxValue ? int.MaxValue : (int)total;
+            while (entry.Level < 99 && entry.Experience >= entry.Level * 100) entry.Level++;
+            return SaveOrRestore(previous);
+        }
+
+        public static bool GrantSquadExperience(int amount)
+        {
+            EnsureLoaded();
+            if (amount <= 0) return false;
+            string previous = JsonUtility.ToJson(data);
+            bool changed = false;
+            var squadIds = new HashSet<string>(data.SquadSlots.Where(x => !string.IsNullOrEmpty(x)));
+            foreach (var entry in data.Creatures)
+            {
+                if (entry == null || !squadIds.Contains(entry.InstanceId)) continue;
+                long total = (long)Math.Max(0, entry.Experience) + amount;
+                entry.Experience = total >= int.MaxValue ? int.MaxValue : (int)total;
+                while (entry.Level < 99 && entry.Experience >= entry.Level * 100) entry.Level++;
+                changed = true;
+            }
+            return changed && SaveOrRestore(previous);
+        }
+
         public static bool SetFavorite(string instanceId, bool favorite)
         {
             EnsureLoaded();
