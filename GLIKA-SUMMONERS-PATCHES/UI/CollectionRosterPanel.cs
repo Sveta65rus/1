@@ -80,6 +80,7 @@ namespace Glika.Summoners
             }
             ButtonAt(root, "FAVORITE / UNFAVORITE", new Vector2(.75f,.27f), new Vector2(300,48), ToggleSelectedFavorite);
             ButtonAt(root, "CLOSE", new Vector2(.08f,.10f), new Vector2(180,54), ()=>closeAction?.Invoke());
+            CollectionRosterService.GetViewSettings(out rarityFilter, out classFilter, out favoritesOnly, out newOnly, out duplicatesOnly, out sort);
             panel.SetActive(false);
             Refresh();
         }
@@ -94,6 +95,7 @@ namespace Glika.Summoners
         public void Refresh()
         {
             if (root == null) return;
+            CollectionRosterService.SetViewSettings(rarityFilter,classFilter,favoritesOnly,newOnly,duplicatesOnly,sort);
             shardsText.text = "SHARDS: " + CollectionRosterService.Shards;
             filterText.text = "RARITY: "+(rarityFilter==""?"ALL":rarityFilter)+"   CLASS: "+(classFilter==""?"ALL":classFilter)+
                 "   SORT: "+sort+"   FAVORITES: "+(favoritesOnly?"ON":"OFF")+"   NEW: "+(newOnly?"ON":"OFF")+"   DUPLICATES: "+(duplicatesOnly?"ON":"OFF");
