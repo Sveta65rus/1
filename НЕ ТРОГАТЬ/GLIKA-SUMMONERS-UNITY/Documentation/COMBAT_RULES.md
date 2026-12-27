@@ -32,6 +32,18 @@ All guardian skills have a three-turn cooldown measured on the owner's turns. Th
 - Status, shield and guard states are displayed in the battle HUD.
 - Floating numbers show damage, healing and shield gains.
 
+## ScriptableObject signature skills
+
+The five starter fighters use their assigned `CreatureDefinition.SignatureSkill` at runtime when the complete starter asset set is available. The runtime dispatcher reads each skill's configured power, cooldown and duration; no-op healing or shield actions do not consume the turn or cooldown.
+
+- **IGNIS — Flame Burst:** 48 initial skill power, then 3 burn ticks of 10 damage when the target survives.
+- **SHIP — Verdant Renewal:** restores up to 40 HP to the living ally with the lowest HP ratio; never exceeds missing HP.
+- **BRUM — Stone Aegis:** adds up to 55 shield to self or a selected living ally, capped at 50% of target max HP.
+- **FROST — Absolute Zero:** 38 initial skill power and one-turn freeze if the target survives.
+- **VOLT — Overload:** 42 initial skill power and one-turn stun; then chains half power and stun to a second surviving enemy when available.
+
+Ally selection is accepted for support targets. A normal attack always resolves against an enemy, even if an ally was selected. Boss repeated-control resistance remains authoritative.
+
 ## Boss encounters
 - **CINDER_ALPHA — INFERNO WAVE:** damages all living guardians and applies burn to survivors. Damage increases in phase two.
 - **MOSSHEART_COLOSSUS — ANCIENT REGENERATION:** restores a portion of missing HP to surviving enemies; the restored fraction increases in phase two.
