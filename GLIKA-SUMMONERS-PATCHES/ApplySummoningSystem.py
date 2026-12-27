@@ -738,8 +738,8 @@ collection_api = """
 
 """
 campaign = replace_once(campaign,
-    "        private static bool IsKnownCreature(string creatureId)\\n        {\\n            switch (creatureId)",
-    "        private static bool IsKnownCreature(string creatureId)\\n        {\\n            if (!string.IsNullOrEmpty(creatureId) && creatureId.StartsWith(\\\"GLK-\\\", StringComparison.Ordinal))\\n                return SummonService.TryGetCreatureStats(creatureId, out int hp, out int attack, out int defense, out int speed, out string element);\\n            switch (creatureId)",
+    "        private static bool IsKnownCreature(string creatureId)\n        {\n            switch (creatureId)",
+    "        private static bool IsKnownCreature(string creatureId)\n        {\n            if (!string.IsNullOrEmpty(creatureId) && creatureId.StartsWith(\"GLK-\", StringComparison.Ordinal))\n                return SummonService.TryGetCreatureStats(creatureId, out int hp, out int attack, out int defense, out int speed, out string element);\n            switch (creatureId)",
     "catalog creature health IDs")
 
 campaign = replace_once(campaign, "        private static int SaturatingAdd(int currentValue, int increment)", collection_api + "        private static int SaturatingAdd(int currentValue, int increment)", "collection API")
