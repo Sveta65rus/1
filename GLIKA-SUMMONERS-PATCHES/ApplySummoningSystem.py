@@ -337,6 +337,94 @@ namespace Glika.Summoners
     }
 }
 '''
+
+campaign_path = PROJECT / "Assets" / "_Project" / "Scripts" / "Campaign" / "CampaignProgress.cs"
+if not campaign_path.is_file():
+    raise SystemExit("CampaignProgress.cs missing from disposable copy")
+campaign = campaign_path.read_text(encoding="utf-8")
+
+def replace_once(text, old, new, label):
+    if old not in text:
+        raise SystemExit("CampaignProgress patch point missing: " + label)
+    return text.replace(old, new, 1)
+
+campaign = replace_once(campaign,
+    "    [Serializable]\n    public sealed class InventoryItemData",
+    "    [Serializable]\n    public sealed class OwnedCreatureData\n    {\n        public string CreatureId;\n        public string Rarity;\n        public long AcquiredUtcTicks;\n    }\n\n    [Serializable]\n    public sealed class InventoryItemData",
+    "owned data model")
+campaign = replace_once(campaign, "public int SaveVersion = 3;", "public int SaveVersion = 4;", "save version")
+campaign = replace_once(campaign,
+    "        public CreatureHealthData[] CreatureHealth = Array.Empty<CreatureHealthData>();",
+    "        public CreatureHealthData[] CreatureHealth = Array.Empty<CreatureHealthData>();\n        public OwnedCreatureData[] OwnedCreatures = Array.Empty<OwnedCreatureData>();\n        public bool StarterRareRewardClaimed;",
+    "collection fields")
+campaign = replace_once(campaign,
+    "            if (loaded.SaveVersion != 3) return;\n",
+    "            if (loaded.SaveVersion == 3)\n            {\n                loaded.OwnedCreatures = Array.Empty<OwnedCreatureData>();\n                loaded.StarterRareRewardClaimed = false;\n                loaded.SaveVersion = 4;\n            }\n            if (loaded.SaveVersion != 4) return;\n",
+    "save migration")
+campaign = replace_once(campaign,
+    "            if (loaded.CreatureHealth == null) loaded.CreatureHealth = Array.Empty<CreatureHealthData>();",
+    "            if (loaded.CreatureHealth == null) loaded.CreatureHealth = Array.Empty<CreatureHealthData>();\n            if (loaded.OwnedCreatures == null) loaded.OwnedCreatures = Array.Empty<OwnedCreatureData>();",
+    "collection null guard")
+campaign = replace_once(campaign,
+    "(loaded.SaveVersion != 1 && loaded.SaveVersion != 2 && loaded.SaveVersion != 3)",
+    "(loaded.SaveVersion != 1 && loaded.SaveVersion != 2 && loaded.SaveVersion != 3 && loaded.SaveVersion != 4)",
+    "save reader versions")
+campaign = replace_once(campaign,
+    "            data.CreatureHealth = savedHealth.ToArray();\n        }",
+    "            data.CreatureHealth = savedHealth.ToArray();\n\n            var owned = new System.Collections.Generic.List<OwnedCreatureData>();\n            var ownedIds = new System.Collections.Generic.HashSet<string>();\n            foreach (var entry in data.OwnedCreatures ?? Array.Empty<OwnedCreatureData>())\n            {\n                if (entry == null || string.IsNullOrEmpty(entry.CreatureId) || !entry.CreatureId.StartsWith(\"GLK-\", StringComparison.Ordinal) || entry.CreatureId.Length > 40 || ownedIds.Contains(entry.CreatureId)) continue;\n                ownedIds.Add(entry.CreatureId);\n                owned.Add(entry);\n            }\n            data.OwnedCreatures = owned.ToArray();\n        }",
+    "owned collection normalization")
+collection_api = """
+        public static bool HasOwnedCreature(string creatureId)
+        {
+            EnsureLoaded();
+            return !string.IsNullOrEmpty(creatureId) &&
+                Array.Exists(current.OwnedCreatures ?? Array.Empty<OwnedCreatureData>(),
+                    entry => entry != null && entry.CreatureId == creatureId);
+        }
+
+        public static string[] GetOwnedCreatureIds()
+        {
+            EnsureLoaded();
+            var ids = new System.Collections.Generic.List<string>();
+            foreach (var entry in current.OwnedCreatures ?? Array.Empty<OwnedCreatureData>())
+                if (entry != null && !string.IsNullOrEmpty(entry.CreatureId)) ids.Add(entry.CreatureId);
+            return ids.ToArray();
+        }
+
+        public static bool TryGrantStarterRare(string creatureId, string rarity)
+        {
+            EnsureLoaded();
+            if (current.StarterRareRewardClaimed || string.IsNullOrEmpty(creatureId)) return false;
+            if (rarity != "Rare" && rarity != "Epic" && rarity != "Legendary") return false;
+            if (!creatureId.StartsWith("GLK-", StringComparison.Ordinal) || HasOwnedCreature(creatureId)) return false;
+            string previous = JsonUtility.ToJson(current);
+            var list = new System.Collections.Generic.List<OwnedCreatureData>(current.OwnedCreatures ?? Array.Empty<OwnedCreatureData>());
+            list.Add(new OwnedCreatureData { CreatureId = creatureId, Rarity = rarity, AcquiredUtcTicks = DateTime.UtcNow.Ticks });
+            current.OwnedCreatures = list.ToArray();
+            current.StarterRareRewardClaimed = true;
+            if (Save()) return true;
+            current = JsonUtility.FromJson<CampaignSaveData>(previous) ?? new CampaignSaveData();
+            return false;
+        }
+
+        public static bool TryGrantSummonReward(string creatureId, string rarity)
+        {
+            EnsureLoaded();
+            if (string.IsNullOrEmpty(creatureId) || string.IsNullOrEmpty(rarity) ||
+                !creatureId.StartsWith("GLK-", StringComparison.Ordinal) || HasOwnedCreature(creatureId)) return false;
+            string previous = JsonUtility.ToJson(current);
+            var list = new System.Collections.Generic.List<OwnedCreatureData>(current.OwnedCreatures ?? Array.Empty<OwnedCreatureData>());
+            list.Add(new OwnedCreatureData { CreatureId = creatureId, Rarity = rarity, AcquiredUtcTicks = DateTime.UtcNow.Ticks });
+            current.OwnedCreatures = list.ToArray();
+            if (Save()) return true;
+            current = JsonUtility.FromJson<CampaignSaveData>(previous) ?? new CampaignSaveData();
+            return false;
+        }
+
+"""
+campaign = replace_once(campaign, "        private static int SaturatingAdd(int currentValue, int increment)", collection_api + "        private static int SaturatingAdd(int currentValue, int increment)", "collection API")
+campaign_path.write_text(campaign, encoding="utf-8")
+
 target = RUNTIME_DIR / "SummonService.cs"
 target.write_text(source, encoding="utf-8")
 print("Generated SummonService.cs and copied summon JSON resources into disposable Unity project.")
