@@ -590,6 +590,170 @@ assert method_marker in s, "BattlePrototype method insertion point missing"
 if "private IEnumerator AnimateIgnisFlame(" not in s:
     s = s.replace(method_marker, ignis_method + method_marker, 1)
 
+
+# FROST signature skill: flying ice shards followed by a brief crystal freeze cage.
+frost_call_old = '''                    if (active.Name == "IGNIS" &&
+                        visuals.TryGetValue(active, out var ignisAttacker) &&
+                        visuals.TryGetValue(target, out var ignisVictim))
+                        StartCoroutine(AnimateIgnisFlame(ignisAttacker.transform, ignisVictim.transform));
+                    DealDamage(active,target,power,"unleashes "+active.Name+" skill on");'''
+frost_call_new = '''                    if (active.Name == "IGNIS" &&
+                        visuals.TryGetValue(active, out var ignisAttacker) &&
+                        visuals.TryGetValue(target, out var ignisVictim))
+                        StartCoroutine(AnimateIgnisFlame(ignisAttacker.transform, ignisVictim.transform));
+                    if (active.Name == "FROST" &&
+                        visuals.TryGetValue(active, out var frostAttacker) &&
+                        visuals.TryGetValue(target, out var frostVictim))
+                        StartCoroutine(AnimateFrostLock(frostAttacker.transform, frostVictim.transform));
+                    DealDamage(active,target,power,"unleashes "+active.Name+" skill on");'''
+assert frost_call_old in s, "Existing IGNIS skill hook not found"
+s = s.replace(frost_call_old, frost_call_new, 1)
+
+frost_method = r"""
+        private IEnumerator AnimateFrostLock(Transform attacker, Transform target)
+        {
+            if (attacker == null || target == null) yield break;
+            var material = Resources.Load<Material>("GLIKA_RuntimeUnlit");
+            if (material == null)
+            {
+                Debug.LogWarning("[GLIKA] FROST effect skipped: GLIKA_RuntimeUnlit is missing.");
+                yield break;
+            }
+
+            Color iceBlue = new Color(.22f, .82f, 1f, 1f);
+            Color iceWhite = new Color(.78f, .96f, 1f, 1f);
+            Vector3 origin = attacker.position + Vector3.up * 1.05f;
+            Vector3 destination = target.position + Vector3.up * .9f;
+            Vector3 forward = (destination - origin).normalized;
+            Vector3 side = Vector3.Cross(forward, Vector3.up).normalized;
+            if (side.sqrMagnitude < .01f) side = Vector3.right;
+
+            const int shardCount = 5;
+            var shards = new List<Transform>();
+            var shardStarts = new List<Vector3>();
+            var shardEnds = new List<Vector3>();
+            var shardSizes = new List<float>();
+
+            for (int i = 0; i < shardCount; i++)
+            {
+                float lane = (i - (shardCount - 1) * .5f) * .16f;
+                Vector3 start = origin + side * lane + Vector3.up * (i % 2 == 0 ? .08f : -.06f);
+                Vector3 end = destination + side * lane * .55f + Vector3.up * ((i - 2) * .11f);
+                var shard = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                shard.name = "FROST Flying Ice Shard " + i;
+                var collider = shard.GetComponent<Collider>();
+                if (collider != null) Destroy(collider);
+                shard.position = start;
+                float size = i == 2 ? .18f : .115f;
+                shard.localScale = new Vector3(size * .55f, size * .55f, size * 2.4f);
+                shard.rotation = Quaternion.LookRotation(forward, Vector3.up) *
+                    Quaternion.Euler(UnityEngine.Random.Range(-22f, 22f), 0f, UnityEngine.Random.Range(-18f, 18f));
+                var renderer = shard.GetComponent<Renderer>();
+                renderer.sharedMaterial = material;
+                var block = new MaterialPropertyBlock();
+                Color shardColor = i % 2 == 0 ? iceWhite : iceBlue;
+                block.SetColor("_BaseColor", shardColor);
+                block.SetColor("_Color", shardColor);
+                block.SetColor("_EmissionColor", shardColor * 2.4f);
+                renderer.SetPropertyBlock(block);
+                shards.Add(shard.transform);
+                shardStarts.Add(start);
+                shardEnds.Add(end);
+                shardSizes.Add(size);
+            }
+
+            const float flightDuration = .3f;
+            float elapsed = 0f;
+            while (elapsed < flightDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / flightDuration);
+                float eased = t * t * (3f - 2f * t);
+                for (int i = 0; i < shards.Count; i++)
+                {
+                    if (shards[i] == null) continue;
+                    shards[i].position = Vector3.Lerp(shardStarts[i], shardEnds[i], eased);
+                    shards[i].Rotate(Vector3.forward, (i % 2 == 0 ? 1f : -1f) * 520f * Time.deltaTime, Space.Self);
+                    float pulse = 1f + Mathf.Sin(t * Mathf.PI * 3f + i) * .12f;
+                    shards[i].localScale = new Vector3(shardSizes[i] * .55f, shardSizes[i] * .55f, shardSizes[i] * 2.4f) * pulse;
+                }
+                yield return null;
+            }
+            foreach (var shard in shards)
+                if (shard != null) Destroy(shard.gameObject);
+
+            if (target == null) yield break;
+
+            // Crystal cage: six narrow ice prisms rise around the target, hold briefly, then shatter.
+            const int crystalCount = 6;
+            var crystals = new List<Transform>();
+            var crystalBases = new List<Vector3>();
+            for (int i = 0; i < crystalCount; i++)
+            {
+                float angle = Mathf.PI * 2f * i / crystalCount;
+                Vector3 radial = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                var crystal = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                crystal.name = "FROST Freeze Crystal " + i;
+                var crystalCollider = crystal.GetComponent<Collider>();
+                if (crystalCollider != null) Destroy(crystalCollider);
+                Vector3 basePosition = target.position + radial * .58f + Vector3.up * .48f;
+                crystal.position = basePosition - Vector3.up * .72f;
+                crystal.rotation = Quaternion.LookRotation(radial, Vector3.up) *
+                    Quaternion.Euler(0f, 0f, (i % 2 == 0 ? -1f : 1f) * 9f);
+                crystal.localScale = new Vector3(.13f, .8f, .13f);
+                var crystalRenderer = crystal.GetComponent<Renderer>();
+                crystalRenderer.sharedMaterial = material;
+                var crystalBlock = new MaterialPropertyBlock();
+                Color crystalColor = i % 2 == 0 ? iceBlue : iceWhite;
+                crystalBlock.SetColor("_BaseColor", crystalColor);
+                crystalBlock.SetColor("_Color", crystalColor);
+                crystalBlock.SetColor("_EmissionColor", crystalColor * 2.1f);
+                crystalRenderer.SetPropertyBlock(crystalBlock);
+                crystals.Add(crystal.transform);
+                crystalBases.Add(basePosition);
+            }
+
+            const float riseDuration = .2f;
+            elapsed = 0f;
+            while (elapsed < riseDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / riseDuration);
+                float eased = 1f - Mathf.Pow(1f - t, 3f);
+                for (int i = 0; i < crystals.Count; i++)
+                    if (crystals[i] != null)
+                        crystals[i].position = Vector3.Lerp(crystalBases[i] - Vector3.up * .72f, crystalBases[i], eased);
+                yield return null;
+            }
+
+            // Hold the frozen silhouette for a readable beat, without changing gameplay timers.
+            yield return new WaitForSeconds(.32f);
+
+            const float shatterDuration = .18f;
+            elapsed = 0f;
+            while (elapsed < shatterDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / shatterDuration);
+                for (int i = 0; i < crystals.Count; i++)
+                {
+                    if (crystals[i] == null) continue;
+                    Vector3 radial = (crystalBases[i] - target.position).normalized;
+                    crystals[i].position += radial * (Time.deltaTime * 1.8f) + Vector3.up * (Time.deltaTime * .35f);
+                    crystals[i].localScale = Vector3.Lerp(new Vector3(.13f, .8f, .13f), Vector3.one * .015f, t);
+                }
+                yield return null;
+            }
+            foreach (var crystal in crystals)
+                if (crystal != null) Destroy(crystal.gameObject);
+        }
+
+"""
+method_marker = "        private void ShowStageSelection()";
+assert method_marker in s, "BattlePrototype method insertion point missing"
+if "private IEnumerator AnimateFrostLock(" not in s:
+    s = s.replace(method_marker, frost_method + method_marker, 1)
+
 battle.write_text(s, encoding="utf-8")
 # Add a hard pre-build guard so a missing or shaderless material fails before APK compilation.
 android_build = root / "Assets/Editor/GlikaAndroidBuild.cs"
