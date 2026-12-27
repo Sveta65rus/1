@@ -20,6 +20,11 @@ replace_once(
     "event-system namespace",
 )
 replace_once(
+    "        private Text statusText, turnText, logText;",
+    "        private Text statusText, turnText, logText, combatActionHint;",
+    "combat action hint field",
+)
+replace_once(
     "        private Button attackButton, skillButton, defendButton, continueButton;",
     "        private Button attackButton, skillButton, defendButton, targetButton, continueButton;",
     "target button field",
