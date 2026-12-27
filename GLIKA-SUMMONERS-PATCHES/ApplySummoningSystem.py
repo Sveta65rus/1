@@ -72,6 +72,10 @@ namespace Glika.Summoners
         public float power;
         public int cooldownTurns;
         public string targetRule;
+        public int durationTurns;
+        public int secondaryPower;
+        public bool chainToNextEnemy;
+        public float chainDamageRatio;
     }
 
     [Serializable]
@@ -356,9 +360,9 @@ namespace Glika.Summoners
                 ? hp + attack + defense + speed : 0;
         }
 
-        public static bool TryGetCreatureSkillData(string creatureId, out string skillName, out string effect, out float power, out int cooldown, out string targetRule)
+        public static bool TryGetCreatureSkillData(string creatureId, out string skillName, out string effect, out float power, out int cooldown, out string targetRule, out int duration, out int secondaryPower, out bool chainToNextEnemy, out float chainDamageRatio)
         {
-            skillName=effect=targetRule=string.Empty; power=1f; cooldown=3;
+            skillName=effect=targetRule=string.Empty; power=1f; cooldown=3; duration=0; secondaryPower=0; chainToNextEnemy=false; chainDamageRatio=.5f;
             string error;
             if (!EnsureLoaded(out error) || string.IsNullOrEmpty(creatureId)) return false;
             foreach (SummonCreatureRecord creature in catalog.creatures)
@@ -369,6 +373,10 @@ namespace Glika.Summoners
                 power=creature.signatureSkill.power;
                 cooldown=Math.Max(1,creature.signatureSkill.cooldownTurns);
                 targetRule=creature.signatureSkill.targetRule ?? "EnemySingle";
+                duration=Math.Max(0,creature.signatureSkill.durationTurns);
+                secondaryPower=Math.Max(0,creature.signatureSkill.secondaryPower);
+                chainToNextEnemy=creature.signatureSkill.chainToNextEnemy;
+                chainDamageRatio=Mathf.Clamp01(creature.signatureSkill.chainDamageRatio);
                 return !string.IsNullOrEmpty(skillName);
             }
             return false;
@@ -511,18 +519,18 @@ battle = battle.replace(
     "if (!CollectionRosterService.StarterRewardClaimed)", 1)
 battle = battle.replace(
     "public readonly string Name, Element;",
-    "public readonly string Name, Element, CreatureId, InstanceId, SkillName, SkillEffect, SkillTargetRule;\n            public readonly float SkillPower;\n            public readonly int SkillCooldownTurns;\n            public readonly int Level;", 1)
+    "public readonly string Name, Element, CreatureId, InstanceId, SkillName, SkillEffect, SkillTargetRule;\n            public readonly float SkillPower, SkillChainDamageRatio;\n            public readonly int SkillCooldownTurns, SkillDurationTurns, SkillSecondaryPower;\n            public readonly bool SkillChainToNextEnemy;\n            public readonly int Level;", 1)
 battle = battle.replace(
     "public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color, CreatureDefinition definition = null)\n            { Name=name; Element=element; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; Definition=definition; }",
-    "public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color, string skillName=null, string skillEffect=null, float skillPower=1f, int skillCooldown=3, string skillTargetRule=null, int level=1, string creatureId=null, string instanceId=null, CreatureDefinition definition=null)\n            { Name=name; Element=element; CreatureId=string.IsNullOrEmpty(creatureId)?name:creatureId; InstanceId=instanceId; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; SkillName=skillName; SkillEffect=skillEffect; SkillPower=skillPower; SkillCooldownTurns=skillCooldown; SkillTargetRule=skillTargetRule; Level=Mathf.Max(1,level); Definition=definition; }", 1)
+    "public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color, string skillName=null, string skillEffect=null, float skillPower=1f, int skillCooldown=3, string skillTargetRule=null, int skillDuration=0, int skillSecondaryPower=0, bool skillChainToNextEnemy=false, float skillChainDamageRatio=.5f, int level=1, string creatureId=null, string instanceId=null, CreatureDefinition definition=null)\n            { Name=name; Element=element; CreatureId=string.IsNullOrEmpty(creatureId)?name:creatureId; InstanceId=instanceId; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; SkillName=skillName; SkillEffect=skillEffect; SkillPower=skillPower; SkillCooldownTurns=skillCooldown; SkillTargetRule=skillTargetRule; SkillDurationTurns=skillDuration; SkillSecondaryPower=skillSecondaryPower; SkillChainToNextEnemy=skillChainToNextEnemy; SkillChainDamageRatio=skillChainDamageRatio; Level=Mathf.Max(1,level); Definition=definition; }", 1)
 battle = battle.replace(
     "int creatureLevel = ally ? CampaignProgress.GetCreatureLevel(spec.Name) : 1;",
     "int creatureLevel = ally ? Mathf.Max(spec.Level, CampaignProgress.GetCreatureLevel(spec.CreatureId ?? spec.Name)) : 1;", 1)
 battle = battle.replace(
-    "public string Name, Element;\n            public SkillDefinition SignatureSkill;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown,",
+    "public string Name, Element, CreatureId, InstanceId, SkillName, SkillEffect, SkillTargetRule;\n            public SkillDefinition SignatureSkill;\n            public float SkillPower, SkillChainDamageRatio;\n            public int SkillCooldownTurns, SkillDurationTurns, SkillSecondaryPower, BuffTurns, BuffAttackBonus;\n            public bool SkillChainToNextEnemy;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown,",
     "public string Name, Element, CreatureId, InstanceId, SkillName, SkillEffect, SkillTargetRule;\n            public SkillDefinition SignatureSkill;\n            public float SkillPower;\n            public int SkillCooldownTurns, BuffTurns, BuffAttackBonus;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown,", 1)
 battle = battle.replace(
-    "Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),SignatureSkill=ally && spec.Definition != null ? spec.Definition.SignatureSkill : null,IsAlly=ally,IsBoss=isBoss,Lane=lane};",
+    "Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),CreatureId=spec.CreatureId,InstanceId=spec.InstanceId,SkillName=spec.SkillName,SkillEffect=spec.SkillEffect,SkillPower=spec.SkillPower,SkillCooldownTurns=spec.SkillCooldownTurns,SkillDurationTurns=spec.SkillDurationTurns,SkillSecondaryPower=spec.SkillSecondaryPower,SkillChainToNextEnemy=spec.SkillChainToNextEnemy,SkillChainDamageRatio=spec.SkillChainDamageRatio,SkillTargetRule=spec.SkillTargetRule,SignatureSkill=ally && spec.Definition != null ? spec.Definition.SignatureSkill : null,IsAlly=ally,IsBoss=isBoss,Lane=lane};",
     "Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),CreatureId=spec.CreatureId,InstanceId=spec.InstanceId,SkillName=spec.SkillName,SkillEffect=spec.SkillEffect,SkillPower=spec.SkillPower,SkillCooldownTurns=spec.SkillCooldownTurns,SkillTargetRule=spec.SkillTargetRule,SignatureSkill=ally && spec.Definition != null ? spec.Definition.SignatureSkill : null,IsAlly=ally,IsBoss=isBoss,Lane=lane};", 1)
 battle = battle.replace(
     "else if(action==\"skill\")\n            {",
@@ -546,6 +554,7 @@ select_enemy_with_ally = select_enemy_block + """        public void SelectAlly(
             selectedTarget=allies.FirstOrDefault(x=>x.Lane==lane&&x.Alive);
             if(selectedTarget!=null)
             {
+                if(targetMarkers.TryGetValue(selectedTarget,out var marker))marker.SetActive(true);
                 RefreshHud();WriteLog("Ally selected: "+selectedTarget.Name+".");
             }
         }
@@ -567,9 +576,13 @@ battle = battle.replace(
     "private void OnMouseDown(){if(battle==null)return;if(isAlly)battle.SelectAlly(lane);else battle.SelectEnemy(lane);}", 1)
 
 battle = battle.replace(
-    "        private void ApplyPlayerControl(Combatant target, bool freeze, int duration = 1)",
-    "        private bool ApplyCatalogSignatureSkill(Combatant caster, Combatant target)\n        {\n            string effect=(caster.SkillEffect ?? \"Damage\").Trim().ToLowerInvariant();\n            string targetRule=(caster.SkillTargetRule ?? \"EnemySingle\").Trim();\n            float scale=Mathf.Max(.05f,caster.SkillPower);\n            if(effect==\"heal\")\n            {\n                var wounded=allies.Where(x=>x.Alive && x.Hp<x.MaxHp).OrderBy(x=>(float)x.Hp/x.MaxHp).FirstOrDefault();\n                if(wounded==null){WriteLog(caster.SkillName+\" — ALL ALLIES ARE HEALTHY.\");return false;}\n                int restored=Mathf.Min(wounded.MaxHp-wounded.Hp,Mathf.Max(1,Mathf.RoundToInt(wounded.MaxHp*scale)));\n                wounded.Hp+=restored; UpdateHealthBar(wounded);\n                if(visuals.ContainsKey(wounded)) SpawnRecoveryNumber(visuals[wounded].transform.position+Vector3.up*1.8f,\"+\"+restored+\" HP\",new Color(.3f,1f,.48f));\n                WriteLog(caster.Name+\" uses \"+caster.SkillName+\" — \"+wounded.Name+\" restores \"+restored+\" HP.\"); return true;\n            }\n            Combatant allyTarget = targetRule == \"SelfOrAlly\" && target!=null && target.Alive && target.IsAlly ? target : caster;\n            if(effect==\"shield\")\n            {\n                int cap=Mathf.Max(1,allyTarget.MaxHp/2); int before=allyTarget.Shield;\n                allyTarget.Shield=Mathf.Min(cap,allyTarget.Shield+Mathf.Max(1,Mathf.RoundToInt(allyTarget.MaxHp*scale)));\n                if(allyTarget.Shield==before){WriteLog(caster.SkillName+\" — SHIELD IS ALREADY FULL.\");return false;}\n                WriteLog(caster.Name+\" uses \"+caster.SkillName+\" — \"+allyTarget.Name+\" gains \"+(allyTarget.Shield-before)+\" SHIELD.\"); return true;\n            }\n            if(effect==\"buff\")\n            {\n                int bonus=Mathf.Max(1,Mathf.RoundToInt(allyTarget.Attack*scale));\n                if(allyTarget.BuffTurns>0) allyTarget.Attack-=allyTarget.BuffAttackBonus;\n                allyTarget.BuffAttackBonus=bonus; allyTarget.BuffTurns=3; allyTarget.Attack+=bonus;\n                WriteLog(caster.Name+\" uses \"+caster.SkillName+\" — \"+allyTarget.Name+\" gains +\"+bonus+\" ATK for 3 turns.\"); return true;\n            }\n            if(effect!=\"damage\") { WriteLog(caster.SkillName+\" — UNSUPPORTED SKILL EFFECT: \"+caster.SkillEffect); return false; }\n            if(target==null || !target.Alive || target.IsAlly) target=enemies.FirstOrDefault(x=>x.Alive);\n            if(target==null) return false;\n            int damage=Mathf.Max(1,Mathf.RoundToInt(caster.Attack*scale));\n            DealDamage(caster,target,damage,\"uses \"+caster.SkillName+\" on\");\n            return true;\n        }\n\n        private void ApplyPlayerControl(Combatant target, bool freeze, int duration = 1)", 1)
+    "            if(!ally)\n            {\n                var marker=GameObject.CreatePrimitive(PrimitiveType.Cylinder);\n                marker.name=\\"Target Marker\\";marker.transform.SetParent(root.transform,false);\n                marker.transform.localPosition=new Vector3(0,-.015f,0);\n                marker.transform.localScale=new Vector3(1.45f,.018f,1.15f);\n                SetMaterial(marker,new Color(.12f,1f,.72f));\n                Destroy(marker.GetComponent<Collider>());marker.SetActive(false);\n                targetMarkers[unit]=marker;\n            }",
+    "            {\n                var marker=GameObject.CreatePrimitive(PrimitiveType.Cylinder);\n                marker.name=ally ? \\"Ally Target Marker\\" : \\"Enemy Target Marker\\";marker.transform.SetParent(root.transform,false);\n                marker.transform.localPosition=new Vector3(0,-.015f,0);\n                marker.transform.localScale=new Vector3(1.45f,.018f,1.15f);\n                SetMaterial(marker,ally ? new Color(.22f,.72f,1f) : new Color(.12f,1f,.72f));\n                Destroy(marker.GetComponent<Collider>());marker.SetActive(false);\n                targetMarkers[unit]=marker;\n            }", 1)
+
 battle = battle.replace(
+    "        private void ApplyPlayerControl(Combatant target, bool freeze, int duration = 1)",
+    "        private bool ApplyCatalogSignatureSkill(Combatant caster, Combatant selected)\n        {\n            string effect=(caster.SkillEffect ?? \"Damage\").Trim().ToLowerInvariant();\n            string targetRule=(caster.SkillTargetRule ?? \"EnemySingle\").Trim();\n            float scale=Mathf.Max(.05f,caster.SkillPower);\n            if(effect==\"heal\")\n            {\n                Combatant wounded=allies.Where(x=>x.Alive && x.Hp<x.MaxHp).OrderBy(x=>(float)x.Hp/x.MaxHp).FirstOrDefault();\n                if(wounded==null){WriteLog(caster.SkillName+\" — ALL ALLIES ARE HEALTHY.\");return false;}\n                int restored=Mathf.Min(wounded.MaxHp-wounded.Hp,Mathf.Max(1,Mathf.RoundToInt(wounded.MaxHp*scale)));\n                wounded.Hp+=restored; UpdateHealthBar(wounded);\n                if(visuals.ContainsKey(wounded)) SpawnRecoveryNumber(visuals[wounded].transform.position+Vector3.up*1.8f,\"+\"+restored+\" HP\",new Color(.3f,1f,.48f));\n                WriteLog(caster.Name+\" uses \"+caster.SkillName+\" — \"+wounded.Name+\" restores \"+restored+\" HP.\"); return true;\n            }\n            Combatant allyTarget = targetRule==\"SelfOrAlly\" && selected!=null && selected.Alive && selected.IsAlly ? selected : caster;\n            if(effect==\"shield\")\n            {\n                int cap=Mathf.Max(1,allyTarget.MaxHp/2); int before=allyTarget.Shield;\n                allyTarget.Shield=Mathf.Min(cap,allyTarget.Shield+Mathf.Max(1,Mathf.RoundToInt(allyTarget.MaxHp*scale)));\n                if(allyTarget.Shield==before){WriteLog(caster.SkillName+\" — SHIELD IS ALREADY FULL.\");return false;}\n                WriteLog(caster.Name+\" uses \"+caster.SkillName+\" — \"+allyTarget.Name+\" gains \"+(allyTarget.Shield-before)+\" SHIELD.\"); return true;\n            }\n            if(effect==\"buff\")\n            {\n                int duration=Mathf.Max(1,caster.SkillDurationTurns>0?caster.SkillDurationTurns:3);\n                int bonus=Mathf.Max(1,Mathf.RoundToInt(allyTarget.Attack*scale));\n                if(allyTarget.BuffTurns>0) allyTarget.Attack-=allyTarget.BuffAttackBonus;\n                allyTarget.BuffAttackBonus=bonus; allyTarget.BuffTurns=duration; allyTarget.Attack+=bonus;\n                WriteLog(caster.Name+\" uses \"+caster.SkillName+\" — \"+allyTarget.Name+\" gains +\"+bonus+\" ATK for \"+duration+\" turns.\"); return true;\n            }\n            if(effect!=\"damage\" && effect!=\"applyburn\" && effect!=\"freeze\" && effect!=\"stun\")\n            { WriteLog(caster.SkillName+\" — UNSUPPORTED SKILL EFFECT: \"+caster.SkillEffect); return false; }\n\n            Combatant enemyTarget=selected!=null && selected.Alive && !selected.IsAlly ? selected : enemies.FirstOrDefault(x=>x.Alive);\n            if(enemyTarget==null) return false;\n            int damage=Mathf.Max(1,Mathf.RoundToInt(caster.Attack*scale));\n            DealDamage(caster,enemyTarget,damage,\"uses \"+caster.SkillName+\" on\");\n            if(!enemyTarget.Alive) return true;\n\n            int durationTurns=Mathf.Max(1,caster.SkillDurationTurns);\n            if(effect==\"applyburn\")\n            {\n                enemyTarget.BurnTurns=durationTurns;\n                enemyTarget.BurnDamage=Mathf.Max(1,caster.SkillSecondaryPower);\n                WriteLog(enemyTarget.Name+\" is burning for \"+durationTurns+\" turns (\"+enemyTarget.BurnDamage+\" damage per tick).\");\n            }\n            else if(effect==\"freeze\")\n                ApplyPlayerControl(enemyTarget,true,durationTurns);\n            else if(effect==\"stun\")\n            {\n                ApplyPlayerControl(enemyTarget,false,durationTurns);\n                if(caster.SkillChainToNextEnemy)\n                {\n                    Combatant chained=enemies.Where(x=>x.Alive && x!=enemyTarget).OrderBy(x=>x.Hp).FirstOrDefault();\n                    if(chained!=null)\n                    {\n                        int chainPower=Mathf.Max(1,Mathf.RoundToInt(damage*Mathf.Clamp01(caster.SkillChainDamageRatio)));\n                        DealDamage(caster,chained,chainPower,\"chains \"+caster.SkillName+\" into\");\n                        if(chained.Alive) ApplyPlayerControl(chained,false,durationTurns);\n                    }\n                }\n            }\n            return true;\n        }\n\n        private void ApplyPlayerControl(Combatant target, bool freeze, int duration = 1)",
+    1)battle = battle.replace(
     "            if (unit.Defending) states.Add(\"GUARD\");",
     "            if (unit.BuffTurns > 0) states.Add(\"BUFF \" + unit.BuffTurns);\n            if (unit.Defending) states.Add(\"GUARD\");", 1)
 battle = battle.replace(
@@ -606,12 +619,12 @@ new_build_combatants = """        private void BuildCombatants()
                 if (instance == null) continue;
                 if (!SummonService.TryGetCreatureStats(instance.CreatureId, out int hp, out int attack, out int defense, out int speed, out string element)) continue;
                 string name = SummonService.GetCreatureName(instance.CreatureId);
-                if (!SummonService.TryGetCreatureSkillData(instance.CreatureId, out string skillName, out string skillEffect, out float skillPower, out int skillCooldown, out string skillTarget))
+                if (!SummonService.TryGetCreatureSkillData(instance.CreatureId, out string skillName, out string skillEffect, out float skillPower, out int skillCooldown, out string skillTarget, out int skillDuration, out int skillSecondaryPower, out bool skillChain, out float skillChainRatio))
                 {
                     Debug.LogError("[GLIKA] Missing or invalid signature skill for creature " + instance.CreatureId + ". Fighter was not added to battle.");
                     continue;
                 }
-                var spec = new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed, SummonedElementColor(element), skillName, skillEffect, skillPower, skillCooldown, skillTarget, instance.Level, instance.CreatureId, instance.InstanceId);
+                var spec = new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed, SummonedElementColor(element), skillName, skillEffect, skillPower, skillCooldown, skillTarget, skillDuration, skillSecondaryPower, skillChain, skillChainRatio, instance.Level, instance.CreatureId, instance.InstanceId);
                 allies.Add(CreateCombatant(spec, true, allyIndex++));
             }
             // If no collection squad is assigned, use the authored ScriptableObject starter roster.
