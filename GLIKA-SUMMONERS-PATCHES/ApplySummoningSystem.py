@@ -391,6 +391,27 @@ namespace Glika.Summoners
 }
 '''
 
+
+# Award the one-time starter automatically on a genuinely new save, before stage selection.
+battle_path = PROJECT / "Assets" / "_Project" / "Scripts" / "Battle" / "BattlePrototype.cs"
+if not battle_path.is_file():
+    raise SystemExit("BattlePrototype.cs missing from disposable Unity copy")
+battle = battle_path.read_text(encoding="utf-8")
+start_marker = '            WriteLog("CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING.");'
+starter_startup = """            string startupMessage = "CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING.";
+            if (!CampaignProgress.Current.StarterRareRewardClaimed)
+            {
+                if (SummonService.TryClaimStarterRare(out SummonResult starter, out string starterError))
+                    startupMessage = "STARTER REWARD: " + starter.DisplayName + " (" + starter.Rarity + ") JOINED YOUR COLLECTION.";
+                else
+                    Debug.LogWarning("[GLIKA] Starter reward was not granted: " + starterError);
+            }
+            WriteLog(startupMessage);"""
+if start_marker not in battle:
+    raise SystemExit("BattlePrototype startup reward insertion point missing")
+battle = battle.replace(start_marker, starter_startup, 1)
+battle_path.write_text(battle, encoding="utf-8")
+
 campaign_path = PROJECT / "Assets" / "_Project" / "Scripts" / "Campaign" / "CampaignProgress.cs"
 if not campaign_path.is_file():
     raise SystemExit("CampaignProgress.cs missing from disposable copy")
