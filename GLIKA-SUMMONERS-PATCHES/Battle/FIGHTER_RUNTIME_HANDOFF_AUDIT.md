@@ -92,3 +92,8 @@ Static validation is not equivalent to Unity Play Mode, Android compilation, APK
 ## Starter ScriptableObject correction in the generated build
 
 The build patch generator now normalizes the three known legacy asset mismatches in the disposable Unity copy only: IGNIS burn duration 2 → 3 turns, SHIP heal power 35 → 40, and BRUM shield power 45 → 55. The protected source asset factory remains unchanged. This keeps generated starter definitions aligned with the current legacy battle behavior without editing the protected project tree. VOLT chain behavior remains legacy-only because `SkillDefinition` has no chain-target schema.
+
+
+## Ally-target support correction
+
+The generated battle runtime now allows tapping a living ally to select them for `SelfOrAlly` shield and buff skills. A normal attack automatically falls back to a living enemy if an ally is selected, preventing accidental friendly fire. Heal skills continue to resolve their `AllyLowestHpRatio` rule automatically.
