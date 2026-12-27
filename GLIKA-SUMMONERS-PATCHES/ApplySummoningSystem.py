@@ -527,8 +527,7 @@ battle = battle.replace(
 battle = battle.replace(
     "else if(action==\"skill\")\n            {",
     "else if(action==\"skill\" && !string.IsNullOrEmpty(active.SkillEffect))\n            {\n                if (!ApplyCatalogSignatureSkill(active, target)) { RefreshHud(); return; }\n                active.Cooldown=Mathf.Max(1,active.SkillCooldownTurns);\n            }\n            else if(action==\"skill\")\n            {", 1)
-battle = battle.replace(
-    """        public void SelectEnemy(int lane)
+select_enemy_block = """        public void SelectEnemy(int lane)
         {
             if(!battleStarted||battleOver||paused||enemyTurnPending||active==null||!active.IsAlly)return;
             ClearTargetSelection();
@@ -539,19 +538,8 @@ battle = battle.replace(
                 RefreshHud();WriteLog("Target selected: "+selectedTarget.Name+".");
             }
         }
-""",
-    """        public void SelectEnemy(int lane)
-        {
-            if(!battleStarted||battleOver||paused||enemyTurnPending||active==null||!active.IsAlly)return;
-            ClearTargetSelection();
-            selectedTarget=enemies.FirstOrDefault(x=>x.Lane==lane&&x.Alive);
-            if(selectedTarget!=null)
-            {
-                if(targetMarkers.TryGetValue(selectedTarget,out var marker))marker.SetActive(true);
-                RefreshHud();WriteLog("Target selected: "+selectedTarget.Name+".");
-            }
-        }
-        public void SelectAlly(int lane)
+"""
+select_enemy_with_ally = select_enemy_block + """        public void SelectAlly(int lane)
         {
             if(!battleStarted||battleOver||paused||enemyTurnPending||active==null||!active.IsAlly)return;
             ClearTargetSelection();
@@ -561,10 +549,19 @@ battle = battle.replace(
                 RefreshHud();WriteLog("Ally selected: "+selectedTarget.Name+".");
             }
         }
-""", 1)
-battle = battle.replace(
-    "var target=selectedTarget!=null&&selectedTarget.Alive?selectedTarget:enemies.FirstOrDefault(x=>x.Alive);",
-    "var target=selectedTarget!=null&&selectedTarget.Alive?selectedTarget:enemies.FirstOrDefault(x=>x.Alive);\n            if(action==\"attack\" && (target==null || target.IsAlly)) target=enemies.FirstOrDefault(x=>x.Alive);", 1)
+"""
+if "public void SelectAlly(int lane)" not in battle:
+    if select_enemy_block not in battle:
+        raise SystemExit("BattlePrototype enemy target selection block is missing")
+    battle = battle.replace(select_enemy_block, select_enemy_with_ally, 1)
+
+attack_target_line = "var target=selectedTarget!=null&&selectedTarget.Alive?selectedTarget:enemies.FirstOrDefault(x=>x.Alive);"
+friendly_fire_guard = 'if (action == "attack" && (target == null || target.IsAlly))'
+friendly_fire_guard_compact = 'if(action=="attack" && (target==null || target.IsAlly))'
+if friendly_fire_guard not in battle and friendly_fire_guard_compact not in battle:
+    if attack_target_line not in battle:
+        raise SystemExit("BattlePrototype player target resolution line is missing")
+    battle = battle.replace(attack_target_line, attack_target_line + '\n            if(action=="attack" && (target==null || target.IsAlly)) target=enemies.FirstOrDefault(x=>x.Alive);', 1)
 battle = battle.replace(
     "private void OnMouseDown(){if(!isAlly&&battle!=null)battle.SelectEnemy(lane);}",
     "private void OnMouseDown(){if(battle==null)return;if(isAlly)battle.SelectAlly(lane);else battle.SelectEnemy(lane);}", 1)
