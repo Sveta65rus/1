@@ -1,37 +1,48 @@
 #!/usr/bin/env python3
-"""Read-only consistency checks for GLIKA: SUMMONERS fighter/skill handoff.
+"""Read-only end-to-end audit for the GLIKA fighter -> battle handoff.
 
-Run from repository root:
-  python GLIKA-SUMMONERS-PATCHES/validate_fighter_skill_handoff.py
-The script never edits Unity assets or project files.
+Run from repository root. This checks the protected Unity source, the disposable
+runtime patch generator, the collection/squad modules and the current JSON catalog.
+It never edits files.
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
-ROOT = Path("НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY")
-BATTLE = ROOT / "Assets/_Project/Scripts/Battle/BattlePrototype.cs"
-FACTORY = ROOT / "Assets/Editor/GlikaSummonersAssetFactory.cs"
-CREATURE = ROOT / "Assets/_Project/Scripts/Creatures/CreatureDefinition.cs"
-SKILL = ROOT / "Assets/_Project/Scripts/Creatures/SkillDefinition.cs"
-PROGRESS = ROOT / "Assets/_Project/Scripts/Campaign/CampaignProgress.cs"
+PATCH_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = PATCH_ROOT.parent
+PROJECT = REPO_ROOT / "НЕ ТРОГАТЬ" / "GLIKA-SUMMONERS-UNITY"
+BATTLE = PROJECT / "Assets/_Project/Scripts/Battle/BattlePrototype.cs"
+FACTORY = PROJECT / "Assets/Editor/GlikaSummonersAssetFactory.cs"
+CREATURE = PROJECT / "Assets/_Project/Scripts/Creatures/CreatureDefinition.cs"
+SKILL = PROJECT / "Assets/_Project/Scripts/Creatures/SkillDefinition.cs"
+CAMPAIGN = PROJECT / "Assets/_Project/Scripts/Campaign/CampaignProgress.cs"
+GENERATOR = PATCH_ROOT / "ApplySummoningSystem.py"
+CATALOG = PATCH_ROOT / "Data/CreatureCatalog.v1.json"
+COLLECTION = PATCH_ROOT / "Collection/CollectionRosterService.cs"
 
 errors: list[str] = []
 warnings: list[str] = []
 
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        errors.append(message)
+
 def read(path: Path) -> str:
     if not path.is_file():
-        errors.append(f"Missing required file: {path}")
+        errors.append("Missing required file: " + str(path))
         return ""
     return path.read_text(encoding="utf-8")
 
-battle, factory, creature, skill, progress = map(
-    read, (BATTLE, FACTORY, CREATURE, SKILL, PROGRESS)
+battle, factory, creature, skill, campaign, generator, collection = map(
+    read, (BATTLE, FACTORY, CREATURE, SKILL, CAMPAIGN, GENERATOR, COLLECTION)
 )
 
-# 1) Compare base battle roster stats with generated ScriptableObject definitions.
+# A. Base starter stats: the current battle roster and editor asset factory must agree.
 roster_pattern = re.compile(
     r'new CreatureSpec\("([A-Z_]+)",\s*"([A-Z]+)",\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)'
 )
@@ -40,73 +51,137 @@ factory_creature_pattern = re.compile(
     r'(\d+),\s*(\d+),\s*(\d+),\s*(\d+)'
 )
 roster = {m.group(1): tuple(map(int, m.groups()[2:])) for m in roster_pattern.finditer(battle)}
-assets = {m.group(1): tuple(map(int, m.groups()[1:])) for m in factory_creature_pattern.finditer(factory)}
-if not roster:
-    errors.append("Could not parse PlayerRoster from BattlePrototype.cs")
-if not assets:
-    errors.append("Could not parse CreateCreature entries from GlikaSummonersAssetFactory.cs")
-for creature_id, stats in roster.items():
-    if creature_id not in assets:
-        errors.append(f"{creature_id}: missing generated CreatureDefinition entry")
-    elif assets[creature_id] != stats:
-        errors.append(f"{creature_id}: battle stats {stats} != asset factory stats {assets[creature_id]}")
-for creature_id in sorted(set(assets) - set(roster)):
-    warnings.append(f"{creature_id}: asset exists but is not in the current battle starter roster")
+factory_stats = {m.group(1): tuple(map(int, m.groups()[1:])) for m in factory_creature_pattern.finditer(factory)}
+require(len(roster) == 5, f"Expected 5 legacy starter fighters; parsed {len(roster)}")
+require(set(roster) == {"IGNIS", "SHIP", "BRUM", "FROST", "VOLT"},
+        "Legacy starter roster IDs do not match the five expected fighters")
+for fighter, stats in roster.items():
+    require(factory_stats.get(fighter) == stats,
+            f"{fighter}: ScriptableObject factory stats {factory_stats.get(fighter)} != battle stats {stats}")
 
-# 2) Compare skill data against actual hard-coded runtime effects.
+# B. Check the dormant ScriptableObject skill factory against actual legacy battle behavior.
 skill_pattern = re.compile(
     r'CreateSkill\("(Skill_[A-Z_]+)",\s*"([^"]+)",\s*"[^"]*",\s*SkillEffect\.(\w+),\s*(\d+),\s*(\d+),\s*(\d+)\)'
 )
-skills = {m.group(1): {
-    "name": m.group(2), "effect": m.group(3),
-    "power": int(m.group(4)), "cooldown": int(m.group(5)), "duration": int(m.group(6))
-} for m in skill_pattern.finditer(factory)}
-expected = {
+factory_skills = {
+    m.group(1): (m.group(2), m.group(3), int(m.group(4)), int(m.group(5)), int(m.group(6)))
+    for m in skill_pattern.finditer(factory)
+}
+legacy_expected = {
     "Skill_IGNIS_Flame": ("ApplyBurn", 48, 3, 3),
     "Skill_SHIP_Renewal": ("HealLowestAlly", 40, 3, 0),
     "Skill_BRUM_Aegis": ("GrantShield", 55, 3, 0),
     "Skill_FROST_AbsoluteZero": ("Freeze", 38, 3, 1),
     "Skill_VOLT_Overload": ("Stun", 42, 3, 1),
 }
-for key, wanted in expected.items():
-    actual = skills.get(key)
-    if actual is None:
-        errors.append(f"{key}: no skill factory entry")
-        continue
-    actual_tuple = (actual["effect"], actual["power"], actual["cooldown"], actual["duration"])
-    if actual_tuple != wanted:
-        errors.append(f"{key}: factory {actual_tuple} != current runtime contract {wanted}")
+for key, expected in legacy_expected.items():
+    actual = factory_skills.get(key)
+    require(actual is not None, f"Missing legacy starter skill asset factory entry: {key}")
+    if actual is not None:
+        actual_contract = (actual[1], actual[2], actual[3], actual[4])
+        if actual_contract != expected:
+            warnings.append(f"{key}: factory contract {actual_contract} differs from legacy battle {expected}")
 
-# 3) Detect whether the battle runtime consumes the data assets yet.
-build_start = battle.find("private void BuildCombatants")
-build_end = battle.find("private Combatant CreateCombatant", build_start)
-build_block = battle[build_start:build_end] if build_start >= 0 and build_end > build_start else ""
-action_start = battle.find("private void PlayerAction")
-action_end = battle.find("private void ApplyPlayerControl", action_start)
-action_block = battle[action_start:action_end] if action_start >= 0 and action_end > action_start else ""
-if "CreatureDefinition" not in build_block and "Resources.Load" not in build_block:
-    errors.append("Runtime gap: BuildCombatants does not resolve CreatureDefinition assets")
-if "SkillDefinition" not in action_block and ".SignatureSkill" not in action_block:
-    errors.append("Runtime gap: PlayerAction does not resolve SkillDefinition/SignatureSkill")
-if "active.Cooldown=3" in action_block or "active.Cooldown = 3" in action_block:
-    warnings.append("Runtime cooldown is still hard-coded to 3 rather than read from SkillDefinition")
+# C. Validate the actual generated collection-to-battle handoff.
+for marker, label in (
+    ("CollectionRosterService.GetAll()", "owned collection lookup"),
+    ("SquadRosterService.GetSlots()", "five-slot squad lookup"),
+    ("SummonService.TryGetCreatureStats(instance.CreatureId", "base stat lookup by stable ID"),
+    ("SummonService.TryGetCreatureSkillData(instance.CreatureId", "signature skill lookup by stable ID"),
+    ("new CreatureSpec(name, element.ToUpperInvariant()", "CreatureSpec construction from catalog data"),
+    ("CreatureId=spec.CreatureId", "stable ID transfer into Combatant"),
+    ("instance.Level, instance.CreatureId", "collection level and ID transfer"),
+    ("ApplyCatalogSignatureSkill", "catalog skill dispatcher"),
+    ("active.Cooldown=Mathf.Max(1,active.SkillCooldownTurns)", "data-driven cooldown"),
+    ("CollectionRosterService.GrantSquadExperience", "squad XP award"),
+    ("if (saved && firstClear)", "first-clear reward gate"),
+):
+    require(marker in generator, "Runtime handoff patch is missing " + label)
 
-# 4) Confirm stable IDs and migration-safe persistence fields exist.
-for token in ("CreatureId", "CreatureProgress", "CreatureHealth", "SaveVersion"):
-    if token not in progress:
-        errors.append(f"CampaignProgress is missing expected persistence token: {token}")
-if "CreatureId" not in creature or "SignatureSkill" not in creature:
-    errors.append("CreatureDefinition lacks stable ID or SignatureSkill field")
-if "Effect" not in skill or "Power" not in skill or "Cooldown" not in skill or "Duration" not in skill:
-    errors.append("SkillDefinition is missing a required runtime field")
+# A missing skill or unknown effect must fail closed, never become a generic damage skill.
+require("Missing or invalid signature skill" in generator,
+        "Missing signature skill is not rejected with a diagnostic")
+require("UNSUPPORTED SKILL EFFECT" in generator,
+        "Unknown signature-skill effects are not rejected safely")
+require("if(effect!=\"damage\")" in generator,
+        "Unknown effect guard is not present before the damage fallback")
 
-print("GLIKA fighter/skill handoff consistency report")
-print(f"Starter fighters parsed: {len(roster)}; generated definitions parsed: {len(assets)}; skill assets parsed: {len(skills)}")
+# Stable IDs must be used for progression, saved health and equipment lookup.
+for marker, label in (
+    ("CampaignProgress.GetCreatureLevel(spec.CreatureId ?? spec.Name)", "level lookup by stable ID"),
+    ("CampaignProgress.GetEquippedEquipment(spec.CreatureId ?? spec.Name)", "equipment lookup by stable ID"),
+    ("CampaignProgress.GetCreatureHealthPermille(spec.CreatureId ?? spec.Name)", "health restore by stable ID"),
+    ("string[] partyIds = allies.Select(x => string.IsNullOrEmpty(x.CreatureId) ? x.Name : x.CreatureId).ToArray();",
+     "stable IDs passed to victory health save"),
+    ("catalog creature health IDs", "CampaignProgress health validation for catalog IDs"),
+):
+    require(marker in generator, "Stable-ID persistence is missing " + label)
+
+require("public int Level = 1;" in collection and "GrantSquadExperience" in collection,
+        "Collection instance level/experience is missing")
+require("SummonService.TryGetCreatureStats(creatureId" in generator,
+        "CampaignProgress does not validate catalog IDs before persisting health")
+
+# D. Validate JSON catalog shape and every fighter's stats/skill.
+if CATALOG.is_file():
+    try:
+        catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        errors.append("CreatureCatalog.v1.json is invalid: " + str(exc))
+        catalog = {}
+else:
+    catalog = {}
+    errors.append("Missing current JSON creature catalog")
+
+creatures = catalog.get("creatures", []) if isinstance(catalog, dict) else []
+ids = [x.get("id") for x in creatures if isinstance(x, dict)]
+require(len(creatures) == 30, f"Expected the current 30-record draft batch; found {len(creatures)}")
+require(len(ids) == len(set(ids)) and all(isinstance(x, str) and x.startswith("GLK-") for x in ids),
+        "Catalog IDs are missing, duplicated or not stable GLK-* identifiers")
+supported_effects = {"Damage", "Heal", "Shield", "Buff"}
+effect_counts: Counter[str] = Counter()
+for index, item in enumerate(creatures):
+    label = item.get("id", f"creatures[{index}]")
+    stats = item.get("stats") or {}
+    for stat in ("hp", "attack", "defense", "speed"):
+        value = stats.get(stat)
+        require(type(value) is int and value > 0, f"{label}: {stat} must be a positive integer")
+    sig = item.get("signatureSkill") or {}
+    effect = sig.get("effect")
+    effect_counts[str(effect)] += 1
+    require(effect in supported_effects, f"{label}: unsupported catalog skill effect {effect!r}")
+    require(bool(sig.get("name")) and bool(sig.get("targetRule")),
+            f"{label}: signature skill name or target rule is missing")
+    require(isinstance(sig.get("power"), (int, float)) and not isinstance(sig.get("power"), bool)
+            and sig.get("power") > 0, f"{label}: skill power must be positive")
+    require(type(sig.get("cooldownTurns")) is int and sig.get("cooldownTurns") >= 1,
+            f"{label}: skill cooldown must be at least one turn")
+
+if creatures:
+    if set(effect_counts) - supported_effects:
+        errors.append("Catalog contains skill effects the runtime cannot execute")
+    if not any(x.get("signatureSkill", {}).get("effect") == "Damage" for x in creatures):
+        errors.append("Catalog has no damage skill")
+    if effect_counts:
+        print("Catalog skill effects: " + ", ".join(f"{k}={v}" for k, v in sorted(effect_counts.items())))
+
+# E. Be explicit about the two parallel fighter data models.
+if "CreatureDefinition" not in generator and ".SignatureSkill" not in generator:
+    warnings.append("CreatureDefinition/SkillDefinition ScriptableObjects are not consumed by the current summoned-squad runtime")
+if not {"ApplyBurn", "Freeze", "Stun"}.issubset(set(m.group(1) for m in re.finditer(r"SkillEffect\.(\w+)", factory))):
+    warnings.append("Legacy starter skills and JSON catalog use different effect vocabularies; consolidate before replacing the legacy path")
+if any(factory_skills.get(k) and factory_skills[k][2:] != legacy_expected[k][1:] for k in legacy_expected):
+    warnings.append("Legacy ScriptableObject skill factory values differ from the current hard-coded starter skill contract")
+warnings.append("Health persistence is keyed by CreatureId, so duplicate copies of the same creature currently share health")
+
+print("GLIKA fighter-to-battle audit")
+print(f"Legacy starter stats parsed: {len(roster)}; starter skill definitions parsed: {len(factory_skills)}")
+print(f"Catalog creatures: {len(creatures)} / target {catalog.get('targetRoster', {}).get('total', 0)}")
 for item in warnings:
     print("WARN: " + item)
 for item in errors:
     print("FAIL: " + item)
 if errors:
-    print(f"RESULT: FAIL ({len(errors)} issue(s), {len(warnings)} warning(s))")
+    print(f"RESULT: FAIL ({len(errors)} error(s), {len(warnings)} warning(s))")
     sys.exit(1)
-print(f"RESULT: PASS ({len(warnings)} warning(s))")
+print(f"RESULT: PASS ({len(warnings)} warning(s)); static audit only, not a Unity build or gameplay test")
