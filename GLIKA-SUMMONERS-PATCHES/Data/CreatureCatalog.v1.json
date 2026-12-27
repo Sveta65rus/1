@@ -84,7 +84,11 @@
         "effect": "Damage",
         "power": 1.25,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "EnemySingle",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -107,7 +111,11 @@
         "effect": "Heal",
         "power": 0.18,
         "cooldownTurns": 3,
-        "targetRule": "AllyLowestHpRatio"
+        "targetRule": "AllyLowestHpRatio",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -130,7 +138,11 @@
         "effect": "Damage",
         "power": 1.2,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "EnemySingle",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -153,7 +165,11 @@
         "effect": "Shield",
         "power": 0.2,
         "cooldownTurns": 3,
-        "targetRule": "SelfOrAlly"
+        "targetRule": "SelfOrAlly",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -176,7 +192,11 @@
         "effect": "Heal",
         "power": 0.16,
         "cooldownTurns": 3,
-        "targetRule": "AllyLowestHpRatio"
+        "targetRule": "AllyLowestHpRatio",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -199,7 +219,11 @@
         "effect": "Damage",
         "power": 1.35,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "EnemySingle",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -219,10 +243,14 @@
       "signatureSkill": {
         "id": "GLK-CMN-007-SK1",
         "name": "Thorn Shot",
-        "effect": "Damage",
+        "effect": "ApplyBurn",
         "power": 1.15,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "EnemySingle",
+        "durationTurns": 2,
+        "secondaryPower": 8,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -245,7 +273,11 @@
         "effect": "Damage",
         "power": 1.1,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "EnemySingle",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -268,7 +300,11 @@
         "effect": "Shield",
         "power": 0.22,
         "cooldownTurns": 3,
-        "targetRule": "SelfOrAlly"
+        "targetRule": "SelfOrAlly",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -291,7 +327,11 @@
         "effect": "Damage",
         "power": 1.2,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "EnemySingle",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -314,7 +354,11 @@
         "effect": "Damage",
         "power": 1.4,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "EnemySingle",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -337,7 +381,11 @@
         "effect": "Buff",
         "power": 0.08,
         "cooldownTurns": 3,
-        "targetRule": "SelfOrAlly"
+        "targetRule": "SelfOrAlly",
+        "durationTurns": 3,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -360,7 +408,11 @@
         "effect": "Damage",
         "power": 1.3,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "EnemySingle",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -383,7 +435,11 @@
         "effect": "Damage",
         "power": 1.25,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "EnemySingle",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -406,7 +462,11 @@
         "effect": "Shield",
         "power": 0.18,
         "cooldownTurns": 3,
-        "targetRule": "SelfOrAlly"
+        "targetRule": "SelfOrAlly",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -429,7 +489,11 @@
         "effect": "Buff",
         "power": 0.12,
         "cooldownTurns": 3,
-        "targetRule": "SelfOrAlly"
+        "targetRule": "SelfOrAlly",
+        "durationTurns": 3,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -452,7 +516,11 @@
         "effect": "Damage",
         "power": 1.45,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "EnemySingle",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -475,7 +543,11 @@
         "effect": "Damage",
         "power": 1.5,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "EnemySingle",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -495,10 +567,14 @@
       "signatureSkill": {
         "id": "GLK-UNC-004-SK1",
         "name": "Glass Comet",
-        "effect": "Damage",
+        "effect": "Freeze",
         "power": 1.55,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "EnemySingle",
+        "durationTurns": 1,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -518,10 +594,14 @@
       "signatureSkill": {
         "id": "GLK-UNC-005-SK1",
         "name": "Night Circuit",
-        "effect": "Damage",
+        "effect": "Stun",
         "power": 1.5,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "EnemySingle",
+        "durationTurns": 1,
+        "secondaryPower": 0,
+        "chainToNextEnemy": true,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -544,7 +624,11 @@
         "effect": "Shield",
         "power": 0.28,
         "cooldownTurns": 3,
-        "targetRule": "SelfOrAlly"
+        "targetRule": "SelfOrAlly",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -567,7 +651,11 @@
         "effect": "Heal",
         "power": 0.24,
         "cooldownTurns": 3,
-        "targetRule": "AllyLowestHpRatio"
+        "targetRule": "AllyLowestHpRatio",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -590,7 +678,11 @@
         "effect": "Damage",
         "power": 1.35,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "EnemySingle",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -613,7 +705,11 @@
         "effect": "Heal",
         "power": 0.32,
         "cooldownTurns": 3,
-        "targetRule": "AllyLowestHpRatio"
+        "targetRule": "AllyLowestHpRatio",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -636,7 +732,11 @@
         "effect": "Shield",
         "power": 0.36,
         "cooldownTurns": 3,
-        "targetRule": "SelfOrAlly"
+        "targetRule": "SelfOrAlly",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -659,7 +759,11 @@
         "effect": "Damage",
         "power": 1.85,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "EnemySingle",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -682,7 +786,11 @@
         "effect": "Damage",
         "power": 1.75,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "EnemySingle",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -705,7 +813,11 @@
         "effect": "Damage",
         "power": 1.8,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "EnemySingle",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -728,7 +840,11 @@
         "effect": "Buff",
         "power": 0.18,
         "cooldownTurns": 3,
-        "targetRule": "SelfOrAlly"
+        "targetRule": "SelfOrAlly",
+        "durationTurns": 3,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     },
@@ -751,7 +867,11 @@
         "effect": "Damage",
         "power": 2.1,
         "cooldownTurns": 3,
-        "targetRule": "EnemySingle"
+        "targetRule": "EnemySingle",
+        "durationTurns": 0,
+        "secondaryPower": 0,
+        "chainToNextEnemy": false,
+        "chainDamageRatio": 0.5
       },
       "lore": "Draft identity for the first catalog batch; narrative and visual design require art pass."
     }
