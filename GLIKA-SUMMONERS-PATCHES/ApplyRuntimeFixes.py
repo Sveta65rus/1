@@ -892,6 +892,156 @@ assert method_marker in s, "BattlePrototype method insertion point missing"
 if "private IEnumerator AnimateVoltChain(" not in s:
     s = s.replace(method_marker, volt_method + method_marker, 1)
 
+
+# SHIP signature skill: a soft emerald restoration wave that rolls through allied units.
+ship_call_old = '''                    if (active.Name == "VOLT" &&
+                        visuals.TryGetValue(active, out var voltAttacker) &&
+                        visuals.TryGetValue(target, out var voltVictim))
+                        StartCoroutine(AnimateVoltChain(voltAttacker.transform, voltVictim.transform));
+                    DealDamage(active,target,power,"unleashes "+active.Name+" skill on");'''
+ship_call_new = '''                    if (active.Name == "VOLT" &&
+                        visuals.TryGetValue(active, out var voltAttacker) &&
+                        visuals.TryGetValue(target, out var voltVictim))
+                        StartCoroutine(AnimateVoltChain(voltAttacker.transform, voltVictim.transform));
+                    if (active.Name == "SHIP" &&
+                        visuals.TryGetValue(active, out var shipCaster))
+                        StartCoroutine(AnimateShipRenewal(shipCaster.transform));
+                    DealDamage(active,target,power,"unleashes "+active.Name+" skill on");'''
+assert ship_call_old in s, "Existing VOLT skill hook not found"
+s = s.replace(ship_call_old, ship_call_new, 1)
+
+ship_method = r"""
+        private IEnumerator AnimateShipRenewal(Transform caster)
+        {
+            if (caster == null) yield break;
+            var material = Resources.Load<Material>("GLIKA_RuntimeUnlit");
+            if (material == null)
+            {
+                Debug.LogWarning("[GLIKA] SHIP restoration wave skipped: GLIKA_RuntimeUnlit is missing.");
+                yield break;
+            }
+
+            Color emerald = new Color(.16f, 1f, .48f, 1f);
+            Color mint = new Color(.68f, 1f, .78f, 1f);
+            var allies = new List<Transform>();
+            foreach (var entry in visuals)
+            {
+                if (entry.Key == null || entry.Value == null || !entry.Key.IsAlly) continue;
+                Transform ally = entry.Value.transform;
+                if (ally != null && !allies.Contains(ally)) allies.Add(ally);
+            }
+            if (allies.Count == 0) yield break;
+
+            // One broad emerald pulse rolls outward from SHIP and reaches each allied position.
+            Vector3 center = caster.position + Vector3.up * .12f;
+            float maxRadius = .5f;
+            foreach (var ally in allies)
+                if (ally != null)
+                    maxRadius = Mathf.Max(maxRadius, Vector3.Distance(center, ally.position) + .75f);
+
+            var wave = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            wave.name = "SHIP Emerald Restoration Wave";
+            var waveCollider = wave.GetComponent<Collider>();
+            if (waveCollider != null) Destroy(waveCollider);
+            wave.transform.position = center;
+            wave.transform.rotation = Quaternion.identity;
+            wave.transform.localScale = new Vector3(.12f, .018f, .12f);
+            var waveRenderer = wave.GetComponent<Renderer>();
+            waveRenderer.sharedMaterial = material;
+            var waveBlock = new MaterialPropertyBlock();
+            waveBlock.SetColor("_BaseColor", emerald);
+            waveBlock.SetColor("_Color", emerald);
+            waveBlock.SetColor("_EmissionColor", emerald * 2.2f);
+            waveRenderer.SetPropertyBlock(waveBlock);
+
+            // A second, thinner mint ring trails the main wave for a layered healing read.
+            var trail = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            trail.name = "SHIP Mint Wave Trail";
+            var trailCollider = trail.GetComponent<Collider>();
+            if (trailCollider != null) Destroy(trailCollider);
+            trail.transform.position = center + Vector3.up * .025f;
+            trail.transform.rotation = Quaternion.identity;
+            trail.transform.localScale = new Vector3(.08f, .012f, .08f);
+            var trailRenderer = trail.GetComponent<Renderer>();
+            trailRenderer.sharedMaterial = material;
+            var trailBlock = new MaterialPropertyBlock();
+            trailBlock.SetColor("_BaseColor", mint);
+            trailBlock.SetColor("_Color", mint);
+            trailBlock.SetColor("_EmissionColor", mint * 1.8f);
+            trailRenderer.SetPropertyBlock(trailBlock);
+
+            const float duration = .62f;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float radius = Mathf.Lerp(.12f, maxRadius, t);
+                float fade = 1f - t * .72f;
+                if (wave != null)
+                {
+                    wave.transform.position = center;
+                    wave.transform.localScale = new Vector3(radius, .018f, radius);
+                    var block = new MaterialPropertyBlock();
+                    block.SetColor("_BaseColor", emerald * fade);
+                    block.SetColor("_Color", emerald * fade);
+                    block.SetColor("_EmissionColor", emerald * (2.2f * fade));
+                    waveRenderer.SetPropertyBlock(block);
+                }
+                if (trail != null)
+                {
+                    float trailRadius = Mathf.Max(.08f, radius * .78f);
+                    trail.transform.position = center + Vector3.up * .025f;
+                    trail.transform.localScale = new Vector3(trailRadius, .012f, trailRadius);
+                }
+                yield return null;
+            }
+            if (wave != null) Destroy(wave);
+            if (trail != null) Destroy(trail);
+
+            // Brief green halo at each ally makes the wave's restorative reach clear.
+            foreach (var ally in allies)
+            {
+                if (ally == null) continue;
+                var halo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                halo.name = "SHIP Ally Restoration Halo";
+                var haloCollider = halo.GetComponent<Collider>();
+                if (haloCollider != null) Destroy(haloCollider);
+                Vector3 haloCenter = ally.position + Vector3.up * .12f;
+                halo.transform.position = haloCenter;
+                halo.transform.localScale = new Vector3(.18f, .012f, .18f);
+                var haloRenderer = halo.GetComponent<Renderer>();
+                haloRenderer.sharedMaterial = material;
+                var haloBlock = new MaterialPropertyBlock();
+                haloBlock.SetColor("_BaseColor", mint);
+                haloBlock.SetColor("_Color", mint);
+                haloBlock.SetColor("_EmissionColor", mint * 2f);
+                haloRenderer.SetPropertyBlock(haloBlock);
+
+                const float haloDuration = .22f;
+                float haloElapsed = 0f;
+                while (haloElapsed < haloDuration)
+                {
+                    haloElapsed += Time.deltaTime;
+                    float t = Mathf.Clamp01(haloElapsed / haloDuration);
+                    if (halo != null)
+                    {
+                        float size = Mathf.Lerp(.18f, .92f, t);
+                        halo.transform.position = ally != null ? ally.position + Vector3.up * .12f : haloCenter;
+                        halo.transform.localScale = new Vector3(size, .012f, size);
+                    }
+                    yield return null;
+                }
+                if (halo != null) Destroy(halo);
+            }
+        }
+
+"""
+method_marker = "        private void ShowStageSelection()";
+assert method_marker in s, "BattlePrototype method insertion point missing"
+if "private IEnumerator AnimateShipRenewal(" not in s:
+    s = s.replace(method_marker, ship_method + method_marker, 1)
+
 battle.write_text(s, encoding="utf-8")
 # Add a hard pre-build guard so a missing or shaderless material fails before APK compilation.
 android_build = root / "Assets/Editor/GlikaAndroidBuild.cs"
