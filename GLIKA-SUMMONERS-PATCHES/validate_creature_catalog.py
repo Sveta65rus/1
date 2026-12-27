@@ -320,6 +320,14 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
         "catalog creature health IDs",
     ):
         require(required in runtime_source, f"Battle roster/skill integration is missing {required!r}")
+    require('battle = battle.replace(\\n    "public string Name, Element;' in runtime_source and
+            "public int SkillCooldownTurns, SkillDurationTurns, SkillSecondaryPower, BuffTurns, BuffAttackBonus;" in runtime_source and
+            "public bool SkillChainToNextEnemy;" in runtime_source,
+            "The generator does not inject all signature-skill runtime fields into Combatant")
+    require("CreatureId=spec.CreatureId,InstanceId=spec.InstanceId,SkillName=spec.SkillName" in runtime_source and
+            "SkillDurationTurns=spec.SkillDurationTurns" in runtime_source and
+            "SkillChainToNextEnemy=spec.SkillChainToNextEnemy" in runtime_source,
+            "The generator does not initialize Combatant from the complete CreatureSpec skill data")
     require("SummonedElementColor(element)" in runtime_source,
             "Summoned fighter element is not transferred to the battle visual spec")
     require("if (allyIndex == 0)" in runtime_source,
