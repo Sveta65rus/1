@@ -49,6 +49,19 @@ namespace Glika.Summoners.Editor
                 if (string.IsNullOrEmpty(creature.CreatureId) || creature.MaxHealth <= 0 ||
                     creature.Attack < 0 || creature.Defense < 0 || creature.Speed < 0)
                     throw new InvalidOperationException("Starter fighter data is invalid: " + id);
+
+                SkillDefinition skill = creature.SignatureSkill;
+                if (id == "IGNIS" && (skill.Effect != SkillEffect.ApplyBurn || skill.Power != 48 || skill.Duration != 3 || skill.SecondaryPower != 10))
+                    throw new InvalidOperationException("IGNIS burn configuration is invalid.");
+                if (id == "SHIP" && (skill.Effect != SkillEffect.HealLowestAlly || skill.Power != 40))
+                    throw new InvalidOperationException("SHIP healing configuration is invalid.");
+                if (id == "BRUM" && (skill.Effect != SkillEffect.GrantShield || skill.Power != 55))
+                    throw new InvalidOperationException("BRUM shield configuration is invalid.");
+                if (id == "FROST" && (skill.Effect != SkillEffect.Freeze || skill.Power != 38 || skill.Duration != 1))
+                    throw new InvalidOperationException("FROST control configuration is invalid.");
+                if (id == "VOLT" && (skill.Effect != SkillEffect.Stun || skill.Power != 42 ||
+                    skill.Duration != 1 || !skill.ChainToNextEnemy || Mathf.Abs(skill.ChainDamageRatio - 0.5f) > 0.001f))
+                    throw new InvalidOperationException("VOLT chain configuration is invalid.");
             }
         }
 
@@ -121,6 +134,8 @@ namespace Glika.Summoners.Editor
         {
             if (typeof(T) == typeof(string)) property.stringValue = value as string;
             else if (typeof(T) == typeof(int)) property.intValue = (int)(object)value;
+            else if (typeof(T) == typeof(float)) property.floatValue = (float)(object)value;
+            else if (typeof(T) == typeof(bool)) property.boolValue = (bool)(object)value;
             else if (typeof(T) == typeof(Color)) property.colorValue = (Color)(object)value;
             else if (typeof(T).IsEnum) property.enumValueIndex = Convert.ToInt32(value);
             else if (typeof(UnityEngine.Object).IsAssignableFrom(typeof(T))) property.objectReferenceValue = value as UnityEngine.Object;
