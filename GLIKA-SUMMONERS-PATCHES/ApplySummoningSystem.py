@@ -338,6 +338,13 @@ namespace Glika.Summoners
             return string.Empty;
         }
 
+        public static int GetCreaturePower(string creatureId)
+        {
+            int hp, attack, defense, speed; string element;
+            return TryGetCreatureStats(creatureId, out hp, out attack, out defense, out speed, out element)
+                ? hp + attack + defense + speed : 0;
+        }
+
         public static bool TryGetCreatureStats(string creatureId, out int hp, out int attack, out int defense, out int speed, out string element)
         {
             hp=attack=defense=speed=0; element=string.Empty;
