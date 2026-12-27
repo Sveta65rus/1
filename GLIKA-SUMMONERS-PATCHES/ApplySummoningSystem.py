@@ -1045,4 +1045,22 @@ shutil.copyfile(collection_module, RUNTIME_DIR / "CollectionRosterService.cs")
 shutil.copyfile(squad_module, RUNTIME_DIR / "SquadRosterService.cs")
 shutil.copyfile(ui_module, RUNTIME_DIR / "CollectionRosterPanel.cs")
 
+
+# Align generated legacy starter SkillDefinition assets with the live battle contract.
+# This edits only the disposable Unity copy at PROJECT, never the protected source tree.
+factory_path = PROJECT / "Assets" / "Editor" / "GlikaSummonersAssetFactory.cs"
+if not factory_path.is_file():
+    raise SystemExit("Missing starter ScriptableObject factory: " + str(factory_path))
+factory_text = factory_path.read_text(encoding="utf-8")
+factory_replacements = (
+    ("SkillEffect.ApplyBurn, 48, 3, 2", "SkillEffect.ApplyBurn, 48, 3, 3"),
+    ("SkillEffect.HealLowestAlly, 35, 3, 0", "SkillEffect.HealLowestAlly, 40, 3, 0"),
+    ("SkillEffect.GrantShield, 45, 3, 0", "SkillEffect.GrantShield, 55, 3, 0"),
+)
+for old_value, new_value in factory_replacements:
+    if old_value not in factory_text:
+        raise SystemExit("Starter skill asset patch point missing: " + old_value)
+    factory_text = factory_text.replace(old_value, new_value, 1)
+factory_path.write_text(factory_text, encoding="utf-8")
+
 print("Generated summon, persistent collection and squad runtime services.")
