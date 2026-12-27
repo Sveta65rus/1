@@ -1042,6 +1042,60 @@ assert method_marker in s, "BattlePrototype method insertion point missing"
 if "private IEnumerator AnimateShipRenewal(" not in s:
     s = s.replace(method_marker, ship_method + method_marker, 1)
 
+# BRUM signature skill: rising stone bulwark and protective energy barrier.
+brum_old = '''                    if (active.Name == "SHIP" &&
+                        visuals.TryGetValue(active, out var shipCaster))
+                        StartCoroutine(AnimateShipRenewal(shipCaster.transform));
+                    DealDamage(active,target,power,"unleashes "+active.Name+" skill on");'''
+brum_new = '''                    if (active.Name == "SHIP" &&
+                        visuals.TryGetValue(active, out var shipCaster))
+                        StartCoroutine(AnimateShipRenewal(shipCaster.transform));
+                    if (active.Name == "BRUM" &&
+                        visuals.TryGetValue(active, out var brumCaster))
+                        StartCoroutine(AnimateBrumAegis(brumCaster.transform));
+                    DealDamage(active,target,power,"unleashes "+active.Name+" skill on");'''
+assert brum_old in s
+s = s.replace(brum_old, brum_new, 1)
+brum_method = r"""
+        private IEnumerator AnimateBrumAegis(Transform caster)
+        {
+            if (caster == null) yield break;
+            var material = Resources.Load<Material>("GLIKA_RuntimeUnlit");
+            if (material == null) yield break;
+            Color rock = new Color(.36f,.44f,.38f,1f), energy = new Color(.2f,.84f,1f,1f);
+            Vector3 center = caster.position + Vector3.up*.95f;
+            Vector3 forward = caster.forward; forward.y=0f; if(forward.sqrMagnitude<.01f) forward=Vector3.forward; forward.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up,forward).normalized;
+            var stones = new List<Transform>(); var bases = new List<Vector3>();
+            for(int i=0;i<5;i++) {
+                float spread=(i-2)*.34f; Vector3 p=center+right*spread+forward*.7f;
+                var slab=GameObject.CreatePrimitive(PrimitiveType.Cube); slab.name="BRUM Stone Shield "+i;
+                var col=slab.GetComponent<Collider>(); if(col!=null) Destroy(col);
+                slab.transform.position=p-Vector3.up*1.1f; slab.transform.rotation=Quaternion.LookRotation(forward);
+                slab.transform.localScale=new Vector3(.3f,1.1f,.2f);
+                var rend=slab.GetComponent<Renderer>(); rend.sharedMaterial=material;
+                var block=new MaterialPropertyBlock(); block.SetColor("_BaseColor",rock); block.SetColor("_Color",rock); rend.SetPropertyBlock(block);
+                stones.Add(slab.transform); bases.Add(p);
+            }
+            float elapsed=0f; while(elapsed<.28f) { elapsed+=Time.deltaTime; float t=Mathf.Clamp01(elapsed/.28f);
+                for(int i=0;i<stones.Count;i++) if(stones[i]!=null) stones[i].position=Vector3.Lerp(bases[i]-Vector3.up*1.1f,bases[i],1f-Mathf.Pow(1f-t,3f)); yield return null; }
+            var ring=GameObject.CreatePrimitive(PrimitiveType.Cylinder); ring.name="BRUM Energy Barrier";
+            var rc=ring.GetComponent<Collider>(); if(rc!=null) Destroy(rc); ring.transform.position=caster.position+Vector3.up*.08f; ring.transform.localScale=new Vector3(1.9f,.025f,1.9f);
+            var rr=ring.GetComponent<Renderer>(); rr.sharedMaterial=material; var rb=new MaterialPropertyBlock();
+            rb.SetColor("_BaseColor",energy); rb.SetColor("_Color",energy); rb.SetColor("_EmissionColor",energy*2.8f); rr.SetPropertyBlock(rb);
+            var halo=GameObject.CreatePrimitive(PrimitiveType.Cylinder); halo.name="BRUM Barrier Halo";
+            var hc=halo.GetComponent<Collider>(); if(hc!=null) Destroy(hc); halo.transform.position=caster.position+Vector3.up*1.1f+forward*.2f;
+            halo.transform.rotation=Quaternion.Euler(90f,0f,0f); halo.transform.localScale=new Vector3(1.7f,.018f,1.7f);
+            var hr=halo.GetComponent<Renderer>(); hr.sharedMaterial=material; hr.SetPropertyBlock(rb);
+            elapsed=0f; while(elapsed<.75f) { elapsed+=Time.deltaTime; float pulse=.82f+Mathf.Sin(elapsed*15f)*.18f;
+                if(ring!=null) ring.transform.localScale=new Vector3(1.9f*pulse,.025f,1.9f*pulse);
+                if(halo!=null) halo.transform.localScale=new Vector3(1.7f*pulse,.018f,1.7f*pulse); yield return null; }
+            foreach(var stone in stones) if(stone!=null) Destroy(stone.gameObject); if(ring!=null) Destroy(ring); if(halo!=null) Destroy(halo);
+        }
+"""
+method_marker = "        private void ShowStageSelection()";
+assert method_marker in s
+if "private IEnumerator AnimateBrumAegis(" not in s: s = s.replace(method_marker, brum_method + method_marker, 1)
 battle.write_text(s, encoding="utf-8")
 # Add a hard pre-build guard so a missing or shaderless material fails before APK compilation.
 android_build = root / "Assets/Editor/GlikaAndroidBuild.cs"
