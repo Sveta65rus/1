@@ -483,16 +483,10 @@ collection_api = """
             if (current.StarterRareRewardClaimed || string.IsNullOrEmpty(creatureId)) return false;
             if (rarity != "Rare" && rarity != "Epic" && rarity != "Legendary") return false;
             if (!creatureId.StartsWith("GLK-", StringComparison.Ordinal)) return false;
-            if (!CollectionRosterService.TryAddSummon(creatureId, rarity, true,
-                string.IsNullOrEmpty(rewardId) ? Guid.NewGuid().ToString("N") : rewardId)) return false;
-            string previous = JsonUtility.ToJson(current);
-            var list = new System.Collections.Generic.List<OwnedCreatureData>(current.OwnedCreatures ?? Array.Empty<OwnedCreatureData>());
-            list.Add(new OwnedCreatureData { CreatureId = creatureId, Rarity = rarity, AcquiredUtcTicks = DateTime.UtcNow.Ticks });
-            current.OwnedCreatures = list.ToArray();
-            current.StarterRareRewardClaimed = true;
-            if (Save()) return true;
-            current = JsonUtility.FromJson<CampaignSaveData>(previous) ?? new CampaignSaveData();
-            return false;
+            bool granted = CollectionRosterService.TryAddSummon(creatureId, rarity, true,
+                string.IsNullOrEmpty(rewardId) ? Guid.NewGuid().ToString("N") : rewardId);
+            if (granted) current.StarterRareRewardClaimed = true;
+            return granted;
         }
 
         public static bool TryGrantSummonReward(string creatureId, string rarity, string rewardId = null)
@@ -500,15 +494,8 @@ collection_api = """
             EnsureLoaded();
             if (string.IsNullOrEmpty(creatureId) || string.IsNullOrEmpty(rarity) ||
                 !creatureId.StartsWith("GLK-", StringComparison.Ordinal)) return false;
-            if (!CollectionRosterService.TryAddSummon(creatureId, rarity, false,
-                string.IsNullOrEmpty(rewardId) ? Guid.NewGuid().ToString("N") : rewardId)) return false;
-            string previous = JsonUtility.ToJson(current);
-            var list = new System.Collections.Generic.List<OwnedCreatureData>(current.OwnedCreatures ?? Array.Empty<OwnedCreatureData>());
-            list.Add(new OwnedCreatureData { CreatureId = creatureId, Rarity = rarity, AcquiredUtcTicks = DateTime.UtcNow.Ticks });
-            current.OwnedCreatures = list.ToArray();
-            if (Save()) return true;
-            current = JsonUtility.FromJson<CampaignSaveData>(previous) ?? new CampaignSaveData();
-            return false;
+            return CollectionRosterService.TryAddSummon(creatureId, rarity, false,
+                string.IsNullOrEmpty(rewardId) ? Guid.NewGuid().ToString("N") : rewardId);
         }
 
 """
