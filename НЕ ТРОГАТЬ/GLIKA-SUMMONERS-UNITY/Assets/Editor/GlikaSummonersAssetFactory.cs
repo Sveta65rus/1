@@ -35,6 +35,21 @@ namespace Glika.Summoners.Editor
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
+            ValidateStarterRosterAssets();
+        }
+
+        private static void ValidateStarterRosterAssets()
+        {
+            string[] ids = { "IGNIS", "SHIP", "BRUM", "FROST", "VOLT" };
+            foreach (string id in ids)
+            {
+                var creature = AssetDatabase.LoadAssetAtPath<CreatureDefinition>(Root + "/Creatures/Creature_" + id + ".asset");
+                if (creature == null || creature.SignatureSkill == null)
+                    throw new InvalidOperationException("Starter fighter or signature skill asset is missing: " + id);
+                if (string.IsNullOrEmpty(creature.CreatureId) || creature.MaxHealth <= 0 ||
+                    creature.Attack < 0 || creature.Defense < 0 || creature.Speed < 0)
+                    throw new InvalidOperationException("Starter fighter data is invalid: " + id);
+            }
         }
 
         private static void EnsureFolder(string name)
@@ -52,8 +67,8 @@ namespace Glika.Summoners.Editor
         private static void CreateSkill(string file, string title, string description, SkillEffect effect, int power, int cooldown, int duration, int secondaryPower = 0, bool chainToNextEnemy = false, float chainDamageRatio = 0.5f)
         {
             string path = Root + "/Skills/" + file + ".asset";
-            if (AssetDatabase.LoadAssetAtPath<SkillDefinition>(path) != null) return;
-            var asset = ScriptableObject.CreateInstance<SkillDefinition>();
+            var asset = AssetDatabase.LoadAssetAtPath<SkillDefinition>(path);
+            if (asset == null) asset = ScriptableObject.CreateInstance<SkillDefinition>();
             Set(asset, "displayName", title);
             Set(asset, "description", description);
             Set(asset, "effect", effect);
@@ -63,14 +78,17 @@ namespace Glika.Summoners.Editor
             Set(asset, "secondaryPower", secondaryPower);
             Set(asset, "chainToNextEnemy", chainToNextEnemy);
             Set(asset, "chainDamageRatio", chainDamageRatio);
-            AssetDatabase.CreateAsset(asset, path);
+            if (AssetDatabase.LoadAssetAtPath<SkillDefinition>(path) == null)
+                AssetDatabase.CreateAsset(asset, path);
+            else
+                EditorUtility.SetDirty(asset);
         }
 
         private static void CreateCreature(string id, CreatureElement element, CreatureRole role, int hp, int attack, int defense, int speed, Color color, string skillName, string lore)
         {
             string path = Root + "/Creatures/Creature_" + id + ".asset";
-            if (AssetDatabase.LoadAssetAtPath<CreatureDefinition>(path) != null) return;
-            var asset = ScriptableObject.CreateInstance<CreatureDefinition>();
+            var asset = AssetDatabase.LoadAssetAtPath<CreatureDefinition>(path);
+            if (asset == null) asset = ScriptableObject.CreateInstance<CreatureDefinition>();
             Set(asset, "creatureId", id);
             Set(asset, "displayName", id);
             Set(asset, "element", element);
@@ -83,7 +101,10 @@ namespace Glika.Summoners.Editor
             Set(asset, "lore", lore);
             var skill = AssetDatabase.LoadAssetAtPath<SkillDefinition>(Root + "/Skills/" + skillName + ".asset");
             Set(asset, "signatureSkill", skill);
-            AssetDatabase.CreateAsset(asset, path);
+            if (AssetDatabase.LoadAssetAtPath<CreatureDefinition>(path) == null)
+                AssetDatabase.CreateAsset(asset, path);
+            else
+                EditorUtility.SetDirty(asset);
         }
 
         private static void Set<T>(UnityEngine.Object target, string property, T value)
