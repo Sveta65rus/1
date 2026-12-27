@@ -16,6 +16,8 @@ The collection uses `Application.persistentDataPath/glika_collection_roster.json
 
 The catalog validator currently validates a 30-creature draft batch against a 1,000-creature target roster. The full 1,000 creature catalog and production portrait assets are not complete yet.
 
+Basic summon claims require a persisted `BASIC_SUMMON_SCROLL` and refund it if collection persistence fails. Scroll acquisition and the player-facing summon screen remain unintegrated; no free summon path is exposed.
+
 ## Verification boundary
 
 GitHub Actions and GitLab CI run static patch generation and source validation only. APK/Android and Unity player builds remain skipped unless the user explicitly authorizes them. Static checks do not prove runtime behavior on a device.
