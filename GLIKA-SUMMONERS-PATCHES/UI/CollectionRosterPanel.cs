@@ -38,7 +38,7 @@ namespace Glika.Summoners
 
             titleText = TextAt(root, "GLIKA // COLLECTION", new Vector2(.03f,.94f), new Vector2(.94f,.08f), 30, TextAnchor.MiddleLeft);
             shardsText = TextAt(root, "SHARDS: 0", new Vector2(.72f,.94f), new Vector2(.25f,.08f), 24, TextAnchor.MiddleRight);
-            filterText = TextAt(root, "", new Vector2(.03f,.84f), new Vector2(.94f,.08f), 18, TextAnchor.MiddleLeft);
+            filterText = TextAt(root, "", new Vector2(.03f,.82f), new Vector2(.94f,.04f), 16, TextAnchor.MiddleLeft);
 
             ButtonAt(root, "RARITY", new Vector2(.08f,.875f), new Vector2(150,44), CycleRarity);
             ButtonAt(root, "CLASS", new Vector2(.22f,.875f), new Vector2(150,44), CycleClass);
@@ -72,6 +72,7 @@ namespace Glika.Summoners
 
             detailText = TextAt(root, "Выберите бойца, чтобы открыть карточку.", new Vector2(.53f,.47f), new Vector2(.43f,.48f), 22, TextAnchor.UpperLeft);
             ButtonAt(root, "ADD TO EMPTY SLOT", new Vector2(.74f,.20f), new Vector2(280,54), AddSelected);
+            ButtonAt(root, "DESELECT / CLEAR SLOT", new Vector2(.74f,.32f), new Vector2(300,48), Deselect);
             for(int i=0;i<5;i++)
             {
                 int slot=i;
@@ -124,6 +125,8 @@ namespace Glika.Summoners
                 "\nИЗБРАННОЕ: "+(entry.IsFavorite?"ДА":"НЕТ");
             Refresh();
         }
+
+        private void Deselect(){selectedInstanceId=null;detailText.text="Выбор снят. Нажмите на слот отряда, чтобы освободить его.";}
 
         private void ToggleSelectedFavorite()
         {
