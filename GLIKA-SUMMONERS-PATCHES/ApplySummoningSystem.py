@@ -116,6 +116,7 @@ namespace Glika.Summoners
 
     public sealed class SummonResult
     {
+        public string RewardId { get; internal set; }
         public string ScrollId { get; internal set; }
         public string CreatureId { get; internal set; }
         public string DisplayName { get; internal set; }
@@ -190,7 +191,7 @@ namespace Glika.Summoners
         {
             result = null;
             if (!EnsureLoaded(out error)) return false;
-            if (CampaignProgress.Current.StarterRareRewardClaimed)
+            if (CollectionRosterService.StarterRewardClaimed)
             {
                 error = "The guaranteed starter creature has already been claimed.";
                 return false;
@@ -209,7 +210,7 @@ namespace Glika.Summoners
             }
 
             SummonCreatureRecord selected = eligible[UnityEngine.Random.Range(0, eligible.Count)];
-            if (!CampaignProgress.TryGrantStarterRare(selected.id, selected.rarity))
+            if (!CollectionRosterService.TryAddSummon(selected.id, selected.rarity, true, Guid.NewGuid().ToString("N")))
             {
                 error = "Starter reward could not be saved or was already claimed.";
                 return false;
@@ -223,7 +224,7 @@ namespace Glika.Summoners
         {
             result = null;
             if (!TrySummonBasic(out SummonResult rolled, out error)) return false;
-            if (!CampaignProgress.TryGrantSummonReward(rolled.CreatureId, rolled.Rarity))
+            if (!CollectionRosterService.TryAddSummon(rolled.CreatureId, rolled.Rarity, false, rolled.RewardId))
             {
                 error = "Summon result was not added: creature is already owned or save failed. No automatic reroll was performed.";
                 return false;
@@ -237,6 +238,7 @@ namespace Glika.Summoners
         {
             return new SummonResult
             {
+                RewardId = Guid.NewGuid().ToString("N"),
                 ScrollId = scrollId,
                 CreatureId = selected.id,
                 DisplayName = selected.name,
@@ -502,4 +504,284 @@ campaign_path.write_text(campaign, encoding="utf-8")
 
 target = RUNTIME_DIR / "SummonService.cs"
 target.write_text(source, encoding="utf-8")
-print("Generated SummonService.cs and copied summon JSON resources into disposable Unity project.")
+
+
+# Persistent collection, duplicate rewards, filters and squad selection.
+collection_source = r'''using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+
+namespace Glika.Summoners
+{
+    [Serializable]
+    public sealed class CollectionCreatureInstance
+    {
+        public string InstanceId;
+        public string CreatureId;
+        public string Rarity;
+        public long AcquiredUtcTicks;
+        public bool IsFavorite;
+        public bool IsNew;
+    }
+
+    [Serializable]
+    internal sealed class CollectionSaveData
+    {
+        public int SaveVersion = 1;
+        public int Shards;
+        public bool StarterRewardClaimed;
+        public CollectionCreatureInstance[] Creatures = Array.Empty<CollectionCreatureInstance>();
+        public string[] ClaimedRewardIds = Array.Empty<string>();
+        public string[] SquadSlots = Array.Empty<string>();
+    }
+
+    public enum CollectionSort
+    {
+        AcquiredNewest, AcquiredOldest, Name, Rarity, Copies
+    }
+
+    public static class CollectionRosterService
+    {
+        public const int SquadCapacity = 5;
+        private const string SaveName = "glika_collection_roster.json";
+        private static CollectionSaveData data;
+
+        public static bool StarterRewardClaimed { get { EnsureLoaded(); return data.StarterRewardClaimed; } }
+        public static int Shards { get { EnsureLoaded(); return data.Shards; } }
+        public static int Count { get { EnsureLoaded(); return data.Creatures.Length; } }
+
+        public static CollectionCreatureInstance[] GetAll()
+        {
+            EnsureLoaded();
+            return data.Creatures.Select(Clone).ToArray();
+        }
+
+        public static CollectionCreatureInstance[] GetFiltered(string rarity, string className,
+            bool favoritesOnly, CollectionSort sort)
+        {
+            EnsureLoaded();
+            IEnumerable<CollectionCreatureInstance> query = data.Creatures;
+            if (!string.IsNullOrEmpty(rarity))
+                query = query.Where(x => string.Equals(x.Rarity, rarity, StringComparison.OrdinalIgnoreCase));
+            if (favoritesOnly) query = query.Where(x => x.IsFavorite);
+            // Class filtering is resolved against the summon catalog by the presentation layer.
+            switch (sort)
+            {
+                case CollectionSort.AcquiredOldest: query = query.OrderBy(x => x.AcquiredUtcTicks); break;
+                case CollectionSort.Rarity: query = query.OrderByDescending(x => RarityRank(x.Rarity)); break;
+                case CollectionSort.Copies:
+                    query = query.OrderByDescending(x => data.Creatures.Count(y => y.CreatureId == x.CreatureId)); break;
+                default: query = query.OrderByDescending(x => x.AcquiredUtcTicks); break;
+            }
+            return query.Select(Clone).ToArray();
+        }
+
+        public static int GetCopyCount(string creatureId)
+        {
+            EnsureLoaded();
+            return data.Creatures.Count(x => x.CreatureId == creatureId);
+        }
+
+        public static bool SetFavorite(string instanceId, bool favorite)
+        {
+            EnsureLoaded();
+            var entry = data.Creatures.FirstOrDefault(x => x.InstanceId == instanceId);
+            if (entry == null) return false;
+            entry.IsFavorite = favorite;
+            return SaveOrRestore();
+        }
+
+        public static bool MarkViewed(string instanceId)
+        {
+            EnsureLoaded();
+            var entry = data.Creatures.FirstOrDefault(x => x.InstanceId == instanceId);
+            if (entry == null) return false;
+            entry.IsNew = false;
+            return SaveOrRestore();
+        }
+
+        public static bool TryAddSummon(string creatureId, string rarity, bool starter, string rewardId)
+        {
+            EnsureLoaded();
+            if (string.IsNullOrEmpty(creatureId) || !creatureId.StartsWith("GLK-", StringComparison.Ordinal) ||
+                string.IsNullOrEmpty(rewardId) || data.ClaimedRewardIds.Contains(rewardId)) return false;
+            if (starter && data.StarterRewardClaimed) return false;
+            if (!IsValidRarity(rarity)) return false;
+
+            string previous = JsonUtility.ToJson(data);
+            bool duplicate = data.Creatures.Any(x => x.CreatureId == creatureId);
+            var creatures = new List<CollectionCreatureInstance>(data.Creatures);
+            creatures.Add(new CollectionCreatureInstance {
+                InstanceId = Guid.NewGuid().ToString("N"),
+                CreatureId = creatureId,
+                Rarity = rarity,
+                AcquiredUtcTicks = DateTime.UtcNow.Ticks,
+                IsNew = true
+            });
+            var claims = new List<string>(data.ClaimedRewardIds);
+            claims.Add(rewardId);
+            data.Creatures = creatures.ToArray();
+            data.ClaimedRewardIds = claims.ToArray();
+            if (starter) data.StarterRewardClaimed = true;
+            // Keep the duplicate and grant shards as an additional reward.
+            if (duplicate) data.Shards = SaturatingAdd(data.Shards, ShardsFor(rarity));
+            if (Save()) return true;
+            Restore(previous);
+            return false;
+        }
+
+        public static string[] GetSquad()
+        {
+            EnsureLoaded();
+            var result = new string[SquadCapacity];
+            Array.Copy(data.SquadSlots, result, Math.Min(data.SquadSlots.Length, SquadCapacity));
+            return result;
+        }
+
+        public static bool SetSquadSlot(int slot, string instanceId)
+        {
+            EnsureLoaded();
+            if (slot < 0 || slot >= SquadCapacity) return false;
+            if (!string.IsNullOrEmpty(instanceId) &&
+                !data.Creatures.Any(x => x.InstanceId == instanceId)) return false;
+            if (!string.IsNullOrEmpty(instanceId))
+                for (int i = 0; i < data.SquadSlots.Length; i++)
+                    if (i != slot && data.SquadSlots[i] == instanceId) return false;
+            string previous = JsonUtility.ToJson(data);
+            EnsureSquadSize();
+            data.SquadSlots[slot] = instanceId ?? string.Empty;
+            return SaveOrRestore(previous);
+        }
+
+        public static bool SwapSquadSlots(int first, int second)
+        {
+            EnsureLoaded();
+            if (first < 0 || first >= SquadCapacity || second < 0 || second >= SquadCapacity) return false;
+            string previous = JsonUtility.ToJson(data);
+            EnsureSquadSize();
+            string value = data.SquadSlots[first];
+            data.SquadSlots[first] = data.SquadSlots[second];
+            data.SquadSlots[second] = value;
+            return SaveOrRestore(previous);
+        }
+
+        public static CollectionCreatureInstance GetSquadCreature(int slot)
+        {
+            EnsureLoaded();
+            if (slot < 0 || slot >= data.SquadSlots.Length) return null;
+            string id = data.SquadSlots[slot];
+            var entry = data.Creatures.FirstOrDefault(x => x.InstanceId == id);
+            return entry == null ? null : Clone(entry);
+        }
+
+        public static bool IsSquadValid()
+        {
+            EnsureLoaded();
+            return data.SquadSlots.Count(x => !string.IsNullOrEmpty(x)) > 0 &&
+                data.SquadSlots.Where(x => !string.IsNullOrEmpty(x)).Distinct().Count() ==
+                data.SquadSlots.Count(x => !string.IsNullOrEmpty(x));
+        }
+
+        private static void EnsureLoaded()
+        {
+            if (data != null) return;
+            data = new CollectionSaveData();
+            string path = SavePath();
+            CollectionSaveData loaded = Read(path) ?? Read(path + ".bak");
+            if (loaded == null || loaded.SaveVersion != 1) { EnsureSquadSize(); return; }
+            data = loaded;
+            if (data.Creatures == null) data.Creatures = Array.Empty<CollectionCreatureInstance>();
+            if (data.ClaimedRewardIds == null) data.ClaimedRewardIds = Array.Empty<string>();
+            data.Shards = Math.Max(0, data.Shards);
+            var seenInstances = new HashSet<string>();
+            data.Creatures = data.Creatures.Where(x => x != null &&
+                !string.IsNullOrEmpty(x.InstanceId) && !string.IsNullOrEmpty(x.CreatureId) &&
+                IsValidRarity(x.Rarity) && seenInstances.Add(x.InstanceId)).ToArray();
+            data.ClaimedRewardIds = data.ClaimedRewardIds.Where(x => !string.IsNullOrEmpty(x)).Distinct().ToArray();
+            EnsureSquadSize();
+            var used = new HashSet<string>();
+            for (int i = 0; i < data.SquadSlots.Length; i++)
+                if (!string.IsNullOrEmpty(data.SquadSlots[i]) &&
+                    (!data.Creatures.Any(x => x.InstanceId == data.SquadSlots[i]) || !used.Add(data.SquadSlots[i])))
+                    data.SquadSlots[i] = string.Empty;
+        }
+
+        private static CollectionSaveData Read(string path)
+        {
+            try { return File.Exists(path) ? JsonUtility.FromJson<CollectionSaveData>(File.ReadAllText(path)) : null; }
+            catch (Exception e) { Debug.LogWarning("GLIKA collection save read failed: " + e.Message); return null; }
+        }
+
+        private static string SavePath() { return Path.Combine(Application.persistentDataPath, SaveName); }
+
+        private static bool Save()
+        {
+            try
+            {
+                string path = SavePath();
+                string temp = path + ".tmp";
+                string backup = path + ".bak";
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllText(temp, JsonUtility.ToJson(data, true));
+                if (File.Exists(path))
+                {
+                    File.Copy(path, backup, true);
+                    try { File.Replace(temp, path, null); }
+                    catch (PlatformNotSupportedException) { File.Copy(temp, path, true); File.Delete(temp); }
+                    catch (IOException) { File.Copy(temp, path, true); File.Delete(temp); }
+                }
+                else File.Move(temp, path);
+                return true;
+            }
+            catch (Exception e) { Debug.LogError("GLIKA collection save failed: " + e.Message); return false; }
+        }
+
+        private static bool SaveOrRestore() { string previous = JsonUtility.ToJson(data); return Save() || Restore(previous); }
+        private static bool SaveOrRestore(string previous) { return Save() || Restore(previous); }
+        private static bool Restore(string json)
+        {
+            data = JsonUtility.FromJson<CollectionSaveData>(json) ?? new CollectionSaveData();
+            return false;
+        }
+        private static void EnsureSquadSize()
+        {
+            if (data.SquadSlots == null) data.SquadSlots = Array.Empty<string>();
+            if (data.SquadSlots.Length == SquadCapacity) return;
+            var slots = new string[SquadCapacity];
+            Array.Copy(data.SquadSlots, slots, Math.Min(data.SquadSlots.Length, SquadCapacity));
+            data.SquadSlots = slots;
+        }
+        private static CollectionCreatureInstance Clone(CollectionCreatureInstance x)
+        {
+            return new CollectionCreatureInstance { InstanceId=x.InstanceId, CreatureId=x.CreatureId,
+                Rarity=x.Rarity, AcquiredUtcTicks=x.AcquiredUtcTicks, IsFavorite=x.IsFavorite, IsNew=x.IsNew };
+        }
+        private static bool IsValidRarity(string rarity)
+        {
+            return rarity == "Common" || rarity == "Uncommon" || rarity == "Rare" ||
+                rarity == "Epic" || rarity == "Legendary";
+        }
+        private static int RarityRank(string rarity)
+        {
+            switch (rarity) { case "Common": return 1; case "Uncommon": return 2;
+                case "Rare": return 3; case "Epic": return 4; case "Legendary": return 5; default: return 0; }
+        }
+        private static int ShardsFor(string rarity)
+        {
+            switch (rarity) { case "Common": return 5; case "Uncommon": return 10;
+                case "Rare": return 25; case "Epic": return 60; case "Legendary": return 150; default: return 0; }
+        }
+        private static int SaturatingAdd(int a, int b)
+        {
+            long sum = (long)Math.Max(0, a) + Math.Max(0, b);
+            return sum >= int.MaxValue ? int.MaxValue : (int)sum;
+        }
+    }
+}
+'''
+collection_target = RUNTIME_DIR / "CollectionRosterService.cs"
+collection_target.write_text(collection_source, encoding="utf-8")
+
+print("Generated summon, persistent collection and squad runtime services.")
