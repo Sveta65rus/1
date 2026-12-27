@@ -15,6 +15,7 @@ namespace Glika.Summoners
         private RectTransform listContent;
         private ScrollRect scroll;
         private readonly List<GameObject> rows = new List<GameObject>();
+        private readonly Button[] squadButtons = new Button[5];
         private string selectedInstanceId;
         private string rarityFilter = "";
         private string classFilter = "";
@@ -74,8 +75,9 @@ namespace Glika.Summoners
             for(int i=0;i<5;i++)
             {
                 int slot=i;
-                ButtonAt(root, "SLOT "+(i+1)+": EMPTY", new Vector2(.56f+i*.095f,.10f), new Vector2(160,54), ()=>OnSquadSlot(slot));
+                squadButtons[i]=ButtonAt(root, "SLOT "+(i+1)+": EMPTY", new Vector2(.56f+i*.095f,.10f), new Vector2(160,54), ()=>OnSquadSlot(slot));
             }
+            ButtonAt(root, "FAVORITE / UNFAVORITE", new Vector2(.75f,.27f), new Vector2(300,48), ToggleSelectedFavorite);
             ButtonAt(root, "CLOSE", new Vector2(.08f,.10f), new Vector2(180,54), ()=>closeAction?.Invoke());
             panel.SetActive(false);
             Refresh();
@@ -123,6 +125,14 @@ namespace Glika.Summoners
             Refresh();
         }
 
+        private void ToggleSelectedFavorite()
+        {
+            if(string.IsNullOrEmpty(selectedInstanceId)) return;
+            var entry=CollectionRosterService.GetAll().FirstOrDefault(x=>x.InstanceId==selectedInstanceId);
+            if(entry!=null) CollectionRosterService.SetFavorite(selectedInstanceId,!entry.IsFavorite);
+            Select(selectedInstanceId);
+        }
+
         private void AddSelected()
         {
             if(string.IsNullOrEmpty(selectedInstanceId)) return;
@@ -145,12 +155,15 @@ namespace Glika.Summoners
 
         private void RefreshSquadSlots()
         {
-            // Slot labels are refreshed by rebuilding the five buttons to avoid stale text.
             for(int i=0;i<5;i++)
             {
                 var member=SquadRosterService.GetMember(i);
-                // Details remain available through the selected card; the roster service is the source of truth.
-                if(member==null) continue;
+                string caption=member==null ? "SLOT "+(i+1)+": EMPTY" : "SLOT "+(i+1)+": "+SummonService.GetCreatureName(member.CreatureId);
+                if(squadButtons[i]!=null)
+                {
+                    var label=squadButtons[i].GetComponentInChildren<Text>();
+                    if(label!=null) label.text=caption;
+                }
             }
         }
 
@@ -165,8 +178,7 @@ namespace Glika.Summoners
         private static Text TextAt(Transform parent,string value,Vector2 anchor,Vector2 size,int fontSize,TextAnchor align)
         {
             var go=new GameObject("Text "+value);go.transform.SetParent(parent,false);
-            var rect=go.AddComponent<RectTransform>();rect.anchorMin=anchor;rect.anchorMax=anchor;rect.pivot=new Vector2(.5f,.5f);rect.sizeDelta=new Vector2(1000,100);
-            if(size.x<1f&&size.y<1f){rect.anchorMin=anchor;rect.anchorMax=anchor;rect.sizeDelta=new Vector2(1000,100);}
+            var rect=go.AddComponent<RectTransform>();rect.anchorMin=anchor;rect.anchorMax=anchor+size;rect.offsetMin=Vector2.zero;rect.offsetMax=Vector2.zero;rect.pivot=new Vector2(.5f,.5f);
             var text=go.AddComponent<Text>();text.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");text.text=value;text.fontSize=fontSize;text.alignment=align;text.color=new Color(.65f,1f,.78f);text.horizontalOverflow=HorizontalWrapMode.Wrap;text.verticalOverflow=VerticalWrapMode.Overflow;
             return text;
         }
