@@ -127,6 +127,10 @@ def validate_catalog(data: dict) -> int:
                 f"{cid}: missing skill targetRule")
         effect = skill["effect"]
         target_rule = skill["targetRule"]
+        role_effect = {"Healer": "Heal", "Defender": "Shield", "Commander": "Buff"}.get(creature["class"])
+        if role_effect is not None:
+            require(effect == role_effect,
+                    f"{cid}: {creature['class']} role requires {role_effect}, got {effect}")
         require(effect in {"Damage", "Heal", "Shield", "Buff", "ApplyBurn", "Freeze", "Stun"},
                 f"{cid}: unsupported signature skill effect {effect}")
         expected_target = {
