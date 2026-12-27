@@ -261,8 +261,6 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
         "var owned = CollectionRosterService.GetAll();",
         "var squadSlots = SquadRosterService.GetSlots();",
         "owned.FirstOrDefault(x => x.InstanceId == instanceId)",
-        "assigned.All(id => data.Creatures.Any(creature",
-        "slots.Any(id => !string.IsNullOrEmpty(id) && !ownedIds.Contains(id))",
         "SummonService.TryGetCreatureStats(instance.CreatureId",
         "SummonService.TryGetCreatureSkillData(instance.CreatureId",
         "new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed",
@@ -328,6 +326,10 @@ def main() -> int:
         collection_source = collection_module.read_text(encoding="utf-8")
         squad_source = squad_module.read_text(encoding="utf-8")
         ui_source = ui_module.read_text(encoding="utf-8")
+        require("assigned.All(id => data.Creatures.Any(creature" in collection_source,
+                "Collection squad validation must reject missing owned instances")
+        require("slots.Any(id => !string.IsNullOrEmpty(id) && !ownedIds.Contains(id))" in squad_source,
+                "Squad validation must reject missing owned instances")
         for required in (
             "InstanceId", "ClaimedRewardIds", "LegacyCampaignImported", "Shards",
             "GetFiltered", "duplicatesOnly", "newOnly", "CollectionSort.Level",
