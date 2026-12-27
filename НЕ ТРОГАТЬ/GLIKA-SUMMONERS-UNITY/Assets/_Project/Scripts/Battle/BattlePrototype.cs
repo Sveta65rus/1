@@ -618,6 +618,18 @@ namespace Glika.Summoners
                 RefreshHud();WriteLog("Target selected: "+selectedTarget.Name+".");
             }
         }
+        public void SelectAlly(int lane)
+        {
+            if(!battleStarted||battleOver||paused||enemyTurnPending||active==null||!active.IsAlly)return;
+            ClearTargetSelection();
+            selectedTarget=allies.FirstOrDefault(x=>x.Lane==lane&&x.Alive);
+            if(selectedTarget!=null)
+            {
+                RefreshHud();
+                WriteLog("Ally selected: "+selectedTarget.Name+".");
+            }
+        }
+
         private void EnemyTurn()
         {
             if (!enemyTurnPending) return;
