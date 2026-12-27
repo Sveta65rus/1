@@ -458,14 +458,76 @@ battle_path = PROJECT / "Assets" / "_Project" / "Scripts" / "Battle" / "BattlePr
 if not battle_path.is_file():
     raise SystemExit("BattlePrototype.cs missing from disposable Unity copy")
 battle = battle_path.read_text(encoding="utf-8")
-battle = battle.replace("private Text collectionText, stageInfoText;", "private Text collectionText, stageInfoText;\\n        private CollectionRosterPanel rosterPanel;", 1)
-battle = battle.replace("collectionCloseButton.gameObject.SetActive(false);\\n            for (int i=0;i<EquipmentCatalog.Items.Count;i++)", "collectionCloseButton.gameObject.SetActive(false);\\n            rosterPanel = gameObject.AddComponent<CollectionRosterPanel>();\\n            rosterPanel.Initialize(safeAreaRoot, ToggleCollection);\\n            for (int i=0;i<EquipmentCatalog.Items.Count;i++)", 1)
-battle = battle.replace("if (collectionText != null) collectionText.gameObject.SetActive(collectionOpen);\\n            if (collectionCloseButton != null)", "if (collectionText != null) collectionText.gameObject.SetActive(false);\\n            if (rosterPanel != null) rosterPanel.SetVisible(collectionOpen);\\n            if (collectionCloseButton != null)", 1)
-battle = battle.replace("if (!CampaignProgress.Current.StarterRareRewardClaimed)", "if (!CollectionRosterService.StarterRewardClaimed)", 1)
-battle = battle.replace("if (collectionText != null) collectionText.gameObject.SetActive(false);\\n            if (collectionCloseButton != null) collectionCloseButton.gameObject.SetActive(false);", "if (collectionText != null) collectionText.gameObject.SetActive(false);\\n            if (rosterPanel != null) rosterPanel.SetVisible(false);\\n            if (collectionCloseButton != null) collectionCloseButton.gameObject.SetActive(false);", 1)
-old_build_combatants = \"\"\"        private void BuildCombatants()\n        {\n            for (int i = 0; i < PlayerRoster.Length; i++)\n                allies.Add(CreateCombatant(PlayerRoster[i], true, i));\n\n            string[] enemyIds = currentStage != null ? currentStage.EnemyIds : new[] { \\\"CINDER\\\", \\\"MOSS\\\", \\\"BASALT\\\", \\\"GLACIER\\\", \\\"SPARK\\\" };\n            for (int i = 0; i < enemyIds.Length; i++)\n            {\n                var enemySpec = EnemyRoster.FirstOrDefault(x => x.Name == enemyIds[i]);\n                if (enemySpec != null)\n                    enemies.Add(CreateCombatant(enemySpec, false, i));\n            }\n        }\n\"\"\"
-new_build_combatants = \"\"\"        private void BuildCombatants()\n        {\n            var owned = CollectionRosterService.GetAll();\n            var squadSlots = SquadRosterService.GetSlots();\n            int allyIndex = 0;\n            foreach (string instanceId in squadSlots)\n            {\n                if (string.IsNullOrEmpty(instanceId)) continue;\n                var instance = owned.FirstOrDefault(x => x.InstanceId == instanceId);\n                if (instance == null) continue;\n                if (!SummonService.TryGetCreatureStats(instance.CreatureId, out int hp, out int attack, out int defense, out int speed, out string element)) continue;\n                string name = SummonService.GetCreatureName(instance.CreatureId);\n                var spec = new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed, SummonedElementColor(element));\n                allies.Add(CreateCombatant(spec, true, allyIndex++));\n            }\n            if (allyIndex == 0)\n                for (int i = 0; i < PlayerRoster.Length; i++) allies.Add(CreateCombatant(PlayerRoster[i], true, i));\n\n            string[] enemyIds = currentStage != null ? currentStage.EnemyIds : new[] { \\\"CINDER\\\", \\\"MOSS\\\", \\\"BASALT\\\", \\\"GLACIER\\\", \\\"SPARK\\\" };\n            for (int i = 0; i < enemyIds.Length; i++)\n            {\n                var enemySpec = EnemyRoster.FirstOrDefault(x => x.Name == enemyIds[i]);\n                if (enemySpec != null) enemies.Add(CreateCombatant(enemySpec, false, i));\n            }\n        }\n\n        private Color SummonedElementColor(string element)\n        {\n            switch ((element ?? string.Empty).ToUpperInvariant())\n            {\n                case \\\"FIRE\\\": return new Color(1f,.30f,.12f);\n                case \\\"NATURE\\\": return new Color(.25f,.82f,.38f);\n                case \\\"EARTH\\\": return new Color(.66f,.48f,.28f);\n                case \\\"ICE\\\": return new Color(.32f,.78f,1f);\n                case \\\"ELECTRIC\\\": return new Color(1f,.86f,.22f);\n                default: return new Color(.55f,.65f,.7f);\n            }\n        }\n\"\"\"
-battle = battle.replace(old_build_combatants, new_build_combatants, 1)
+battle = battle.replace(
+    "private Text collectionText, stageInfoText;",
+    "private Text collectionText, stageInfoText;\n        private CollectionRosterPanel rosterPanel;", 1)
+battle = battle.replace(
+    "collectionCloseButton.gameObject.SetActive(false);\n            for (int i=0;i<EquipmentCatalog.Items.Count;i++)",
+    "collectionCloseButton.gameObject.SetActive(false);\n            rosterPanel = gameObject.AddComponent<CollectionRosterPanel>();\n            rosterPanel.Initialize(safeAreaRoot, ToggleCollection);\n            for (int i=0;i<EquipmentCatalog.Items.Count;i++)", 1)
+battle = battle.replace(
+    "if (collectionText != null) collectionText.gameObject.SetActive(collectionOpen);\n            if (collectionCloseButton != null)",
+    "if (collectionText != null) collectionText.gameObject.SetActive(false);\n            if (rosterPanel != null) rosterPanel.SetVisible(collectionOpen);\n            if (collectionCloseButton != null)", 1)
+battle = battle.replace(
+    "if (collectionText != null) collectionText.gameObject.SetActive(false);\n            if (collectionCloseButton != null) collectionCloseButton.gameObject.SetActive(false);",
+    "if (collectionText != null) collectionText.gameObject.SetActive(false);\n            if (rosterPanel != null) rosterPanel.SetVisible(false);\n            if (collectionCloseButton != null) collectionCloseButton.gameObject.SetActive(false);", 1)
+battle = battle.replace(
+    "if (!CollectionRosterService.StarterRewardClaimed)",
+    "if (!CollectionRosterService.StarterRewardClaimed)", 1)
+
+old_build_combatants = """        private void BuildCombatants()
+        {
+            for (int i = 0; i < PlayerRoster.Length; i++)
+                allies.Add(CreateCombatant(PlayerRoster[i], true, i));
+
+            string[] enemyIds = currentStage != null ? currentStage.EnemyIds : new[] { "CINDER", "MOSS", "BASALT", "GLACIER", "SPARK" };
+            for (int i = 0; i < enemyIds.Length; i++)
+            {
+                var enemySpec = EnemyRoster.FirstOrDefault(x => x.Name == enemyIds[i]);
+                if (enemySpec != null)
+                    enemies.Add(CreateCombatant(enemySpec, false, i));
+            }
+        }
+"""
+new_build_combatants = """        private void BuildCombatants()
+        {
+            var owned = CollectionRosterService.GetAll();
+            var squadSlots = SquadRosterService.GetSlots();
+            int allyIndex = 0;
+            foreach (string instanceId in squadSlots)
+            {
+                if (string.IsNullOrEmpty(instanceId)) continue;
+                var instance = owned.FirstOrDefault(x => x.InstanceId == instanceId);
+                if (instance == null) continue;
+                if (!SummonService.TryGetCreatureStats(instance.CreatureId, out int hp, out int attack, out int defense, out int speed, out string element)) continue;
+                string name = SummonService.GetCreatureName(instance.CreatureId);
+                var spec = new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed, SummonedElementColor(element));
+                allies.Add(CreateCombatant(spec, true, allyIndex++));
+            }
+            // Preserve the existing starter roster until a custom squad is formed.
+            if (allyIndex == 0)
+                for (int i = 0; i < PlayerRoster.Length; i++) allies.Add(CreateCombatant(PlayerRoster[i], true, i));
+
+            string[] enemyIds = currentStage != null ? currentStage.EnemyIds : new[] { "CINDER", "MOSS", "BASALT", "GLACIER", "SPARK" };
+            for (int i = 0; i < enemyIds.Length; i++)
+            {
+                var enemySpec = EnemyRoster.FirstOrDefault(x => x.Name == enemyIds[i]);
+                if (enemySpec != null) enemies.Add(CreateCombatant(enemySpec, false, i));
+            }
+        }
+
+        private Color SummonedElementColor(string element)
+        {
+            switch ((element ?? string.Empty).ToUpperInvariant())
+            {
+                case "FIRE": return new Color(1f,.30f,.12f);
+                case "NATURE": return new Color(.25f,.82f,.38f);
+                case "EARTH": return new Color(.66f,.48f,.28f);
+                case "ICE": return new Color(.32f,.78f,1f);
+                case "ELECTRIC": return new Color(1f,.86f,.22f);
+                default: return new Color(.55f,.65f,.7f);
+            }
+        }
+"""
 start_marker = '            WriteLog("CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING.");'
 starter_startup = """            string startupMessage = "CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING.";
             if (!CampaignProgress.Current.StarterRareRewardClaimed)
