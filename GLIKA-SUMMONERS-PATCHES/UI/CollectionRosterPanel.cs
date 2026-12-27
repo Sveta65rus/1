@@ -75,7 +75,7 @@ namespace Glika.Summoners
             for(int i=0;i<5;i++)
             {
                 int slot=i;
-                squadButtons[i]=ButtonAt(root, "SLOT "+(i+1)+": EMPTY", new Vector2(.56f+i*.095f,.10f), new Vector2(160,54), ()=>OnSquadSlot(slot));
+                squadButtons[i]=ButtonAt(root, "SLOT "+(i+1)+": EMPTY", new Vector2(.57f+i*.085f,.10f), new Vector2(140,54), ()=>OnSquadSlot(slot));
             }
             ButtonAt(root, "FAVORITE / UNFAVORITE", new Vector2(.75f,.27f), new Vector2(300,48), ToggleSelectedFavorite);
             ButtonAt(root, "CLOSE", new Vector2(.08f,.10f), new Vector2(180,54), ()=>closeAction?.Invoke());
