@@ -26,7 +26,7 @@ replace_once(
 )
 replace_once(
     "        private Text statusText, turnText, logText, combatActionHint;",
-    "        private Text statusText, turnText, logText, combatActionHint;\\n        private float lastAcceptedUiClickTime = -1f;",
+    "        private Text statusText, turnText, logText, combatActionHint;\n        private float lastAcceptedUiClickTime = -1f;",
     "global UI click debounce state",
 )
 replace_once(
