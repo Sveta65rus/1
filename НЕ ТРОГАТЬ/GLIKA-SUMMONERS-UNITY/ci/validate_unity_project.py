@@ -91,7 +91,7 @@ check(has_scriptable_roster_handoff or has_collection_roster_handoff,
       "Battle loads either the authored starter roster or the owned collection squad and transfers fighter skill data")
 check("private bool ExecuteSignatureSkill(Combatant caster, Combatant selected)" in source and
       all("case SkillEffect." + effect + ":" in source for effect in
-          ("Damage", "HealLowestAlly", "GrantShield", "ApplyBurn", "Freeze", "Stun")),
+          ("Damage", "HealLowestAlly", "GrantShield", "Buff", "ApplyBurn", "Freeze", "Stun")),
       "Battle executes all six configured SkillDefinition effects through one runtime dispatcher")
 check(("SignatureSkill.Cooldown" in source or "SkillCooldownTurns" in source) and
       "skill.Duration" in source and "skill.SecondaryPower" in source and "skill.ChainToNextEnemy" in source,
@@ -190,6 +190,9 @@ check("SelectEnemyTarget(Combatant attacker)" in source and
       "Enemy AI prioritises vulnerable guardians and supports distinct enemy tactical roles")
 check("Shield" in source and "BurnTurns" in source and "FreezeTurns" in source and "StunTurns" in source,
       "Shield, burn, freeze and stun state are implemented")
+check("BuffTurns" in source and "BuffAttackBonus" in source and "case SkillEffect.Buff:" in source and
+      "buffTarget.Attack += bonus;" in source and "attack buff has expired" in source,
+      "ScriptableObject Buff skills apply an ally attack bonus, show duration and remove the bonus on expiry")
 check("UpdateHealthBar" in source, "Health bars update after combat actions")
 check("if(unit.IsAlly)" in source and "new Color(.92f,.16f,.2f)" in source,
       "Ally and enemy health bars use distinct team colors and critical-health states")
