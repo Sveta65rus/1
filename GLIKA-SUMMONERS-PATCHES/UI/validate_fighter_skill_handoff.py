@@ -83,6 +83,15 @@ for key, expected in legacy_expected.items():
         if actual_contract != expected:
             warnings.append(f"{key}: factory contract {actual_contract} differs from legacy battle {expected}")
 
+# B2. Ensure the disposable build corrects known starter ScriptableObject mismatches.
+for marker, label in (
+    ("SkillEffect.ApplyBurn, 48, 3, 3", "IGNIS burn duration normalization"),
+    ("SkillEffect.HealLowestAlly, 40, 3, 0", "SHIP heal amount normalization"),
+    ("SkillEffect.GrantShield, 55, 3, 0", "BRUM shield amount normalization"),
+    ("factory_path.write_text(factory_text", "write-back into disposable project copy"),
+):
+    require(marker in generator, "Generated starter skill assets are not normalized: " + label)
+
 # C. Validate the actual generated collection-to-battle handoff.
 for marker, label in (
     ("CollectionRosterService.GetAll()", "owned collection lookup"),
