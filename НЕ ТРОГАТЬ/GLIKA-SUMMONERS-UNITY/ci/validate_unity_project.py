@@ -343,8 +343,10 @@ check("TotalExperienceEarned" in progress_text and "GetLevelForExperience" in pr
 check("ExperienceIntoLevel" in source and "ExperienceToNextLevel" in source,
       "Campaign HUD displays current level and progress to the next level")
 
-check("CreatureProgressData" in progress_text and "AwardCreatureExperience" in progress_text,
-      "Campaign save tracks individual experience for all five guardians")
+check("CreatureProgressData" in progress_text and "AwardCreatureExperience(experienceEarned, creatureIds)" in progress_text and
+      "Resources.LoadAll<CreatureDefinition>(\"GLIKA/Creatures\")" in progress_text and
+      "participatingCreatureIds" in progress_text and "awarded.Add(id)" in progress_text,
+      "Campaign save preserves catalog creature progression and awards XP only to unique battle participants")
 check("GetCreatureLevel(spec.Id)" in source and "CreatureId=spec.Id" in source and "float growth" in source,
       "Guardian levels increase their health, attack and defense in battle")
 check("Lv." in source, "Player guardian nameplates display individual levels")
