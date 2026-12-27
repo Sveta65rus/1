@@ -789,6 +789,7 @@ volt_method = r"""
             var visited = new List<Transform>();
             visited.Add(firstTarget);
             Transform from = attacker;
+            Vector3 enemySide = (firstTarget.position - attacker.position).normalized;
             const int maxHops = 3;
 
             // Each hop selects the nearest not-yet-visited combatant visual.
@@ -803,6 +804,8 @@ volt_method = r"""
                     if (entry.Value == null) continue;
                     Transform candidate = entry.Value.transform;
                     if (candidate == attacker || visited.Contains(candidate)) continue;
+                    // Keep the chain on the target's side of the battlefield; do not arc back to the caster's formation.
+                    if (Vector3.Dot(candidate.position - attacker.position, enemySide) <= .15f) continue;
                     float distance = (candidate.position - from.position).sqrMagnitude;
                     if (distance < nearest)
                     {
