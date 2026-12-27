@@ -44,6 +44,7 @@ namespace Glika.Summoners
     {
         private const string SaveFileName = "glika_campaign_save.json";
         private static CampaignSaveData current;
+        private static System.Collections.Generic.HashSet<string> knownCreatureIds;
         public static CampaignSaveData Current { get { EnsureLoaded(); return current; } }
         public static int HighestUnlockedStage => Current.HighestUnlockedStage;
         public static int HighestCompletedStage => Current.HighestCompletedStage;
@@ -80,7 +81,7 @@ namespace Glika.Summoners
                 current.TotalGoldEarned = SaturatingAdd(current.TotalGoldEarned, goldEarned);
                 current.GoldBalance = SaturatingAdd(current.GoldBalance, goldEarned);
                 current.TotalExperienceEarned = SaturatingAdd(current.TotalExperienceEarned, experienceEarned);
-                AwardCreatureExperience(experienceEarned);
+                AwardCreatureExperience(experienceEarned, creatureIds);
             }
             UpdatePartyHealthAfterVictory(creatureIds, currentHp, maxHp);
             if (Save()) return true;
@@ -114,19 +115,22 @@ namespace Glika.Summoners
             current = JsonUtility.FromJson<CampaignSaveData>(previous) ?? new CampaignSaveData();
         }
 
+        private static System.Collections.Generic.HashSet<string> GetKnownCreatureIds()
+        {
+            if (knownCreatureIds != null) return knownCreatureIds;
+            knownCreatureIds = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal)
+            {
+                "IGNIS", "SHIP", "BRUM", "FROST", "VOLT"
+            };
+            foreach (var definition in Resources.LoadAll<CreatureDefinition>("GLIKA/Creatures"))
+                if (definition != null && !string.IsNullOrEmpty(definition.CreatureId))
+                    knownCreatureIds.Add(definition.CreatureId);
+            return knownCreatureIds;
+        }
+
         private static bool IsKnownCreature(string creatureId)
         {
-            switch (creatureId)
-            {
-                case "IGNIS":
-                case "SHIP":
-                case "BRUM":
-                case "FROST":
-                case "VOLT":
-                    return true;
-                default:
-                    return false;
-            }
+            return !string.IsNullOrEmpty(creatureId) && GetKnownCreatureIds().Contains(creatureId);
         }
 
         public static void Reload() { current = null; EnsureLoaded(); }
@@ -237,8 +241,7 @@ namespace Glika.Summoners
             var equipped = new System.Collections.Generic.List<EquippedItemData>();
             var usedCreatures = new System.Collections.Generic.HashSet<string>();
             var usedItems = new System.Collections.Generic.HashSet<string>();
-            string[] roster = { "IGNIS", "SHIP", "BRUM", "FROST", "VOLT" };
-            var validCreatures = new System.Collections.Generic.HashSet<string>(roster);
+            var validCreatures = GetKnownCreatureIds();
             foreach (var entry in data.EquippedItems ?? Array.Empty<EquippedItemData>())
             {
                 if (entry == null || string.IsNullOrEmpty(entry.CreatureId) ||
@@ -399,12 +402,17 @@ namespace Glika.Summoners
             return total >= int.MaxValue ? int.MaxValue : (int)total;
         }
 
-        private static void AwardCreatureExperience(int amount)
+        private static void AwardCreatureExperience(int amount, string[] participatingCreatureIds)
         {
             if (amount <= 0) return;
-            string[] roster = { "IGNIS", "SHIP", "BRUM", "FROST", "VOLT" };
-            foreach (string id in roster)
+            // Legacy callers without a party snapshot retain the original starter-roster reward.
+            string[] ids = participatingCreatureIds == null || participatingCreatureIds.Length == 0
+                ? new[] { "IGNIS", "SHIP", "BRUM", "FROST", "VOLT" }
+                : participatingCreatureIds;
+            var awarded = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+            foreach (string id in ids)
             {
+                if (!IsKnownCreature(id) || !awarded.Add(id)) continue;
                 var entry = Array.Find(current.CreatureProgress, x => x != null && x.CreatureId == id);
                 if (entry == null)
                 {
