@@ -1126,9 +1126,13 @@ factory_replacements = (
     ("SkillEffect.GrantShield, 45, 3, 0", "SkillEffect.GrantShield, 55, 3, 0"),
 )
 for old_value, new_value in factory_replacements:
-    if old_value not in factory_text:
+    if old_value in factory_text:
+        factory_text = factory_text.replace(old_value, new_value, 1)
+    elif new_value in factory_text:
+        # The protected source factory may already contain the corrected values.
+        continue
+    else:
         raise SystemExit("Starter skill asset patch point missing: " + old_value)
-    factory_text = factory_text.replace(old_value, new_value, 1)
 factory_path.write_text(factory_text, encoding="utf-8")
 
 print("Generated summon, persistent collection and squad runtime services.")
