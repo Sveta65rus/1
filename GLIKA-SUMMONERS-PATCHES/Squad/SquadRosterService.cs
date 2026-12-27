@@ -38,6 +38,10 @@ namespace Glika.Summoners
             if (filled > Capacity) return "Превышено количество мест в отряде.";
             if (slots.Where(x => !string.IsNullOrEmpty(x)).Distinct().Count() != filled)
                 return "Один экземпляр бойца назначен несколько раз.";
+            var ownedIds = new HashSet<string>(CollectionRosterService.GetAll()
+                .Where(x => x != null).Select(x => x.InstanceId));
+            if (slots.Any(id => !string.IsNullOrEmpty(id) && !ownedIds.Contains(id)))
+                return "Слот ссылается на отсутствующего бойца. Пересоберите отряд.";
             return null;
         }
     }
