@@ -207,8 +207,11 @@ check(skill_source.is_file() and "class SkillDefinition" in skill_source.read_te
       "Skill ScriptableObject definition exists")
 check(factory_source.is_file() and "CreateStarterRoster" in factory_source.read_text(encoding="utf-8"),
       "Unity Editor starter roster factory exists")
-check('AssetDatabase.IsValidFolder(Root)' in factory_source.read_text(encoding="utf-8") and 'AssetDatabase.CreateFolder("Assets/_Project", "ScriptableObjects")' in factory_source.read_text(encoding="utf-8"),
-      "Starter roster factory creates its ScriptableObjects parent folder before child assets")
+check('AssetDatabase.IsValidFolder("Assets/Resources")' in factory_source.read_text(encoding="utf-8") and
+      'AssetDatabase.CreateFolder("Assets", "Resources")' in factory_source.read_text(encoding="utf-8") and
+      'AssetDatabase.IsValidFolder("Assets/Resources/GLIKA")' in factory_source.read_text(encoding="utf-8") and
+      'AssetDatabase.CreateFolder("Assets/Resources", "GLIKA")' in factory_source.read_text(encoding="utf-8"),
+      "Starter roster factory creates Resources and GLIKA parent folders before child assets")
 check('Set(asset, "creatureId", id);' in factory_source.read_text(encoding="utf-8") and 'id.ToLowerInvariant()' not in factory_source.read_text(encoding="utf-8"),
       "Starter creature asset IDs preserve the canonical uppercase combat roster IDs")
 android_build_source = ROOT / "Assets/Editor/GlikaAndroidBuild.cs"
