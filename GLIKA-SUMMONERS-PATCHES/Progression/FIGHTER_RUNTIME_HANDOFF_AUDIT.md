@@ -130,3 +130,24 @@ Latest direct source code commit: `47fc474ef8e86b7f996ae35f40eadbfe5f954eff`. Th
 GitLab mirror pipelines #56, #57 and #58 are now confirmed **success** for the three mirror branches. These validate the mirror's Python/JSON/C#-syntax checks only; they do not compile the Unity project.
 
 **Still open:** the direct ScriptableObject roster is currently the five starter guardians, not the 30 summoned JSON creatures. The JSON collection-to-battle path remains in the generator/mirror workstream and has not been merged into this direct Unity source branch. Full 1000-creature content, summon-screen/collection UI completion, automated runtime tests, Unity Play Mode and Android device testing remain outstanding. The Unity source branch `main` was not changed.
+
+
+## Follow-up correction — all seven JSON skill effects (2026-12-28)
+
+The summon/collection runtime has now been extended beyond the initial four-effect draft. The 30-record catalog currently uses these seven supported effects:
+
+| Effect | Records | Runtime contract |
+|---|---:|---|
+| Damage | 15 | Existing damage/defense/element/shield pipeline |
+| Heal | 4 | Lowest living ally HP ratio; capped at missing HP |
+| Shield | 5 | Self or selected ally; 50% max-HP cap |
+| Buff | 3 | Attack bonus with configurable duration (default 3 turns) |
+| ApplyBurn | 1 | Initial damage, then configured burn ticks and duration |
+| Freeze | 1 | Initial damage plus configured freeze duration |
+| Stun | 1 | Initial damage plus configured stun; optional chain to a second surviving enemy |
+
+Skill records now carry `durationTurns`, `secondaryPower`, `chainToNextEnemy` and `chainDamageRatio`. The runtime transfers those fields from catalog → `CreatureSpec` → `Combatant`; the dispatcher consumes them. The current draft assigns Ketta to burn (2 turns, 8 per tick), Lysette to freeze (1 turn), and Varka to stun (1 turn) with a 50% chain to another living enemy.
+
+The generator also now patches the ally target ring and the configured freeze/stun duration in the disposable Unity copy. The direct Unity source branch has the corresponding ally marker and duration-log correction.
+
+**Verification boundary:** this is code/data implementation, not proof of in-game behavior. GitHub validation-only workflow runs are queued/pending after the latest generator changes; earlier runs that failed were caused by a malformed Python string-replacement boundary, which was corrected by switching the embedded dispatcher to a raw multiline string. The corrected generator still needs a successful static CI result. GitLab mirror pipelines are running their static validation jobs. No APK, Unity Play Mode result or device test is claimed.
