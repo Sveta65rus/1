@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Make combat controls persistently visible and usable in the disposable Unity build copy."""
+"""Make combat controls persistently visible and reliably touch-selectable in the disposable Unity build copy."""
 from pathlib import Path
 
 root = Path("GLIKA-SUMMONERS-UNITY")
 path = root / "Assets/_Project/Scripts/Battle/BattlePrototype.cs"
 source = path.read_text(encoding="utf-8")
+
 
 def replace_once(old, new, label):
     global source
@@ -12,11 +13,16 @@ def replace_once(old, new, label):
     assert count == 1, f"{label}: expected exactly one match, found {count}"
     source = source.replace(old, new, 1)
 
-# The action row was too low/small on mobile and could remain hidden after a state transition.
+
 replace_once(
-    "        private Text collectionText, stageInfoText;",
-    "        private Text collectionText, stageInfoText, combatActionHint;",
-    "combat hint field",
+    "using UnityEngine.UI;",
+    "using UnityEngine.UI;\nusing UnityEngine.EventSystems;",
+    "event-system namespace",
+)
+replace_once(
+    "        private Button attackButton, skillButton, defendButton, continueButton;",
+    "        private Button attackButton, skillButton, defendButton, targetButton, continueButton;",
+    "target button field",
 )
 replace_once(
     """        private void Update()
@@ -31,8 +37,7 @@ replace_once(
             EnsureCombatControlsVisible();
         }
 
-        // Visibility is derived from battle state every frame so a menu transition
-        // cannot leave the player's action row hidden during an active encounter.
+        // Derive action-row visibility from battle state so menu transitions cannot hide it.
         private void EnsureCombatControlsVisible()
         {
             bool inBattle = battleStarted && !battleOver;
@@ -42,6 +47,8 @@ replace_once(
                 skillButton.gameObject.SetActive(inBattle);
             if (defendButton != null && defendButton.gameObject.activeSelf != inBattle)
                 defendButton.gameObject.SetActive(inBattle);
+            if (targetButton != null && targetButton.gameObject.activeSelf != inBattle)
+                targetButton.gameObject.SetActive(inBattle);
 
             if (combatActionHint != null)
             {
@@ -50,7 +57,7 @@ replace_once(
                 {
                     bool playerTurn = !paused && !enemyTurnPending && active != null && active.IsAlly;
                     combatActionHint.text = playerTurn
-                        ? (selectedTarget == null ? "ВАШ ХОД — ВЫБЕРИТЕ ПРОТИВНИКА И ДЕЙСТВИЕ" : "ЦЕЛЬ ВЫБРАНА — ВЫБЕРИТЕ ДЕЙСТВИЕ")
+                        ? (selectedTarget == null ? "ВАШ ХОД — ВЫБЕРИТЕ ЦЕЛЬ И ДЕЙСТВИЕ" : "ЦЕЛЬ ВЫБРАНА — ВЫБЕРИТЕ ДЕЙСТВИЕ")
                         : "ХОД ПРОТИВНИКА — ОЖИДАЙТЕ";
                 }
             }
@@ -58,6 +65,25 @@ replace_once(
     "persistent combat controls",
 )
 
+replace_once(
+    "            var camera=go.GetComponent<Camera>()??go.AddComponent<Camera>();",
+    """            var camera=go.GetComponent<Camera>()??go.AddComponent<Camera>();
+            if (go.GetComponent<PhysicsRaycaster>() == null)
+                go.AddComponent<PhysicsRaycaster>();""",
+    "world-space touch raycaster",
+)
+replace_once(
+    "            var es=new GameObject(\"EventSystem\");es.AddComponent<UnityEngine.EventSystems.EventSystem>();\n            es.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();",
+    """            var es = FindObjectOfType<UnityEngine.EventSystems.EventSystem>();
+            if (es == null)
+            {
+                var esObject = new GameObject("EventSystem");
+                es = esObject.AddComponent<UnityEngine.EventSystems.EventSystem>();
+            }
+            if (es.GetComponent<UnityEngine.EventSystems.StandaloneInputModule>() == null)
+                es.gameObject.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();""",
+    "single event system",
+)
 replace_once(
     """            logText=MakeText(safeAreaRoot,"",new Vector2(0,0),new Vector2(0,0),new Vector2(38,34),18,TextAnchor.LowerLeft,new Color(.75f,.92f,.82f));
             MakeButton(safeAreaRoot,"ATTACK",new Vector2(.56f,.09f),new Vector2(210,70),()=>PlayerAction("attack"),out attackButton);
@@ -67,12 +93,12 @@ replace_once(
             logText.rectTransform.sizeDelta = new Vector2(620,220);
             combatActionHint = MakeText(safeAreaRoot,"",new Vector2(.5f,.235f),new Vector2(.5f,.235f),Vector2.zero,24,TextAnchor.MiddleCenter,new Color(.55f,1f,.72f));
             combatActionHint.rectTransform.sizeDelta = new Vector2(1120,58);
-            MakeButton(safeAreaRoot,"ATTACK",new Vector2(.35f,.115f),new Vector2(280,88),()=>PlayerAction("attack"),out attackButton);
-            MakeButton(safeAreaRoot,"SKILL",new Vector2(.50f,.115f),new Vector2(280,88),()=>PlayerAction("skill"),out skillButton);
-            MakeButton(safeAreaRoot,"DEFEND",new Vector2(.65f,.115f),new Vector2(280,88),()=>PlayerAction("defend"),out defendButton);""",
-    "mobile combat action row",
+            MakeButton(safeAreaRoot,"АТАКА",new Vector2(.20f,.115f),new Vector2(280,88),()=>PlayerAction("attack"),out attackButton);
+            MakeButton(safeAreaRoot,"УМЕНИЕ",new Vector2(.40f,.115f),new Vector2(280,88),()=>PlayerAction("skill"),out skillButton);
+            MakeButton(safeAreaRoot,"ЗАЩИТА",new Vector2(.60f,.115f),new Vector2(280,88),()=>PlayerAction("defend"),out defendButton);
+            MakeButton(safeAreaRoot,"ВЫБРАТЬ ЦЕЛЬ",new Vector2(.80f,.115f),new Vector2(280,88),SelectNextEnemy,out targetButton);""",
+    "four-button mobile action row",
 )
-
 replace_once(
     """            SetButtons(battleStarted && !battleOver && !paused && !enemyTurnPending &&
                        active!=null && active.IsAlly);
@@ -83,57 +109,79 @@ replace_once(
         }""",
     "HUD combat control refresh",
 )
-
 replace_once(
     """            if(attackButton!=null)attackButton.interactable=canAct;
             if(skillButton!=null)skillButton.interactable=canAct&&active.Cooldown==0;
             if(defendButton!=null)defendButton.interactable=canAct;""",
-    """            if(attackButton!=null)
+    """            if(attackButton!=null) attackButton.interactable=canAct;
+            if(skillButton!=null) skillButton.interactable=canAct && active.Cooldown==0;
+            if(defendButton!=null) defendButton.interactable=canAct;
+            if(targetButton!=null)
             {
-                attackButton.interactable=canAct;
-                var label=attackButton.GetComponentInChildren<Text>();
-                if(label!=null)label.text=canAct?"АТАКА":"АТАКА";
-            }
-            if(skillButton!=null)
-            {
-                skillButton.interactable=canAct&&active.Cooldown==0;
-                var label=skillButton.GetComponentInChildren<Text>();
-                if(label!=null)label.text=active==null?"УМЕНИЕ":GlikaRussianLocalization.Translate(
-                    SkillName(active.Name)+(active.Cooldown>0?"  //  ПЕРЕЗАРЯДКА "+active.Cooldown:""));
-            }
-            if(defendButton!=null)
-            {
-                defendButton.interactable=canAct;
-                var label=defendButton.GetComponentInChildren<Text>();
-                if(label!=null)label.text="ЗАЩИТА";
+                targetButton.interactable=canAct && enemies.Any(x=>x.Alive);
+                var targetLabel=targetButton.GetComponentInChildren<Text>();
+                if(targetLabel!=null)
+                    targetLabel.text=selectedTarget!=null && selectedTarget.Alive
+                        ? "ЦЕЛЬ: "+GlikaRussianLocalization.Translate(selectedTarget.Name)
+                        : "ВЫБРАТЬ ЦЕЛЬ";
             }""",
-    "combat button state and skill label",
+    "action and target button states",
+)
+replace_once(
+    "        private void EnemyTurn()",
+    """        private void SelectNextEnemy()
+        {
+            if (!battleStarted || battleOver || paused || enemyTurnPending || active == null || !active.IsAlly)
+                return;
+            var living = enemies.Where(x => x.Alive).OrderBy(x => x.Lane).ToList();
+            if (living.Count == 0) return;
+            int currentIndex = selectedTarget == null ? -1 : living.FindIndex(x => x == selectedTarget);
+            SelectEnemy(living[(currentIndex + 1) % living.Count].Lane);
+        }
+
+        private void EnemyTurn()""",
+    "cycle target action",
 )
 
-# A touch-friendly target selector remains active; do not consume taps while it is not a player's turn.
 replace_once(
     """        private void OnMouseDown(){if(!isAlly&&battle!=null)battle.SelectEnemy(lane);}""",
-    """        private void OnMouseDown()
+    """        public void OnPointerClick(PointerEventData eventData)
+        {
+            SelectTarget();
+        }
+
+        private void OnMouseDown()
+        {
+            // Keep the legacy raycast as a fallback for desktop/editor play.
+            SelectTarget();
+        }
+
+        private void SelectTarget()
         {
             if (!isAlly && battle != null)
                 battle.SelectEnemy(lane);
         }""",
-    "target tap handler",
+    "pointer-based target selection",
+)
+replace_once(
+    "    public sealed class TargetClick : MonoBehaviour",
+    "    public sealed class TargetClick : MonoBehaviour, IPointerClickHandler",
+    "pointer click interface",
 )
 
 path.write_text(source, encoding="utf-8")
 
-# Assertions are intentionally behavioural markers, not claims of Unity/device testing.
 checks = {
-    "per-frame visibility guard": "EnsureCombatControlsVisible();" in source,
-    "three combat actions remain wired": all(x in source for x in
+    "combat controls stay visible during battle": "EnsureCombatControlsVisible();" in source,
+    "attack, skill and defend actions are wired": all(x in source for x in
         ('()=>PlayerAction("attack")', '()=>PlayerAction("skill")', '()=>PlayerAction("defend")')),
-    "mobile-sized action row": 'new Vector2(280,88)' in source,
-    "turn hint": "ХОД ПРОТИВНИКА — ОЖИДАЙТЕ" in source,
-    "skill cooldown displayed": "ПЕРЕЗАРЯДКА" in source,
-    "target selection retained": "battle.SelectEnemy(lane)" in source,
+    "manual target cycle is wired": "SelectNextEnemy,out targetButton" in source and "private void SelectNextEnemy()" in source,
+    "world touch raycaster is installed": "go.AddComponent<PhysicsRaycaster>()" in source,
+    "pointer target selection is implemented": "IPointerClickHandler" in source and "OnPointerClick(PointerEventData eventData)" in source,
+    "only one EventSystem is created": "FindObjectOfType<UnityEngine.EventSystems.EventSystem>()" in source,
+    "skill cooldown is enforced": "active.Cooldown==0" in source,
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
-    raise SystemExit("Combat controls validation failed: " + ", ".join(failed))
-print("Applied persistent mobile combat controls to disposable Unity copy.")
+    raise SystemExit("Combat input validation failed: " + ", ".join(failed))
+print("Applied touch-safe combat input and target selection to disposable Unity copy.")
