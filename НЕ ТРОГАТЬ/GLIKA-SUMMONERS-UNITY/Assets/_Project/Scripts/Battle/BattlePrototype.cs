@@ -33,6 +33,7 @@ namespace Glika.Summoners
         private bool battleStarted;
         private Combatant active, selectedTarget;
         private int round;
+        private int battleTurnIndex;
         private bool battleOver;
         private bool enemyTurnPending;
         private float lastPlayerActionTime = -1f;
@@ -68,7 +69,7 @@ namespace Glika.Summoners
         {
             public string Name, Element;
             public SkillDefinition SignatureSkill;
-            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown, EnemySkillCooldown, BossControlCooldown, Shield, BurnTurns, BurnDamage, StunTurns, FreezeTurns, BuffTurns, BuffAttackBonus;
+            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown, EnemySkillCooldown, BossControlCooldown, Shield, BurnTurns, BurnDamage, StunTurns, FreezeTurns, BuffTurns, BuffAttackBonus, BuffAppliedAtTurn;
             public bool IsAlly, IsBoss, Defending, BossAbilityPrimed, BossPhaseTwo;
             public int Lane;
             public bool Alive => Hp > 0;
@@ -309,6 +310,7 @@ namespace Glika.Summoners
 
         private void BuildCombatants()
         {
+            battleTurnIndex = 0;
             var definitions = Resources.LoadAll<CreatureDefinition>("GLIKA/Creatures");
             var byId = new Dictionary<string, CreatureDefinition>(StringComparer.Ordinal);
             foreach (var definition in definitions)
@@ -630,12 +632,6 @@ namespace Glika.Summoners
             if(active.Cooldown>0)active.Cooldown--;
             if(active.EnemySkillCooldown>0)active.EnemySkillCooldown--;
             if(active.BossControlCooldown>0)active.BossControlCooldown--;
-            if(active.BuffTurns>0 && --active.BuffTurns==0)
-            {
-                active.Attack=Mathf.Max(1,active.Attack-active.BuffAttackBonus);
-                active.BuffAttackBonus=0;
-                WriteLog(active.Name+"'s attack buff has expired.");
-            }
             if(active.BurnTurns>0)
             {
                 active.Hp=Mathf.Max(0,active.Hp-active.BurnDamage);active.BurnTurns--;
@@ -994,6 +990,7 @@ namespace Glika.Summoners
                         buffTarget.Attack = Mathf.Max(1, buffTarget.Attack - buffTarget.BuffAttackBonus);
                     buffTarget.BuffAttackBonus = bonus;
                     buffTarget.BuffTurns = Mathf.Max(1, skill.Duration);
+                    buffTarget.BuffAppliedAtTurn = battleTurnIndex;
                     buffTarget.Attack += bonus;
                     WriteLog(caster.Name + " uses " + skill.DisplayName + " — " + buffTarget.Name + " gains +" + bonus + " ATK for " + buffTarget.BuffTurns + " turns.");
                     return true;
@@ -1497,7 +1494,23 @@ namespace Glika.Summoners
             RefreshHud();
         }
 
-        private void EndTurn(){ClearTargetSelection();if(turnQueue.Count>0)turnQueue.RemoveAt(0);AdvanceTurn();}
+        private void EndTurn()
+        {
+            if (active != null && active.BuffTurns > 0 && battleTurnIndex > active.BuffAppliedAtTurn)
+            {
+                active.BuffTurns--;
+                if (active.BuffTurns == 0)
+                {
+                    active.Attack = Mathf.Max(1, active.Attack - active.BuffAttackBonus);
+                    active.BuffAttackBonus = 0;
+                    WriteLog(active.Name + "'s attack buff has expired.");
+                }
+            }
+            battleTurnIndex++;
+            ClearTargetSelection();
+            if (turnQueue.Count > 0) turnQueue.RemoveAt(0);
+            AdvanceTurn();
+        }
         private void ClearTargetSelection()
         {
             foreach(var marker in targetMarkers.Values)if(marker!=null)marker.SetActive(false);
