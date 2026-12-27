@@ -511,19 +511,19 @@ battle = battle.replace(
     "if (!CollectionRosterService.StarterRewardClaimed)", 1)
 battle = battle.replace(
     "public readonly string Name, Element;",
-    "public readonly string Name, Element, CreatureId, SkillName, SkillEffect, SkillTargetRule;\n            public readonly float SkillPower;\n            public readonly int SkillCooldownTurns;\n            public readonly int Level;", 1)
+    "public readonly string Name, Element, CreatureId, InstanceId, SkillName, SkillEffect, SkillTargetRule;\n            public readonly float SkillPower;\n            public readonly int SkillCooldownTurns;\n            public readonly int Level;", 1)
 battle = battle.replace(
     "public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color, CreatureDefinition definition = null)\n            { Name=name; Element=element; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; Definition=definition; }",
-    "public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color, string skillName=null, string skillEffect=null, float skillPower=1f, int skillCooldown=3, string skillTargetRule=null, int level=1, string creatureId=null, CreatureDefinition definition=null)\n            { Name=name; Element=element; CreatureId=string.IsNullOrEmpty(creatureId)?name:creatureId; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; SkillName=skillName; SkillEffect=skillEffect; SkillPower=skillPower; SkillCooldownTurns=skillCooldown; SkillTargetRule=skillTargetRule; Level=Mathf.Max(1,level); Definition=definition; }", 1)
+    "public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color, string skillName=null, string skillEffect=null, float skillPower=1f, int skillCooldown=3, string skillTargetRule=null, int level=1, string creatureId=null, string instanceId=null, CreatureDefinition definition=null)\n            { Name=name; Element=element; CreatureId=string.IsNullOrEmpty(creatureId)?name:creatureId; InstanceId=instanceId; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; SkillName=skillName; SkillEffect=skillEffect; SkillPower=skillPower; SkillCooldownTurns=skillCooldown; SkillTargetRule=skillTargetRule; Level=Mathf.Max(1,level); Definition=definition; }", 1)
 battle = battle.replace(
     "int creatureLevel = ally ? CampaignProgress.GetCreatureLevel(spec.Name) : 1;",
     "int creatureLevel = ally ? Mathf.Max(spec.Level, CampaignProgress.GetCreatureLevel(spec.CreatureId ?? spec.Name)) : 1;", 1)
 battle = battle.replace(
     "public string Name, Element;\n            public SkillDefinition SignatureSkill;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown,",
-    "public string Name, Element, CreatureId, SkillName, SkillEffect, SkillTargetRule;\n            public SkillDefinition SignatureSkill;\n            public float SkillPower;\n            public int SkillCooldownTurns, BuffTurns, BuffAttackBonus;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown,", 1)
+    "public string Name, Element, CreatureId, InstanceId, SkillName, SkillEffect, SkillTargetRule;\n            public SkillDefinition SignatureSkill;\n            public float SkillPower;\n            public int SkillCooldownTurns, BuffTurns, BuffAttackBonus;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown,", 1)
 battle = battle.replace(
     "Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),SignatureSkill=ally && spec.Definition != null ? spec.Definition.SignatureSkill : null,IsAlly=ally,IsBoss=isBoss,Lane=lane};",
-    "Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),CreatureId=spec.CreatureId,SkillName=spec.SkillName,SkillEffect=spec.SkillEffect,SkillPower=spec.SkillPower,SkillCooldownTurns=spec.SkillCooldownTurns,SkillTargetRule=spec.SkillTargetRule,SignatureSkill=ally && spec.Definition != null ? spec.Definition.SignatureSkill : null,IsAlly=ally,IsBoss=isBoss,Lane=lane};", 1)
+    "Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),CreatureId=spec.CreatureId,InstanceId=spec.InstanceId,SkillName=spec.SkillName,SkillEffect=spec.SkillEffect,SkillPower=spec.SkillPower,SkillCooldownTurns=spec.SkillCooldownTurns,SkillTargetRule=spec.SkillTargetRule,SignatureSkill=ally && spec.Definition != null ? spec.Definition.SignatureSkill : null,IsAlly=ally,IsBoss=isBoss,Lane=lane};", 1)
 battle = battle.replace(
     "else if(action==\"skill\")\n            {",
     "else if(action==\"skill\" && !string.IsNullOrEmpty(active.SkillEffect))\n            {\n                if (!ApplyCatalogSignatureSkill(active, target)) { RefreshHud(); return; }\n                active.Cooldown=Mathf.Max(1,active.SkillCooldownTurns);\n            }\n            else if(action==\"skill\")\n            {", 1)
@@ -611,7 +611,7 @@ new_build_combatants = """        private void BuildCombatants()
                     Debug.LogError("[GLIKA] Missing or invalid signature skill for creature " + instance.CreatureId + ". Fighter was not added to battle.");
                     continue;
                 }
-                var spec = new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed, SummonedElementColor(element), skillName, skillEffect, skillPower, skillCooldown, skillTarget, instance.Level, instance.CreatureId);
+                var spec = new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed, SummonedElementColor(element), skillName, skillEffect, skillPower, skillCooldown, skillTarget, instance.Level, instance.CreatureId, instance.InstanceId);
                 allies.Add(CreateCombatant(spec, true, allyIndex++));
             }
             // If no collection squad is assigned, use the authored ScriptableObject starter roster.
@@ -680,11 +680,11 @@ battle = battle.replace(
     "CampaignProgress.GetEquippedEquipment(spec.CreatureId ?? spec.Name)", 1)
 battle = battle.replace(
     "CampaignProgress.GetCreatureHealthPermille(spec.Name)",
-    "CampaignProgress.GetCreatureHealthPermille(spec.CreatureId ?? spec.Name)", 1)
+    "(!string.IsNullOrEmpty(spec.InstanceId) ? CollectionRosterService.GetHealthPermille(spec.InstanceId) : CampaignProgress.GetCreatureHealthPermille(spec.CreatureId ?? spec.Name))", 1)
 
 battle = battle.replace(
     "bool saved = currentStage != null && CampaignProgress.RecordVictory(\n                        currentStage.StageNumber, currentStage.GoldReward, currentStage.ExperienceReward,\n                        partyIds, partyHp, partyMaxHp);",
-    "bool saved = currentStage != null && CampaignProgress.RecordVictory(\n                        currentStage.StageNumber, currentStage.GoldReward, currentStage.ExperienceReward,\n                        partyIds, partyHp, partyMaxHp);\n                    if (saved && firstClear) CollectionRosterService.GrantSquadExperience(currentStage.ExperienceReward);", 1)
+    "bool saved = currentStage != null && CampaignProgress.RecordVictory(\n                        currentStage.StageNumber, currentStage.GoldReward, currentStage.ExperienceReward,\n                        partyIds, partyHp, partyMaxHp);\n                    if (saved) CollectionRosterService.SaveSquadHealth(\n                        allies.Select(x => x.InstanceId).ToArray(), allies.Select(x => x.Hp).ToArray(), allies.Select(x => x.MaxHp).ToArray());\n                    if (saved && firstClear) CollectionRosterService.GrantSquadExperience(currentStage.ExperienceReward);", 1)
 start_marker = '            WriteLog("CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING.");'
 starter_startup = """            string startupMessage = "CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING.";
             if (!CollectionRosterService.StarterRewardClaimed)
