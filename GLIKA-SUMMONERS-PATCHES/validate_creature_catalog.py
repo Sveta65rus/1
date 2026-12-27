@@ -225,6 +225,35 @@ def main() -> int:
             "rarity == \"Legendary\""
         ):
             require(required in runtime_source, f"Guaranteed starter flow is missing {required}")
+
+        collection_module = ROOT / "Collection" / "CollectionRosterService.cs"
+        squad_module = ROOT / "Squad" / "SquadRosterService.cs"
+        ui_module = ROOT / "UI" / "CollectionRosterPanel.cs"
+        for module in (collection_module, squad_module, ui_module):
+            require(module.is_file(), f"Missing modular runtime source: {module}")
+        collection_source = collection_module.read_text(encoding="utf-8")
+        squad_source = squad_module.read_text(encoding="utf-8")
+        ui_source = ui_module.read_text(encoding="utf-8")
+        for required in (
+            "InstanceId", "ClaimedRewardIds", "LegacyCampaignImported", "Shards",
+            "GetFiltered", "duplicatesOnly", "newOnly", "CollectionSort.Level",
+            "CollectionSort.Power", "ImportLegacyCampaignCollection", ".bak",
+            "SetFavorite", "MarkViewed", "SetSquadSlot", "SwapSquadSlots", "GrantExperience", "GrantSquadExperience", "GetExperienceToNextLevel"
+        ):
+            require(required in collection_source, f"Collection module is missing {required}")
+        for required in ("AssignToFirstEmpty", "Remove", "Swap", "Validate", "Capacity"):
+            require(required in squad_source, f"Squad module is missing {required}")
+        for required in (
+            "GetCreatureCardSummary", "CycleRarity", "CycleClass", "CycleSort",
+            "ToggleFavorites", "ToggleNew", "ToggleDuplicates", "AddSelected",
+            "OnSquadSlot", "FAVORITE / UNFAVORITE", "DESELECT / CLEAR SLOT"
+        ):
+            require(required in ui_source, f"Collection UI is missing {required}")
+        for required in (
+            "CollectionRosterPanel", "rosterPanel.Initialize", "SquadRosterService.GetSlots",
+            "TryGetCreatureStats", "SummonedElementColor", "CollectionRosterService.StarterRewardClaimed", "GrantSquadExperience"
+        ):
+            require(required in runtime_source, f"Runtime integration is missing {required}")
     except ValidationError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
