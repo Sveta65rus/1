@@ -699,8 +699,8 @@ if start_marker not in battle:
     raise SystemExit("BattlePrototype startup reward insertion point missing")
 battle = battle.replace(start_marker, starter_startup, 1)
 for required in ("CollectionRosterPanel", "rosterPanel.Initialize", "ApplyCatalogSignatureSkill",
-                 "TryGetCreatureSkillData", "SquadRosterService.GetSlots", "GrantSquadExperience",
-                 "BuffAttackBonus", "targetRule", "firstClear"):
+                 "TryGetCreatureSkillData", "CollectionRosterService.GetAll()", "SquadRosterService.GetSlots",
+                 "GrantSquadExperience", "BuffAttackBonus", "targetRule", "firstClear"):
     if battle.count("CollectionRosterService.GrantSquadExperience") != 1:
         raise SystemExit("Squad experience must be awarded exactly once per first clear")
     if required not in battle:
