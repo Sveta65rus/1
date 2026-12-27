@@ -5,8 +5,8 @@ import json
 import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
-PROJECT = ROOT.parent / "GLIKA-SUMMONERS-UNITY"
-DATA = ROOT / "Data"
+PROJECT = ROOT / "GLIKA-SUMMONERS-UNITY"
+DATA = ROOT / "GLIKA-SUMMONERS-PATCHES" / "Data"
 RESOURCE_DIR = PROJECT / "Assets" / "Resources"
 RUNTIME_DIR = PROJECT / "Assets" / "_Project" / "Scripts" / "Summoning"
 
