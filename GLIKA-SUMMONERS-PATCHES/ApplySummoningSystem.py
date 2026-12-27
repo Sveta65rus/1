@@ -593,6 +593,10 @@ starter_startup = """            string startupMessage = "CHOOSE A CAMPAIGN STAG
 if start_marker not in battle:
     raise SystemExit("BattlePrototype startup reward insertion point missing")
 battle = battle.replace(start_marker, starter_startup, 1)
+for required in ("CollectionRosterPanel", "rosterPanel.Initialize", "ApplyCatalogSignatureSkill",
+                 "TryGetCreatureSkillData", "SquadRosterService.GetSlots", "GrantSquadExperience"):
+    if required not in battle:
+        raise SystemExit("Generated BattlePrototype integration is missing: " + required)
 battle_path.write_text(battle, encoding="utf-8")
 
 campaign_path = PROJECT / "Assets" / "_Project" / "Scripts" / "Campaign" / "CampaignProgress.cs"
