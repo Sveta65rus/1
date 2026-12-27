@@ -98,6 +98,9 @@ jobs:
         working-directory: НЕ ТРОГАТЬ
         run: python GLIKA-SUMMONERS-UNITY/ci/validate_unity_project.py
 
+      - name: Validate summon catalog and probability configuration
+        run: python GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py
+
   build-android:
     if: ${{ !contains(github.event.head_commit.message, '[validate-only]') }}
     name: Android ARM64 APK — Unity 6.3
