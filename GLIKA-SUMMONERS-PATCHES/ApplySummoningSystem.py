@@ -361,10 +361,10 @@ namespace Glika.Summoners
             {
                 if (creature == null || creature.id != creatureId) continue;
                 var stats=creature.stats; var skill=creature.signatureSkill;
-                return creature.name+"  //  "+creature.rarity+"\\nFACTION: "+creature.faction+"   CLASS: "+creature.@class+
-                    "   ELEMENT: "+creature.element+"\\nHP: "+stats.hp+"   ATK: "+stats.attack+"   DEF: "+stats.defense+"   SPD: "+stats.speed+
-                    "\\n\\nSIGNATURE: "+skill.name+"\\n"+skill.effect+"  |  POWER "+skill.power+"  |  COOLDOWN "+skill.cooldownTurns+
-                    "\\nTARGET: "+skill.targetRule+"\\n\\n"+creature.lore;
+                return creature.name+"  //  "+creature.rarity+"\nFACTION: "+creature.faction+"   CLASS: "+creature.@class+
+                    "   ELEMENT: "+creature.element+"\nHP: "+stats.hp+"   ATK: "+stats.attack+"   DEF: "+stats.defense+"   SPD: "+stats.speed+
+                    "\n\nSIGNATURE: "+skill.name+"\n"+skill.effect+"  |  POWER "+skill.power+"  |  COOLDOWN "+skill.cooldownTurns+
+                    "\nTARGET: "+skill.targetRule+"\n\n"+creature.lore;
             }
             return "UNKNOWN CREATURE: "+creatureId;
         }
@@ -471,7 +471,7 @@ battle = battle.replace(
     "if (collectionText != null) collectionText.gameObject.SetActive(false);\n            if (collectionCloseButton != null) collectionCloseButton.gameObject.SetActive(false);",
     "if (collectionText != null) collectionText.gameObject.SetActive(false);\n            if (rosterPanel != null) rosterPanel.SetVisible(false);\n            if (collectionCloseButton != null) collectionCloseButton.gameObject.SetActive(false);", 1)
 battle = battle.replace(
-    "if (!CollectionRosterService.StarterRewardClaimed)",
+    "if (!CampaignProgress.Current.StarterRareRewardClaimed)",
     "if (!CollectionRosterService.StarterRewardClaimed)", 1)
 
 old_build_combatants = """        private void BuildCombatants()
@@ -531,7 +531,7 @@ new_build_combatants = """        private void BuildCombatants()
 battle = battle.replace(old_build_combatants, new_build_combatants, 1)
 start_marker = '            WriteLog("CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING.");'
 starter_startup = """            string startupMessage = "CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING.";
-            if (!CampaignProgress.Current.StarterRareRewardClaimed)
+            if (!CollectionRosterService.StarterRewardClaimed)
             {
                 if (SummonService.TryClaimStarterRare(out SummonResult starter, out string starterError))
                     startupMessage = "STARTER REWARD: " + starter.DisplayName + " (" + starter.Rarity + ") JOINED YOUR COLLECTION.";
