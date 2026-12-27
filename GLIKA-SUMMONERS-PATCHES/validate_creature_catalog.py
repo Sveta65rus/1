@@ -288,7 +288,9 @@ def main() -> int:
         for required in (
             "GetCreatureCardSummary", "CycleRarity", "CycleClass", "CycleSort",
             "ToggleFavorites", "ToggleNew", "ToggleDuplicates", "AddSelected",
-            "OnSquadSlot", "FAVORITE / UNFAVORITE", "DESELECT / CLEAR SLOT",\n            "SUMMON", "SCROLLS:", "SummonBasic", "TryClaimBasicSummonReward",\n            "BASIC_SUMMON_SCROLL", "НОВОЕ СУЩЕСТВО!"
+            "OnSquadSlot", "FAVORITE / UNFAVORITE", "DESELECT / CLEAR SLOT",
+            "SUMMON", "SCROLLS:", "SummonBasic", "TryClaimBasicSummonReward",
+            "BASIC_SUMMON_SCROLL", "НОВОЕ СУЩЕСТВО!"
         ):
             require(required in ui_source, f"Collection UI is missing {required}")
         for required in (
