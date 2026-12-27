@@ -193,6 +193,11 @@ check("Shield" in source and "BurnTurns" in source and "FreezeTurns" in source a
 check("BuffTurns" in source and "BuffAttackBonus" in source and "case SkillEffect.Buff:" in source and
       "buffTarget.Attack += bonus;" in source and "attack buff has expired" in source,
       "ScriptableObject Buff skills apply an ally attack bonus, show duration and remove the bonus on expiry")
+end_turn_body = source.split("private void EndTurn()", 1)[-1].split("private void ClearTargetSelection()", 1)[0]
+check("BuffAppliedAtTurn" in source and "battleTurnIndex > active.BuffAppliedAtTurn" in end_turn_body and
+      "active.BuffTurns--;" in end_turn_body and "battleTurnIndex++;" in end_turn_body and
+      "if(active.BuffTurns>0 && --active.BuffTurns==0)" not in source,
+      "Buff duration is consumed after the affected fighter completes a full turn, not before their action")
 check("UpdateHealthBar" in source, "Health bars update after combat actions")
 check("if(unit.IsAlly)" in source and "new Color(.92f,.16f,.2f)" in source,
       "Ally and enemy health bars use distinct team colors and critical-health states")
