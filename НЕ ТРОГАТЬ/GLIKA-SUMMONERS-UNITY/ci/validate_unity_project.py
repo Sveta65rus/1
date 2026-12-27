@@ -305,7 +305,7 @@ check("current.TotalGoldEarned = SaturatingAdd(current.TotalGoldEarned, goldEarn
       "First-clear rewards and guardian experience use saturating arithmetic")
 check("REPLAY CLEAR — FIRST-CLEAR REWARDS ALREADY CLAIMED" in source and "FIRST CLEAR REWARD:" in source,
       "Stage preview and victory log distinguish first-clear rewards from replays")
-check("previousGuardianLevels" in source and "SUMMONER LEVEL UP!" in source and '" LEVEL UP!  LV."' in source,
+check("previousGuardianLevels" in source and "allies.ToDictionary(x => x.CreatureId" in source and "guardian.CreatureId" in source and "SUMMONER LEVEL UP!" in source and '" LEVEL UP!  LV."' in source,
       "Victory reports summoner and individual guardian level-ups immediately")
 check("currentStage.IsBossStage" in source and "BossId" in source,
       "Boss stages receive a named boss combatant")
