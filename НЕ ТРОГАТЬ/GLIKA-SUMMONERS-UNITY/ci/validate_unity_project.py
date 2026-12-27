@@ -70,6 +70,40 @@ factory_path = ROOT / "Assets/_Project/Scripts/Battle/GuardianVisualFactory.cs"
 factory_text = factory_path.read_text(encoding="utf-8") if factory_path.exists() else ""
 check(factory_path.is_file(), "Guardian visual factory source exists")
 
+# Verify the data-driven starter fighter path from authored assets through combat execution.
+creature_definition_path = ROOT / "Assets/_Project/Scripts/Creatures/CreatureDefinition.cs"
+skill_definition_path = ROOT / "Assets/_Project/Scripts/Creatures/SkillDefinition.cs"
+asset_factory_path = ROOT / "Assets/Editor/GlikaSummonersAssetFactory.cs"
+android_build_path = ROOT / "Assets/Editor/GlikaAndroidBuild.cs"
+creature_definition_text = creature_definition_path.read_text(encoding="utf-8") if creature_definition_path.exists() else ""
+skill_definition_text = skill_definition_path.read_text(encoding="utf-8") if skill_definition_path.exists() else ""
+asset_factory_text = asset_factory_path.read_text(encoding="utf-8") if asset_factory_path.exists() else ""
+android_build_text = android_build_path.read_text(encoding="utf-8") if android_build_path.exists() else ""
+check(creature_definition_path.is_file() and "SignatureSkill" in creature_definition_text and "CreatureId" in creature_definition_text,
+      "CreatureDefinition exposes a stable ID and signature skill reference")
+check(skill_definition_path.is_file() and all(token in skill_definition_text for token in
+      ("SkillEffect", "SecondaryPower", "ChainToNextEnemy", "ChainDamageRatio", "Cooldown", "Duration")),
+      "SkillDefinition exposes primary effect, duration, cooldown and optional secondary/chain behavior")
+check("Resources.LoadAll<CreatureDefinition>(\\"GLIKA/Creatures\\")" in source and
+      "PlayerRoster.All(x => byId.ContainsKey(x.Name))" in source and
+      "definition.SignatureSkill" in source,
+      "Battle loads the complete starter ScriptableObject roster and transfers each signature skill to its combatant")
+check("private bool ExecuteSignatureSkill(Combatant caster, Combatant selected)" in source and
+      all("case SkillEffect." + effect + ":" in source for effect in
+          ("Damage", "HealLowestAlly", "GrantShield", "ApplyBurn", "Freeze", "Stun")),
+      "Battle executes all six configured SkillDefinition effects through one runtime dispatcher")
+check("skill.Cooldown" in source and "skill.Duration" in source and "skill.SecondaryPower" in source and
+      "skill.ChainToNextEnemy" in source,
+      "Skill execution reads cooldown, duration, burn tick damage and chain configuration from the asset")
+check("Assets/Resources/GLIKA" in asset_factory_text and "EnsureStarterRosterAssets" in asset_factory_text and
+      "ValidateStarterRosterAssets" in asset_factory_text,
+      "Editor asset factory creates and validates runtime-loadable starter definitions in Resources")
+check("GlikaSummonersAssetFactory.EnsureStarterRosterAssets();" in android_build_text,
+      "Android build creates and validates required starter fighter assets before player compilation")
+check("public void SelectAlly(int lane)" in source and "battle.SelectAlly(lane)" in source and
+      'action == "attack" && (target == null || target.IsAlly)' in source,
+      "Ally targeting is available for support skills and normal attacks cannot hit allies")
+
 # Keep the hand-authored combat roster and stage scaling inside deliberate balance envelopes.
 def parse_roster(roster_name):
     match = re.search(
