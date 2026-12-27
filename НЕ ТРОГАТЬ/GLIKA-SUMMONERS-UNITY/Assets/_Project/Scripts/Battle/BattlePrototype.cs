@@ -1316,6 +1316,9 @@ namespace Glika.Summoners
 
         private string SkillName(string guardian)
         {
+            if (active != null && active.Name == guardian &&
+                active.SignatureSkill != null && !string.IsNullOrEmpty(active.SignatureSkill.DisplayName))
+                return active.SignatureSkill.DisplayName;
             switch (guardian)
             {
                 case "IGNIS": return "INFERNO CLAW";
@@ -1402,6 +1405,6 @@ namespace Glika.Summoners
     {
         private BattlePrototype battle;private bool isAlly;private int lane;
         public void Initialize(BattlePrototype controller,bool ally,int index){battle=controller;isAlly=ally;lane=index;}
-        private void OnMouseDown(){if(!isAlly&&battle!=null)battle.SelectEnemy(lane);}
+        private void OnMouseDown(){if(battle==null)return;if(isAlly)battle.SelectAlly(lane);else battle.SelectEnemy(lane);}
     }
 }
