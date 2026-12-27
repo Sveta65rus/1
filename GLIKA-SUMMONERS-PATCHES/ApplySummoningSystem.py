@@ -576,12 +576,38 @@ battle = battle.replace(
     "private void OnMouseDown(){if(battle==null)return;if(isAlly)battle.SelectAlly(lane);else battle.SelectEnemy(lane);}", 1)
 
 battle = battle.replace(
-    "            if(!ally)\n            {\n                var marker=GameObject.CreatePrimitive(PrimitiveType.Cylinder);\n                marker.name=\\"Target Marker\\";marker.transform.SetParent(root.transform,false);\n                marker.transform.localPosition=new Vector3(0,-.015f,0);\n                marker.transform.localScale=new Vector3(1.45f,.018f,1.15f);\n                SetMaterial(marker,new Color(.12f,1f,.72f));\n                Destroy(marker.GetComponent<Collider>());marker.SetActive(false);\n                targetMarkers[unit]=marker;\n            }",
-    "            {\n                var marker=GameObject.CreatePrimitive(PrimitiveType.Cylinder);\n                marker.name=ally ? \\"Ally Target Marker\\" : \\"Enemy Target Marker\\";marker.transform.SetParent(root.transform,false);\n                marker.transform.localPosition=new Vector3(0,-.015f,0);\n                marker.transform.localScale=new Vector3(1.45f,.018f,1.15f);\n                SetMaterial(marker,ally ? new Color(.22f,.72f,1f) : new Color(.12f,1f,.72f));\n                Destroy(marker.GetComponent<Collider>());marker.SetActive(false);\n                targetMarkers[unit]=marker;\n            }", 1)
+    r'''            if(!ally)
+            {
+                var marker=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                marker.name="Target Marker";marker.transform.SetParent(root.transform,false);
+                marker.transform.localPosition=new Vector3(0,-.015f,0);
+                marker.transform.localScale=new Vector3(1.45f,.018f,1.15f);
+                SetMaterial(marker,new Color(.12f,1f,.72f));
+                Destroy(marker.GetComponent<Collider>());marker.SetActive(false);
+                targetMarkers[unit]=marker;
+            }''',
+    r'''            {
+                var marker=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                marker.name=ally ? "Ally Target Marker" : "Enemy Target Marker";marker.transform.SetParent(root.transform,false);
+                marker.transform.localPosition=new Vector3(0,-.015f,0);
+                marker.transform.localScale=new Vector3(1.45f,.018f,1.15f);
+                SetMaterial(marker,ally ? new Color(.22f,.72f,1f) : new Color(.12f,1f,.72f));
+                Destroy(marker.GetComponent<Collider>());marker.SetActive(false);
+                targetMarkers[unit]=marker;
+            }''', 1)
 
 battle = battle.replace(
-    "            if (freeze) target.FreezeTurns = Mathf.Max(1, duration);\n            else target.StunTurns = Mathf.Max(1, duration);\n            if (target.IsBoss) target.BossControlCooldown = 2;\n            WriteLog(target.Name + (freeze ? \" is frozen for one turn.\" : \" is stunned for one turn.\"));",
-    "            int appliedDuration = Mathf.Max(1, duration);\n            if (freeze) target.FreezeTurns = appliedDuration;\n            else target.StunTurns = appliedDuration;\n            if (target.IsBoss) target.BossControlCooldown = 2;\n            string durationLabel = appliedDuration == 1 ? \" turn.\" : \" turns.\";\n            WriteLog(target.Name + (freeze ? \" is frozen for \" : \" is stunned for \") +\n                appliedDuration + durationLabel);",
+    r'''            if (freeze) target.FreezeTurns = Mathf.Max(1, duration);
+            else target.StunTurns = Mathf.Max(1, duration);
+            if (target.IsBoss) target.BossControlCooldown = 2;
+            WriteLog(target.Name + (freeze ? " is frozen for one turn." : " is stunned for one turn."));''',
+    r'''            int appliedDuration = Mathf.Max(1, duration);
+            if (freeze) target.FreezeTurns = appliedDuration;
+            else target.StunTurns = appliedDuration;
+            if (target.IsBoss) target.BossControlCooldown = 2;
+            string durationLabel = appliedDuration == 1 ? " turn." : " turns.";
+            WriteLog(target.Name + (freeze ? " is frozen for " : " is stunned for ") +
+                appliedDuration + durationLabel);''',
     1)
 
 battle = battle.replace(
