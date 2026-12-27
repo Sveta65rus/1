@@ -500,10 +500,13 @@ battle = battle.replace(
     "if (!CollectionRosterService.StarterRewardClaimed)", 1)
 battle = battle.replace(
     "public readonly string Name, Element;",
-    "public readonly string Name, Element, SkillName, SkillEffect, SkillTargetRule;\n            public readonly float SkillPower;\n            public readonly int SkillCooldownTurns;", 1)
+    "public readonly string Name, Element, SkillName, SkillEffect, SkillTargetRule;\n            public readonly float SkillPower;\n            public readonly int SkillCooldownTurns;\n            public readonly int Level;", 1)
 battle = battle.replace(
     "public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color)\n            { Name=name; Element=element; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; }",
-    "public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color, string skillName=null, string skillEffect=null, float skillPower=1f, int skillCooldown=3, string skillTargetRule=null)\n            { Name=name; Element=element; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; SkillName=skillName; SkillEffect=skillEffect; SkillPower=skillPower; SkillCooldownTurns=skillCooldown; SkillTargetRule=skillTargetRule; }", 1)
+    "public CreatureSpec(string name, string element, int hp, int attack, int defense, int speed, Color color, string skillName=null, string skillEffect=null, float skillPower=1f, int skillCooldown=3, string skillTargetRule=null, int level=1)\n            { Name=name; Element=element; Hp=hp; Attack=attack; Defense=defense; Speed=speed; Color=color; SkillName=skillName; SkillEffect=skillEffect; SkillPower=skillPower; SkillCooldownTurns=skillCooldown; SkillTargetRule=skillTargetRule; Level=Mathf.Max(1,level); }", 1)
+battle = battle.replace(
+    "int creatureLevel = ally ? CampaignProgress.GetCreatureLevel(spec.Name) : 1;",
+    "int creatureLevel = ally ? Mathf.Max(spec.Level, CampaignProgress.GetCreatureLevel(spec.Name)) : 1;", 1)
 battle = battle.replace(
     "public string Name, Element;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown,",
     "public string Name, Element, SkillName, SkillEffect, SkillTargetRule;\n            public float SkillPower;\n            public int SkillCooldownTurns;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown,", 1)
@@ -548,7 +551,7 @@ new_build_combatants = """        private void BuildCombatants()
                 if (!SummonService.TryGetCreatureStats(instance.CreatureId, out int hp, out int attack, out int defense, out int speed, out string element)) continue;
                 string name = SummonService.GetCreatureName(instance.CreatureId);
                 SummonService.TryGetCreatureSkillData(instance.CreatureId, out string skillName, out string skillEffect, out float skillPower, out int skillCooldown, out string skillTarget);
-                var spec = new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed, SummonedElementColor(element), skillName, skillEffect, skillPower, skillCooldown, skillTarget);
+                var spec = new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed, SummonedElementColor(element), skillName, skillEffect, skillPower, skillCooldown, skillTarget, instance.Level);
                 allies.Add(CreateCombatant(spec, true, allyIndex++));
             }
             // Preserve the existing starter roster until a custom squad is formed.
