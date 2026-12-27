@@ -68,7 +68,7 @@ namespace Glika.Summoners
         {
             public string Name, Element;
             public SkillDefinition SignatureSkill;
-            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown, EnemySkillCooldown, BossControlCooldown, Shield, BurnTurns, BurnDamage, StunTurns, FreezeTurns;
+            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown, EnemySkillCooldown, BossControlCooldown, Shield, BurnTurns, BurnDamage, StunTurns, FreezeTurns, BuffTurns, BuffAttackBonus;
             public bool IsAlly, IsBoss, Defending, BossAbilityPrimed, BossPhaseTwo;
             public int Lane;
             public bool Alive => Hp > 0;
@@ -630,6 +630,12 @@ namespace Glika.Summoners
             if(active.Cooldown>0)active.Cooldown--;
             if(active.EnemySkillCooldown>0)active.EnemySkillCooldown--;
             if(active.BossControlCooldown>0)active.BossControlCooldown--;
+            if(active.BuffTurns>0 && --active.BuffTurns==0)
+            {
+                active.Attack=Mathf.Max(1,active.Attack-active.BuffAttackBonus);
+                active.BuffAttackBonus=0;
+                WriteLog(active.Name+"'s attack buff has expired.");
+            }
             if(active.BurnTurns>0)
             {
                 active.Hp=Mathf.Max(0,active.Hp-active.BurnDamage);active.BurnTurns--;
@@ -977,6 +983,19 @@ namespace Glika.Summoners
                         SpawnImpact(shieldVisual.transform.position, new Color(1f,.72f,.24f));
                     }
                     WriteLog(caster.Name + " uses " + skill.DisplayName + " — " + shieldTarget.Name + " gains " + gained + " shield.");
+                    return true;
+                }
+
+                case SkillEffect.Buff:
+                {
+                    Combatant buffTarget = selected != null && selected.Alive && selected.IsAlly ? selected : caster;
+                    int bonus = Mathf.Max(1, power);
+                    if (buffTarget.BuffTurns > 0)
+                        buffTarget.Attack = Mathf.Max(1, buffTarget.Attack - buffTarget.BuffAttackBonus);
+                    buffTarget.BuffAttackBonus = bonus;
+                    buffTarget.BuffTurns = Mathf.Max(1, skill.Duration);
+                    buffTarget.Attack += bonus;
+                    WriteLog(caster.Name + " uses " + skill.DisplayName + " — " + buffTarget.Name + " gains +" + bonus + " ATK for " + buffTarget.BuffTurns + " turns.");
                     return true;
                 }
 
@@ -1536,6 +1555,7 @@ namespace Glika.Summoners
             if (unit.BurnTurns > 0) states.Add("BURN " + unit.BurnTurns);
             if (unit.FreezeTurns > 0) states.Add("FROZEN " + unit.FreezeTurns);
             if (unit.StunTurns > 0) states.Add("STUN " + unit.StunTurns);
+            if (unit.BuffTurns > 0) states.Add("BUFF " + unit.BuffTurns);
             if (unit.Defending) states.Add("GUARD");
             return states.Count == 0 ? "NORMAL" : string.Join("  /  ", states);
         }
