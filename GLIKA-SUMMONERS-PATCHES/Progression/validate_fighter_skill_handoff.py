@@ -103,7 +103,7 @@ require("Missing or invalid signature skill" in generator,
         "Missing signature skill is not rejected with a diagnostic")
 require("UNSUPPORTED SKILL EFFECT" in generator,
         "Unknown signature-skill effects are not rejected safely")
-require("if(effect!=\"damage\")" in generator,
+require(r'if(effect!=\"damage\")' in generator,
         "Unknown effect guard is not present before the damage fallback")
 
 # Stable IDs must be used for progression, saved health and equipment lookup.
@@ -168,8 +168,8 @@ if creatures:
 # E. Be explicit about the two parallel fighter data models.
 if "CreatureDefinition" not in generator and ".SignatureSkill" not in generator:
     warnings.append("CreatureDefinition/SkillDefinition ScriptableObjects are not consumed by the current summoned-squad runtime")
-if not {"ApplyBurn", "Freeze", "Stun"}.issubset(set(m.group(1) for m in re.finditer(r"SkillEffect\.(\w+)", factory))):
-    warnings.append("Legacy starter skills and JSON catalog use different effect vocabularies; consolidate before replacing the legacy path")
+if not {"Burn", "Freeze", "Stun"}.issubset(set(effect_counts)):
+    warnings.append("The JSON catalog does not yet contain Burn/Freeze/Stun skills; those effects remain only in the legacy starter path")
 if any(factory_skills.get(k) and factory_skills[k][2:] != legacy_expected[k][1:] for k in legacy_expected):
     warnings.append("Legacy ScriptableObject skill factory values differ from the current hard-coded starter skill contract")
 warnings.append("Health persistence is keyed by CreatureId, so duplicate copies of the same creature currently share health")
