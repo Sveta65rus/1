@@ -36,7 +36,7 @@ jobs:
           python-version: '3.12'
 
       - name: Validate runtime patch script syntax
-        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
+        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
 
       - name: Install C# syntax parser
         run: python -m pip install tree-sitter tree-sitter-c-sharp
@@ -55,6 +55,7 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py
           python GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py
+          python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
           python - <<'PY'
           from pathlib import Path
           from tree_sitter import Language, Parser
@@ -155,6 +156,7 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py
           python GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py
+          python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
           test -f "$UNITY_PROJECT_PATH/Assets/Editor/GlikaRuntimeShaderSetup.cs"
           test -f "$UNITY_PROJECT_PATH/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
           echo "Build-only fixes applied. Protected source folder remains unchanged."
