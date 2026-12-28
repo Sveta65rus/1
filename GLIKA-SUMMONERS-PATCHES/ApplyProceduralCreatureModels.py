@@ -16,7 +16,8 @@ namespace Glika.Summoners
     public static class GuardianVisualFactory
     {
         private static Mesh bodyMesh, hornMesh, crystalMesh;
-        private static readonly int[] Rings = { 10, 8, 6 };
+        private static Material sharedMaterial;
+        private static readonly MaterialPropertyBlock PropertyBlock = new MaterialPropertyBlock();
 
         public static GameObject Create(string id, Color accent, bool enemy, Transform parent, bool boss = false)
         {
@@ -129,17 +130,17 @@ namespace Glika.Summoners
             go.transform.localScale=scale; go.transform.localRotation=Quaternion.Euler(rotation);
             var filter=go.AddComponent<MeshFilter>(); filter.sharedMesh=mesh;
             var renderer=go.AddComponent<MeshRenderer>();
-            var shader=Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            if(shader==null) shader=Shader.Find("Unlit/Color");
-            if(shader!=null)
-            {
-                var mat=new Material(shader); mat.color=color;
-                if(mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic",materialType==2?.28f:.10f);
-                if(mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness",materialType==2?.72f:.40f);
-                if(emissive && mat.HasProperty("_EmissionColor"))
-                { mat.EnableKeyword("_EMISSION"); mat.SetColor("_EmissionColor",color*1.25f); }
-                renderer.sharedMaterial=mat;
-            }
+            if(sharedMaterial==null) sharedMaterial=Resources.Load<Material>("GLIKA_RuntimeLit");
+            if(sharedMaterial==null)
+                Debug.LogError("[GLIKA] GLIKA_RuntimeLit is missing. Run the GLIKA Android material preflight.");
+            else renderer.sharedMaterial=sharedMaterial;
+            PropertyBlock.Clear();
+            PropertyBlock.SetColor("_BaseColor",color);
+            PropertyBlock.SetColor("_Color",color);
+            PropertyBlock.SetFloat("_Metallic",materialType==2?.28f:.10f);
+            PropertyBlock.SetFloat("_Smoothness",materialType==2?.72f:.40f);
+            if(emissive) PropertyBlock.SetColor("_EmissionColor",color*1.25f);
+            renderer.SetPropertyBlock(PropertyBlock);
             renderer.shadowCastingMode=ShadowCastingMode.On; renderer.receiveShadows=true;
             return go;
         }
@@ -230,7 +231,7 @@ namespace Glika.Summoners
             tail=transform.Find("Tail_Rig");
             phase=Random.Range(0f,Mathf.PI*2f);
             summonStartScale=transform.localScale;
-            transform.localScale=Vector3.one*.02f;
+            transform.localScale=summonStartScale*.02f;
             summon=1f; summoned=true;
         }
 
@@ -243,7 +244,7 @@ namespace Glika.Summoners
         {
             float t=Time.time*2.15f+phase;
             float walk=Mathf.Clamp01(attack*1.8f+cast*.4f);
-            float gait=Mathf.Sin(t)*walk;
+            float gait=Mathf.Sin(t)*(.10f+walk*.90f);
             if(head!=null) head.localRotation=Quaternion.Euler(Mathf.Sin(t*.48f)*2.5f,Mathf.Sin(t*.35f)*4f,Mathf.Sin(t*.7f)*1.5f);
             Rotate(armL,new Vector3(-gait*38f,0,-8f));
             Rotate(armR,new Vector3(gait*38f,0,8f));
