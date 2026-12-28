@@ -147,3 +147,4 @@ GitHub: `claude/review-fixes`
 - Added `GLIKA-SUMMONERS-PATCHES/Art/` (43 pictures cut from the owner's sheets) and `ApplyCreatureArt.py`, run last in every job.
 - Battle: each creature, enemy and boss stands as a framed card facing the camera. Bestiary: picture in preview and list, dimmed when locked. The 3D preview inside the UI canvas is replaced.
 - Local static checks passed. Unity compile and APK come from CI; not tested on a device.
+- Replaced 20 of the 43 pictures with the owner's new 512×512 art: 3 bosses, 5 enemies, 5 starter guardians, 7 rare collection creatures. Triggered a new APK build.
