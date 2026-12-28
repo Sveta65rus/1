@@ -282,16 +282,14 @@ if not FACTORY.exists() or not BATTLE.exists():
 FACTORY.write_text(factory,encoding="utf-8")
 RIG.write_text(rig,encoding="utf-8")
 battle=BATTLE.read_text(encoding="utf-8")
-old='''            Vector3 start = attacker.localPosition;
-            Vector3 direction = (target.position - attacker.position).normalized;'''
-new='''            var attackerRig = attacker.GetComponent<GuardianProceduralAnimator>();
+anchor = "            Vector3 start = attacker.localPosition;\\n            Quaternion startRotation = attacker.localRotation;"
+injected = """            var attackerRig = attacker.GetComponent<GuardianProceduralAnimator>();
             if (attackerRig != null) attackerRig.TriggerAttack();
             var targetRig = target.GetComponent<GuardianProceduralAnimator>();
             if (targetRig != null) targetRig.TriggerHit();
-            Vector3 start = attacker.localPosition;
-            Vector3 direction = (target.position - attacker.position).normalized;'''
-if old not in battle:
+"""
+if anchor not in battle:
     raise SystemExit("AnimateStrike insertion anchor missing; refusing partial battle animation patch.")
-battle=battle.replace(old,new,1)
+battle = battle.replace(anchor, injected + anchor, 1)
 BATTLE.write_text(battle,encoding="utf-8")
 print("Installed low-poly mesh creature factory, articulated procedural rig, and battle attack/hit animation hooks.")
