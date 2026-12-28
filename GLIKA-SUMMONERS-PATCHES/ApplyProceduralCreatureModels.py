@@ -104,7 +104,9 @@ namespace Glika.Summoners
             }
             // Face opposing teams toward one another across the battlefield.
             root.transform.localScale = Vector3.one * (boss ? 1.72f : 1.52f);
-            root.transform.localRotation = Quaternion.Euler(0, enemy ? 90f : -90f, 0);
+            // Creature faces along local -Z; the ally line is near the camera (-Z),
+            // while enemies face back toward the allies (+Z).
+            root.transform.localRotation = Quaternion.Euler(0, enemy ? 180f : 0f, 0f);
             root.AddComponent<GuardianProceduralAnimator>().Initialize(id);
             return root;
         }
