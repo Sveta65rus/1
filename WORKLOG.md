@@ -140,3 +140,10 @@ GitHub: `claude/review-fixes`
 - The compile-only workflow built no player and no APK. Android ARM64 APK job was skipped.
 - Static project validation passed on claude/review-fixes, feature/summoners-parallel-1 and feature/summoners-parallel-2. The core patch scripts, SquadRosterService source and workflow file were checked and are identical across all three branches.
 - This compile result validates the synced source-patch set on the integration branch; the parallel branches were statically validated, not independently Unity-compiled. PlayMode tests remain outstanding. main untouched.
+
+
+## 2026-12-28 — owner creature pictures (Claude)
+- The other assistant was stopped by the owner; `claude/review-fixes` is the working branch. Other branches were left as they are.
+- Added `GLIKA-SUMMONERS-PATCHES/Art/` (43 pictures cut from the owner's sheets) and `ApplyCreatureArt.py`, run last in every job.
+- Battle: each creature, enemy and boss stands as a framed card facing the camera. Bestiary: picture in preview and list, dimmed when locked. The 3D preview inside the UI canvas is replaced.
+- Local static checks passed. Unity compile and APK come from CI; not tested on a device.
