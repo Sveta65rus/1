@@ -99,3 +99,11 @@
 ## 2026-12-28 — synced Unity compiler corrections
 - Synced the verified source-patch fixes from claude/review-fixes: HashSet import, supported scroll guard, summon cinematic class-name alignment, and GameObject transform access corrections.
 - Static validation must be rerun on this branch. No Unity compile or APK result is claimed here; main untouched.
+
+
+## 2026-12-28 — Unity compile-only verification
+- Fixed the remaining CS0177 definite-assignment error in generated SummonService by splitting empty-scroll validation from EnsureLoaded(out error).
+- Unity 6.3 Editor compile-only job passed on claude/review-fixes: Assembly-CSharp.dll and Assembly-CSharp-Editor.dll compiled; 0 C# errors. The log contains 20 CS0618 warning occurrences (five distinct obsolete Unity API calls), no compiler errors.
+- The compile-only workflow built no player and no APK. Android ARM64 APK job was skipped.
+- Static project validation passed on claude/review-fixes, feature/summoners-parallel-1 and feature/summoners-parallel-2. The core patch scripts, SquadRosterService source and workflow file were checked and are identical across all three branches.
+- This compile result validates the synced source-patch set on the integration branch; the parallel branches were statically validated, not independently Unity-compiled. PlayMode tests remain outstanding. main untouched.
