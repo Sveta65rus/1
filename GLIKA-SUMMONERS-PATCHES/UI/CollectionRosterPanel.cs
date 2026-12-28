@@ -15,6 +15,8 @@ namespace Glika.Summoners
         private Button basicSummonButton, rareSummonButton, legendarySummonButton;
         private RectTransform listContent;
         private ScrollRect scroll;
+        private Transform previewRoot;
+        private string selectedCreatureId;
         private readonly List<GameObject> rows = new List<GameObject>();
         private readonly Button[] squadButtons = new Button[5];
         private string selectedInstanceId;
@@ -75,7 +77,13 @@ namespace Glika.Summoners
             var fitter=content.AddComponent<ContentSizeFitter>(); fitter.verticalFit=ContentSizeFitter.FitMode.PreferredSize;
             scroll.viewport=vr; scroll.content=listContent; scroll.horizontal=false;
 
-            detailText = TextAt(root, "Выберите бойца, чтобы открыть карточку.", new Vector2(.53f,.47f), new Vector2(.43f,.48f), 22, TextAnchor.UpperLeft);
+            var previewGo = new GameObject("Bestiary Model Preview");
+            previewGo.transform.SetParent(root, false);
+            var previewRect = previewGo.AddComponent<RectTransform>();
+            previewRect.anchorMin = new Vector2(.58f,.48f); previewRect.anchorMax = new Vector2(.96f,.80f);
+            previewRect.offsetMin = Vector2.zero; previewRect.offsetMax = Vector2.zero;
+            previewRoot = previewGo.transform;
+            detailText = TextAt(root, "Выберите героя из бестиария.", new Vector2(.53f,.22f), new Vector2(.43f,.25f), 18, TextAnchor.UpperLeft);
             ButtonAt(root, "ADD TO EMPTY SLOT", new Vector2(.74f,.20f), new Vector2(280,54), AddSelected);
             ButtonAt(root, "DESELECT / CLEAR SLOT", new Vector2(.74f,.32f), new Vector2(300,48), Deselect);
             for(int i=0;i<5;i++)
@@ -114,34 +122,73 @@ namespace Glika.Summoners
                 "   SORT: "+sort+"   FAVORITES: "+(favoritesOnly?"ON":"OFF")+"   NEW: "+(newOnly?"ON":"OFF")+"   DUPLICATES: "+(duplicatesOnly?"ON":"OFF");
             foreach(var row in rows) Destroy(row);
             rows.Clear();
-            var entries=CollectionRosterService.GetFiltered(rarityFilter,classFilter,favoritesOnly,sort,newOnly,duplicatesOnly);
-            foreach(var entry in entries)
+            var owned = CollectionRosterService.GetAll();
+            var catalogIds = SummonService.GetCatalogCreatureIds();
+            var cards = new List<string>(catalogIds);
+            cards = cards.Where(id =>
+                (string.IsNullOrEmpty(rarityFilter) || SummonService.GetCreatureRarity(id) == rarityFilter) &&
+                (string.IsNullOrEmpty(classFilter) || SummonService.GetCreatureClass(id) == classFilter))
+                .ToList();
+            if (favoritesOnly) cards = cards.Where(id => owned.Any(x => x.CreatureId == id && x.IsFavorite)).ToList();
+            if (newOnly) cards = cards.Where(id => owned.Any(x => x.CreatureId == id && x.IsNew)).ToList();
+            if (duplicatesOnly) cards = cards.Where(id => CollectionRosterService.GetCopyCount(id) > 1).ToList();
+            if (sort == CollectionSort.Name) cards = cards.OrderBy(id => SummonService.GetCreatureName(id)).ToList();
+            else if (sort == CollectionSort.Rarity) cards = cards.OrderByDescending(id => RarityOrder(SummonService.GetCreatureRarity(id))).ToList();
+            else if (sort == CollectionSort.Copies) cards = cards.OrderByDescending(id => CollectionRosterService.GetCopyCount(id)).ToList();
+            else cards = cards.OrderBy(id => id).ToList();
+
+            foreach (string creatureId in cards)
             {
-                string name=SummonService.GetCreatureName(entry.CreatureId);
-                int copies=CollectionRosterService.GetCopyCount(entry.CreatureId);
-                string label=(entry.IsNew?"◆ NEW  ":"")+(entry.IsFavorite?"★ ":"")+name+"  //  "+entry.Rarity+"  //  LV."+entry.Level+"  //  ★"+entry.Stars+"  //  x"+copies;
-                var button=ButtonAt(listContent,label,Vector2.zero,new Vector2(0,64),()=>Select(entry.InstanceId),true);
+                var copies = owned.Where(x => x.CreatureId == creatureId).OrderByDescending(x => x.AcquiredUtcTicks).ToArray();
+                bool unlocked = copies.Length > 0;
+                string name = unlocked ? SummonService.GetCreatureName(creatureId) : "??? // " + SummonService.GetCreatureRarity(creatureId);
+                string label = (unlocked ? "◆ " : "◈ LOCKED  ") + name +
+                    "  //  " + SummonService.GetCreatureRarity(creatureId) +
+                    (unlocked ? "  //  x" + copies.Length : "  //  НЕ ОТКРЫТ");
+                string instanceId = unlocked ? copies[0].InstanceId : null;
+                var button = ButtonAt(listContent, label, Vector2.zero, new Vector2(0,64),
+                    () => SelectBestiaryEntry(creatureId, instanceId), true);
                 rows.Add(button.gameObject);
             }
-            if(entries.Length==0) detailText.text="Ничего не найдено. Измените фильтры.";
+            if (cards.Count == 0) detailText.text = "Ничего не найдено. Измените фильтры.";
             RefreshSquadSlots();
         }
 
-        private void Select(string id)
+        private static int RarityOrder(string rarity)
         {
-            selectedInstanceId=id;
-            CollectionRosterService.MarkViewed(id);
-            var entry=CollectionRosterService.GetAll().FirstOrDefault(x=>x.InstanceId==id);
-            if(entry==null){Refresh();return;}
-            detailText.text=SummonService.GetCreatureCardSummary(entry.CreatureId)+
-                "\n\nКОПИЙ: "+CollectionRosterService.GetCopyCount(entry.CreatureId)+
-                "\nЭКЗЕМПЛЯР: "+entry.InstanceId.Substring(0,Math.Min(8,entry.InstanceId.Length))+
-                "\nПОЛУЧЕН: "+new DateTime(entry.AcquiredUtcTicks,DateTimeKind.Utc).ToLocalTime().ToString("g")+
-                "\nЗВЁЗДЫ: "+entry.Stars+" / "+CollectionRosterService.MaxStars+                "\nОСКОЛКИ: "+CollectionRosterService.Shards+                "\nСЛЕДУЮЩЕЕ УЛУЧШЕНИЕ: "+CollectionRosterService.GetUpgradeCost(id)+                "\nИЗБРАННОЕ: "+(entry.IsFavorite?"ДА":"НЕТ");
-            Refresh();
+            switch (rarity) { case "Legendary": return 5; case "Epic": return 4; case "Rare": return 3; case "Uncommon": return 2; default: return 1; }
         }
 
-        private void Deselect(){selectedInstanceId=null;detailText.text="Выбор снят. Нажмите на слот отряда, чтобы освободить его.";}
+        private void SelectBestiaryEntry(string creatureId, string instanceId)
+        {
+            selectedCreatureId = creatureId;
+            selectedInstanceId = instanceId;
+            foreach (Transform child in previewRoot) Destroy(child.gameObject);
+            bool unlocked = !string.IsNullOrEmpty(instanceId);
+            if (!unlocked)
+            {
+                detailText.text = "НЕОТКРЫТЫЙ ГЕРОЙ\\n\\nСилуэт скрыт до первого призыва.\\nРедкость: " +
+                    SummonService.GetCreatureRarity(creatureId) + "\\nНайдите героя в призыве, чтобы открыть его карточку.";
+                return;
+            }
+
+            var entry = CollectionRosterService.GetAll().FirstOrDefault(x => x.InstanceId == instanceId);
+            if (entry == null) { selectedInstanceId = null; Refresh(); return; }
+            string modelName = SummonService.GetCreatureName(creatureId);
+            GlikaModels.TryCreate(modelName, false, previewRoot);
+            CollectionRosterService.MarkViewed(instanceId);
+            detailText.text = SummonService.GetCreatureCardSummary(creatureId) +
+                "\\n\\nКОПИЙ: " + CollectionRosterService.GetCopyCount(creatureId) +
+                "\\nЭКЗЕМПЛЯР: " + entry.InstanceId.Substring(0, Math.Min(8, entry.InstanceId.Length)) +
+                "\\nПОЛУЧЕН: " + new DateTime(entry.AcquiredUtcTicks, DateTimeKind.Utc).ToLocalTime().ToString("g") +
+                "\\nЗВЁЗДЫ: " + entry.Stars + " / " + CollectionRosterService.MaxStars +
+                "\\nОСКОЛКИ: " + CollectionRosterService.Shards +
+                "\\nСЛЕДУЮЩЕЕ УЛУЧШЕНИЕ: " + CollectionRosterService.GetUpgradeCost(instanceId) +
+                "\\nИЗБРАННОЕ: " + (entry.IsFavorite ? "ДА" : "НЕТ");
+            RefreshSquadSlots();
+        }
+
+        private void Deselect(){selectedInstanceId=null;selectedCreatureId=null;foreach(Transform child in previewRoot)Destroy(child.gameObject);detailText.text="Выбор снят. Нажмите на слот отряда, чтобы освободить его.";}
 
         private void SummonBasic()
         {
