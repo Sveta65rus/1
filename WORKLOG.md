@@ -87,3 +87,10 @@
 - Latest run #660 (commit `3a8779c80ce194888cfae7513b55d68d0ded30d7`) completed successfully for static validation. It did not run the Android job; no APK artifact was produced and no Unity Editor/gameplay test is established by this run.
 - GitLab repository discovery found `glika-group/glikavpn` archived with only `glika-foundation`, and `glika-group/glikavpn1` with `main`, `feature/glika-summoners`, and `feature/glika-summoners-unity`. The expected GitLab branches `feature/summoners-ui`, `feature/summoners-battle`, and `feature/summoners-progression` are not present in either accessible project; no GitLab branch was modified.
 - Next safe implementation step: reconcile the actual standalone Unity Scripts source/AbilityDefinition increment with the tracked disposable-copy patch pipeline, then add integration and compile-level checks. Do not copy unverified code into the protected source tree. No APK; `main` untouched.
+
+
+## 2026-12-28 — signature-skill correctness increment
+- Added `SkillEffect.Cleanse` to the tracked `SkillDefinition` enum and wired it into `BattlePrototype.ExecuteSignatureSkill`.
+- Cleanse selects the currently selected living ally when one is selected; otherwise it cleanses the caster. It removes Burn, Stun, and Freeze, but does not remove Shield or positive state. If there is nothing to cleanse, the skill returns false and does not spend the cooldown or turn.
+- Corrected control-effect combat log text: Freeze/Stun now report the configured applied duration (singular/plural), rather than always claiming one turn.
+- Changes committed to this branch's tracked Unity source. Latest push CI for the resulting head commit passed static validation; Windows Player and Android APK jobs remain skipped by workflow configuration. No Unity Editor compile or live battle test has been performed. No APK; main untouched.
