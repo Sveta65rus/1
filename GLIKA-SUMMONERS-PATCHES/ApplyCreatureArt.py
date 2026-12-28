@@ -157,3 +157,7 @@ panel = replace(panel, "        private static int RarityOrder(string rarity)", 
         private static int RarityOrder(string rarity)""", "portrait helper")
 PANEL.write_text(panel, encoding="utf-8")
 print(f"Installed {len(pictures)} creature pictures: battle cards and bestiary portraits.")
+
+# summoning access (scroll rewards and buttons)
+import runpy
+runpy.run_path(str(Path(__file__).resolve().parent / "ApplySummonAccess.py"), run_name="__main__")

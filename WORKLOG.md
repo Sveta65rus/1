@@ -150,3 +150,4 @@ GitHub: `claude/review-fixes`
 - Replaced 20 of the 43 pictures with the owner's new 512×512 art: 3 bosses, 5 enemies, 5 starter guardians, 7 rare collection creatures. Triggered a new APK build.
 - Fixed invisible creatures: `AnimateIdle` captured the 2 % summon scale and held it every frame. Lanes now zigzag so the cards do not overlap. Checked from a screen recording and a projection mock-up, not yet in a running build.
 - Creatures are now cut-out sprites (background removed with rembg) instead of framed square cards; enemies are mirrored. 13 battle pictures cut cleanly; the small old sheet crops and two golems have soft round edges.
+- Summoning was unreachable (scrolls never granted). Added ApplySummonAccess.py: starter and stage-clear scrolls, menu button, larger Russian summon buttons.
