@@ -735,6 +735,7 @@ new_build_combatants = """        private void BuildCombatants()
         {
             var owned = CollectionRosterService.GetAll();
             var squadSlots = SquadRosterService.GetSlots();
+            bool hasAssignedSquad = squadSlots.Any(x => !string.IsNullOrEmpty(x));
             int allyIndex = 0;
             foreach (string instanceId in squadSlots)
             {
@@ -756,7 +757,7 @@ new_build_combatants = """        private void BuildCombatants()
                 allies.Add(CreateCombatant(spec, true, allyIndex++));
             }
             // If no collection squad is assigned, use the authored ScriptableObject starter roster.
-            if (allyIndex == 0)
+            if (allyIndex == 0 && !hasAssignedSquad)
             {
                 var starterDefinitions = Resources.LoadAll<CreatureDefinition>("GLIKA/Creatures");
                 var starterById = new Dictionary<string, CreatureDefinition>(StringComparer.Ordinal);
@@ -846,6 +847,24 @@ for required in ("CollectionRosterPanel", "rosterPanel.Initialize", "ApplyCatalo
         raise SystemExit("Squad experience must be awarded exactly once per first clear")
     if required not in battle:
         raise SystemExit("Generated BattlePrototype integration is missing: " + required)
+battle = battle.replace(
+    "        private void StartRound()\\n        {",
+    """        private void StartRound()
+        {
+            if (allies.Count == 0 || enemies.Count == 0)
+            {
+                battleStarted = false;
+                battleOver = false;
+                if (pauseButton != null) pauseButton.gameObject.SetActive(false);
+                if (shopButton != null) shopButton.gameObject.SetActive(true);
+                if (collectionButton != null) collectionButton.gameObject.SetActive(true);
+                ShowStageSelection();
+                WriteLog(allies.Count == 0
+                    ? "ОТРЯД НЕ ГОТОВ: проверьте назначенных бойцов и их навыки в коллекции."
+                    : "НЕ УДАЛОСЬ СОЗДАТЬ ПРОТИВНИКОВ ДЛЯ ЭТОГО ЭТАПА.");
+                return;
+            }""",
+    1)
 battle_path.write_text(battle, encoding="utf-8")
 
 campaign_path = PROJECT / "Assets" / "_Project" / "Scripts" / "Campaign" / "CampaignProgress.cs"
