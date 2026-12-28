@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "configId": "GLIKA_SUMMON_BASIC_SCROLL_ODDS",
-  "status": "proposed-design-not-live",
+  "status": "runtime-connected-pending-unity-build",
   "basis": "basis-points",
   "probabilityTotal": 10000,
   "scrolls": [
     {
       "id": "BASIC",
-      "name": "Basic Summon Scroll",
+      "name": "Обычный свиток",
       "rarityWeights": {
         "Common": 5500,
         "Uncommon": 2800,
@@ -15,13 +15,42 @@
         "Epic": 450,
         "Legendary": 50
       },
-      "notes": "Proposed GLIKA odds. Not copied from Summoners War. No pity or duplicate rules are defined here."
+      "minimumRarity": "Common",
+      "notes": "Существующие предложенные вероятности сохранены."
+    },
+    {
+      "id": "RARE",
+      "name": "Редкий свиток",
+      "rarityWeights": {
+        "Common": 0,
+        "Uncommon": 0,
+        "Rare": 7000,
+        "Epic": 2500,
+        "Legendary": 500
+      },
+      "minimumRarity": "Rare",
+      "notes": "Гарантирует Rare или выше."
+    },
+    {
+      "id": "LEGENDARY",
+      "name": "Легендарный свиток",
+      "rarityWeights": {
+        "Common": 0,
+        "Uncommon": 0,
+        "Rare": 0,
+        "Epic": 0,
+        "Legendary": 10000
+      },
+      "minimumRarity": "Legendary",
+      "notes": "Гарантирует Legendary."
     }
   ],
   "designNotes": [
-    "Weights are integer basis points; 10000 equals 100 percent.",
-    "Rarity selection happens before selecting a creature within that rarity.",
-    "Creature selection within a rarity is uniform among eligible owned/unowned pool members only after duplicate policy is approved.",
-    "This file is configuration data only; no runtime summon implementation is included."
+    "Все веса суммируются до 10000 (100%).",
+    "Сначала выбирается редкость, затем случайный боец соответствующей редкости.",
+    "Призыв должен быть атомарным: списание свитка и запись награды выполняются с защитой от повторного rewardId.",
+    "Если сохранение награды не удалось, свиток возвращается; повторный случайный бросок не выполняется.",
+    "Дубликаты остаются отдельными экземплярами и дополнительно начисляют осколки по таблице CollectionRosterService.",
+    "BASIC, RARE and LEGENDARY are connected through the shared runtime inventory/claim transaction."
   ]
 }
