@@ -37,10 +37,12 @@ namespace Glika.Summoners
             rect.offsetMin = Vector2.zero; rect.offsetMax = Vector2.zero;
             var bg = panel.AddComponent<Image>(); bg.color = new Color(.008f, .035f, .028f, .98f);
 
-            titleText = TextAt(root, "GLIKA // COLLECTION", new Vector2(.03f,.94f), new Vector2(.39f,.08f), 30, TextAnchor.MiddleLeft);
-            shardsText = TextAt(root, "SHARDS: 0", new Vector2(.43f,.94f), new Vector2(.15f,.08f), 18, TextAnchor.MiddleRight);
-            scrollsText = TextAt(root, "SCROLLS: 0", new Vector2(.78f,.94f), new Vector2(.10f,.08f), 16, TextAnchor.MiddleRight);
-            basicSummonButton = ButtonAt(root, "SUMMON", new Vector2(.93f,.94f), new Vector2(150,44), SummonBasic);
+            titleText = TextAt(root, "GLIKA // COLLECTION", new Vector2(.03f,.94f), new Vector2(.30f,.08f), 28, TextAnchor.MiddleLeft);
+            shardsText = TextAt(root, "SHARDS: 0", new Vector2(.35f,.94f), new Vector2(.13f,.08f), 16, TextAnchor.MiddleRight);
+            scrollsText = TextAt(root, "SCROLLS: 0", new Vector2(.51f,.94f), new Vector2(.13f,.08f), 14, TextAnchor.MiddleRight);
+            basicSummonButton = ButtonAt(root, "BASIC", new Vector2(.69f,.94f), new Vector2(112,44), SummonBasic);
+            rareSummonButton = ButtonAt(root, "RARE", new Vector2(.82f,.94f), new Vector2(112,44), SummonRare);
+            legendarySummonButton = ButtonAt(root, "LEGEND", new Vector2(.95f,.94f), new Vector2(112,44), SummonLegendary);
             filterText = TextAt(root, "", new Vector2(.03f,.82f), new Vector2(.94f,.04f), 16, TextAnchor.MiddleLeft);
 
             ButtonAt(root, "RARITY", new Vector2(.08f,.875f), new Vector2(150,44), CycleRarity);
@@ -102,8 +104,12 @@ namespace Glika.Summoners
             CollectionRosterService.SetViewSettings(rarityFilter,classFilter,favoritesOnly,newOnly,duplicatesOnly,sort);
             shardsText.text = "SHARDS: " + CollectionRosterService.Shards;
             int availableScrolls = CampaignProgress.GetInventoryQuantity("BASIC_SUMMON_SCROLL");
-            scrollsText.text = "SCROLLS: " + availableScrolls;
+            int rareScrolls = CampaignProgress.GetInventoryQuantity("RARE_SUMMON_SCROLL");
+            int legendaryScrolls = CampaignProgress.GetInventoryQuantity("LEGENDARY_SUMMON_SCROLL");
+            scrollsText.text = "B " + availableScrolls + "  R " + rareScrolls + "  L " + legendaryScrolls;
             if (basicSummonButton != null) basicSummonButton.interactable = availableScrolls > 0;
+            if (rareSummonButton != null) rareSummonButton.interactable = rareScrolls > 0;
+            if (legendarySummonButton != null) legendarySummonButton.interactable = legendaryScrolls > 0;
             filterText.text = "RARITY: "+(rarityFilter==""?"ALL":rarityFilter)+"   CLASS: "+(classFilter==""?"ALL":classFilter)+
                 "   SORT: "+sort+"   FAVORITES: "+(favoritesOnly?"ON":"OFF")+"   NEW: "+(newOnly?"ON":"OFF")+"   DUPLICATES: "+(duplicatesOnly?"ON":"OFF");
             foreach(var row in rows) Destroy(row);
