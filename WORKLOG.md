@@ -79,3 +79,11 @@
 - Static audit passed 17/17; C# delimiter scan passed. No Unity compiler/runtime tests were available, so compile/gameplay status remains unverified.
 - PassiveDefinition is carried but not executed (no trigger contract); Summon and nonzero mana cost fail closed; only first Active ability selected; legacy skill path remains fallback.
 - Patch archive is not yet applied to the protected Unity project or committed as Unity source into the remote branches. No APK; main untouched.
+
+
+## 2026-12-28 — continuation audit after chat handoff
+- Re-opened the live repository source at this branch HEAD before continuing. The tracked Unity `CreatureDefinition.cs` currently exposes `SignatureSkill` but does not declare `Abilities` or `Passive`; tracked `BattlePrototype.cs` still dispatches the legacy `SignatureSkill` path. Therefore the separately prepared AbilityDefinition increment is not present in this repository source and must not be described as integrated.
+- The previous 17/17 audit belongs to the extracted standalone Scripts archive, not this tracked Unity project. It is not evidence of compilation or runtime behavior here.
+- Latest run #660 (commit `3a8779c80ce194888cfae7513b55d68d0ded30d7`) completed successfully for static validation. It did not run the Android job; no APK artifact was produced and no Unity Editor/gameplay test is established by this run.
+- GitLab repository discovery found `glika-group/glikavpn` archived with only `glika-foundation`, and `glika-group/glikavpn1` with `main`, `feature/glika-summoners`, and `feature/glika-summoners-unity`. The expected GitLab branches `feature/summoners-ui`, `feature/summoners-battle`, and `feature/summoners-progression` are not present in either accessible project; no GitLab branch was modified.
+- Next safe implementation step: reconcile the actual standalone Unity Scripts source/AbilityDefinition increment with the tracked disposable-copy patch pipeline, then add integration and compile-level checks. Do not copy unverified code into the protected source tree. No APK; `main` untouched.
