@@ -441,19 +441,17 @@ swap(battle, "        private void BuildCombatants()\n", '''        private stat
 print("Applied menu and summoning.")
 
 # ---- Safety corrections for the latest user-provided implementation ----
-# URP must be activated by ApplyPinkFix before graphics assets are configured.
-{
-    const build = assets / "Editor/GlikaAndroidBuild.cs";
-    let source = build.read_text(encoding="utf-8");
-    const graphicsCall = "            GlikaGraphicsSetup.Ensure();";
-    source = source.replace(graphicsCall + "\n", "");
-    const urpCall = "            GlikaUrpProjectSetup.EnsurePipeline();";
-    assert source.count(urpCall) == 1, "URP setup call must exist exactly once before graphics setup";
-    source = source.replace(urpCall, urpCall + "\n" + graphicsCall, 1);
-    build.write_text(source, encoding="utf-8");
-}
+# URP must be activated before the graphics assets are configured.
+build = assets / "Editor/GlikaAndroidBuild.cs"
+source = build.read_text(encoding="utf-8")
+graphics_call = "            GlikaGraphicsSetup.Ensure();"
+source = source.replace(graphics_call + "\n", "")
+urp_call = "            GlikaUrpProjectSetup.EnsurePipeline();"
+assert source.count(urp_call) == 1, "URP setup call must exist exactly once before graphics setup"
+source = source.replace(urp_call, urp_call + "\n" + graphics_call, 1)
+build.write_text(source, encoding="utf-8")
 
-# Preserve the saved health ratio and apply summon stars by stable CreatureId.
+# Preserve saved health percentage and key star bonuses by stable CreatureId.
 swap(battle, '''            float bonus = GlikaHeroes.Bonus(unit.Name);
             unit.MaxHp = Mathf.RoundToInt(unit.MaxHp * bonus);
             unit.Hp = unit.MaxHp;''',
@@ -462,34 +460,41 @@ swap(battle, '''            float bonus = GlikaHeroes.Bonus(unit.Name);
             unit.MaxHp = Mathf.RoundToInt(unit.MaxHp * bonus);
             unit.Hp = Mathf.Clamp(Mathf.RoundToInt(unit.MaxHp * healthRatio), 1, unit.MaxHp);''')
 
-# Guard UI style application against missing references and duplicate shadows.
-{
-    const path = assets / "_Project/Scripts/UI/GlikaButtonStyle.cs";
-    let source = path.read_text(encoding="utf-8");
-    source = source.replace(
-        "        {\n            var image = (Image)button.targetGraphic;",
-        "        {\n            if (button == null || label == null) return;\n            var image = button.targetGraphic as Image;\n            if (image == null) { image = button.GetComponent<Image>(); if (image == null) return; button.targetGraphic = image; }"
-    );
-    source = source.replace(
-        "            label.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(2f, -2f);",
-        "            var shadow = label.GetComponent<Shadow>();\n            if (shadow == null) shadow = label.gameObject.AddComponent<Shadow>();\n            shadow.effectDistance = new Vector2(2f, -2f);"
-    );
-    path.write_text(source, encoding="utf-8");
-}
+# Guard button references and avoid adding duplicate Shadow components.
+style_path = assets / "_Project/Scripts/UI/GlikaButtonStyle.cs"
+style = style_path.read_text(encoding="utf-8")
+old = "        {\n            var image = (Image)button.targetGraphic;"
+new = "        {\n            if (button == null || label == null) return;\n            var image = button.targetGraphic as Image;\n            if (image == null) { image = button.GetComponent<Image>(); if (image == null) return; button.targetGraphic = image; }"
+assert style.count(old) == 1, "Button style guard insertion point not found"
+style = style.replace(old, new, 1)
+old = "            label.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(2f, -2f);"
+new = "            var shadow = label.GetComponent<Shadow>();\n            if (shadow == null) shadow = label.gameObject.AddComponent<Shadow>();\n            shadow.effectDistance = new Vector2(2f, -2f);"
+assert style.count(old) == 1, "Button shadow insertion point not found"
+style_path.write_text(style.replace(old, new, 1), encoding="utf-8")
 
-# Fail early with a useful message when a required URP asset is absent.
-{
-    const path = assets / "Editor/GlikaGraphicsSetup.cs";
-    let source = path.read_text(encoding="utf-8");
-    source = source.replace(
-        "            var pipeline = (UniversalRenderPipelineAsset)GraphicsSettings.defaultRenderPipeline;",
-        "            var pipeline = GraphicsSettings.defaultRenderPipeline as UniversalRenderPipelineAsset;\n            if (pipeline == null) throw new System.InvalidOperationException(\"URP pipeline is not initialized.\");"
-    );
-    source = source.replace(
-        "            renderer.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(\n                \"Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset\");",
-        "            if (renderer == null) throw new System.InvalidOperationException(\"GLIKA Universal Renderer asset is missing.\");\n            var postData = AssetDatabase.LoadAssetAtPath<PostProcessData>(\n                \"Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset\");\n            if (postData == null) throw new System.InvalidOperationException(\"URP PostProcessData asset is missing.\");\n            renderer.postProcessData = postData;"
-    );
-    path.write_text(source, encoding="utf-8");
-}
+# Fail early if the expected URP pipeline, renderer or post-process data is absent.
+graphics_path = assets / "Editor/GlikaGraphicsSetup.cs"
+graphics = graphics_path.read_text(encoding="utf-8")
+old = "            var pipeline = (UniversalRenderPipelineAsset)GraphicsSettings.defaultRenderPipeline;"
+new = "            var pipeline = GraphicsSettings.defaultRenderPipeline as UniversalRenderPipelineAsset;\n            if (pipeline == null) throw new System.InvalidOperationException(\"URP pipeline is not initialized.\");"
+assert graphics.count(old) == 1
+graphics = graphics.replace(old, new, 1)
+old = '''            renderer.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(
+                "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");'''
+new = '''            if (renderer == null) throw new System.InvalidOperationException("GLIKA Universal Renderer asset is missing.");
+            var postData = AssetDatabase.LoadAssetAtPath<PostProcessData>(
+                "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");
+            if (postData == null) throw new System.InvalidOperationException("URP PostProcessData asset is missing.");
+            renderer.postProcessData = postData;'''
+assert graphics.count(old) == 1
+graphics_path.write_text(graphics.replace(old, new, 1), encoding="utf-8")
+
+# Camera additional data is not guaranteed to exist on a scene camera.
+enhancer_path = assets / "_Project/Scripts/Battle/GlikaGraphicsEnhancer.cs"
+enhancer = enhancer_path.read_text(encoding="utf-8")
+old = "                cam.GetUniversalAdditionalCameraData().renderPostProcessing = true;"
+new = "                var additional = cam.GetComponent<UniversalAdditionalCameraData>();\n                if (additional == null) additional = cam.gameObject.AddComponent<UniversalAdditionalCameraData>();\n                additional.renderPostProcessing = true;"
+assert enhancer.count(old) == 1
+enhancer_path.write_text(enhancer.replace(old, new, 1), encoding="utf-8")
 
 print("Applied final ordering, summon-stat and UI safety checks.");
