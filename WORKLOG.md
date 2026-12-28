@@ -101,3 +101,11 @@ GitHub: `claude/review-fixes`
 - Confirmed the mirrored 30-creature catalog is explicitly marked prototype-data-draft-not-integrated and has signatureSkill data but no abilities[] / EffectEntry[] data.
 - The current mirror does not contain the protected Unity source files required to implement and compile the generic AbilityDefinition executor. Added Battle/ABILITY_DEFINITION_HANDOFF.md to document the exact blocker and safe implementation sequence.
 - No speculative C# executor was added. Unity compilation, effect runtime tests, passive triggers, UI cooldown display, Android build and device tests remain unverified. No APK built; main untouched.
+
+
+## 2026-12-28 — AbilityDefinition increment 1
+- Reviewed the user-supplied Scripts.rar Unity source archive and identified the exact handoff gap: RosterController omitted CreatureDefinition when constructing CreatureSpec.
+- Prepared GLIKA_SUMMONERS_AbilityDefinition_Increment1.zip with CreatureDefinition propagation, Active AbilityDefinition execution for Damage/Heal/Shield/Buff/Debuff/Cleanse, explicit target resolution, ally target selection, cooldown label, timed stat modifiers, static audit and implementation notes.
+- Static audit passed 17/17; C# delimiter scan passed. No Unity compiler/runtime tests were available, so compile/gameplay status remains unverified.
+- PassiveDefinition is carried but not executed (no trigger contract); Summon and nonzero mana cost fail closed; only first Active ability selected; legacy skill path remains fallback.
+- Patch archive is not yet applied to the protected Unity project or committed as Unity source into the remote branches. No APK; main untouched.
