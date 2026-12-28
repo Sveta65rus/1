@@ -323,12 +323,12 @@ jobs:
           retention-days: 14
 
   build-android:
-    # APK automation is gated by the same headless entitlement as PlayMode.
-    if: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]')) && vars.UNITY_HEADLESS_CI == 'true' }}
+    # The APK build does not depend on PlayMode: it needs only validation and the Unity compile check.
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]') }}
     name: Android ARM64 APK — Unity 6.3
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    needs: [validate, playmode-tests]
+    needs: [validate, compile-unity]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
