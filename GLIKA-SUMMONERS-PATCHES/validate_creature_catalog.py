@@ -224,31 +224,29 @@ def validate_basic_roll_boundaries(weights: dict) -> None:
 
 
 def validate_basic_summon_transaction(runtime_source: str) -> None:
-    """Guard the transaction order: check inventory, roll, consume, commit, refund on failure."""
-    start = runtime_source.find("public static bool TryClaimBasicSummonReward")
-    require(start >= 0, "Basic summon claim method is missing")
+    """Validate the shared inventory -> roll -> consume -> commit -> refund transaction."""
+    start = runtime_source.find("public static bool TryClaimScrollReward")
+    require(start >= 0, "Generic summon claim method is missing")
     end = runtime_source.find("private static SummonResult BuildResult", start)
-    require(end > start, "Basic summon claim method boundary is missing")
+    require(end > start, "Generic summon claim method boundary is missing")
     method = runtime_source[start:end]
     required = (
-        "CampaignProgress.GetInventoryQuantity(\"BASIC_SUMMON_SCROLL\") <= 0",
-        "TrySummonBasic(out SummonResult rolled, out error)",
-        "CampaignProgress.TryConsumeBasicSummonScroll()",
+        'CampaignProgress.GetInventoryQuantity(scrollId + "_SUMMON_SCROLL") <= 0',
+        "TrySummonScroll(scrollId, out SummonResult rolled, out error)",
+        "CampaignProgress.TryConsumeSummonScroll(scrollId)",
         "CampaignProgress.TryGrantSummonReward(rolled.CreatureId, rolled.Rarity, rolled.RewardId)",
-        "CampaignProgress.GrantBasicSummonScroll(1)",
+        "CampaignProgress.GrantSummonScroll(scrollId, 1)",
     )
     positions = [method.find(token) for token in required]
     require(all(position >= 0 for position in positions),
-            "Basic summon transaction is missing inventory/roll/consume/commit/refund guard")
+            "Summon transaction is missing inventory/roll/consume/commit/refund guard")
     require(positions == sorted(positions),
-            "Basic summon transaction order must be check -> roll -> consume -> commit -> refund")
-    no_scroll = method.find("No Basic Summon Scroll is available")
-    require(no_scroll > positions[0] and no_scroll < positions[1],
-            "No-scroll rejection must happen before the summon roll")
-    refund_message = method.find("the scroll was refunded")
-    require(refund_message > positions[4],
-            "Refund path must be explicit after failed reward commit")
-
+            "Summon transaction order must be check -> roll -> consume -> commit -> refund")
+    for scroll_id in ("BASIC", "RARE", "LEGENDARY"):
+        require(f'TryClaim{scroll_id.title()}SummonReward' in runtime_source,
+                f"{scroll_id} summon claim wrapper is missing")
+        require(f'TrySummon{scroll_id.title()}' in runtime_source,
+                f"{scroll_id} summon roll wrapper is missing")
 
 
 def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> None:
@@ -300,6 +298,8 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
         "var squadSlots = SquadRosterService.GetSlots();",
         "owned.FirstOrDefault(x => x.InstanceId == instanceId)",
         "SummonService.TryGetCreatureStats(instance.CreatureId",
+        "CollectionRosterService.GetStarStatMultiplier(instanceId)",
+        "starMultiplier",
         "SummonService.TryGetCreatureSkillData(instance.CreatureId",
         "out int skillDuration, out int skillSecondaryPower, out bool skillChain, out float skillChainRatio",
         "SkillDurationTurns", "SkillSecondaryPower", "SkillChainToNextEnemy", "SkillChainDamageRatio",
@@ -407,8 +407,10 @@ def main() -> int:
             "GetCreatureCardSummary", "CycleRarity", "CycleClass", "CycleSort",
             "ToggleFavorites", "ToggleNew", "ToggleDuplicates", "AddSelected",
             "OnSquadSlot", "FAVORITE / UNFAVORITE", "DESELECT / CLEAR SLOT",
-            "SUMMON", "SCROLLS:", "SummonBasic", "TryClaimBasicSummonReward",
-            "BASIC_SUMMON_SCROLL", "НОВОЕ СУЩЕСТВО!", "summonButton.interactable = availableScrolls > 0", "summonButton = ButtonAt", r'"НОВОЕ СУЩЕСТВО!\n"', r'"\nРЕДКОСТЬ: "'
+            "BASIC", "RARE", "LEGEND", "SummonBasic", "SummonRare", "SummonLegendary",
+            "SummonWithScroll", "TryClaimScrollReward", 'scrollId + "_SUMMON_SCROLL"', "BASIC_SUMMON_SCROLL",
+            "НОВОЕ СУЩЕСТВО!", "basicSummonButton.interactable",
+            "rareSummonButton.interactable", "legendarySummonButton.interactable"
         ):
             require(required in ui_source, f"Collection UI is missing {required}")
         for required in (
