@@ -192,7 +192,15 @@ namespace Glika.Summoners
                 triangles[k++]=a+1;triangles[k++]=b+1;triangles[k++]=b;
             }
             var mesh=new Mesh{name="GLIKA_LowPoly_Ellipsoid"};
-            mesh.vertices=vertices;mesh.normals=normals;mesh.uv=uv;mesh.triangles=triangles;mesh.RecalculateBounds();
+            mesh.vertices=vertices;
+            // Explicitly assign the outward vertex normals. Lit URP materials need these;
+            // relying on uninitialized/default normals makes procedural guardians appear dark or absent.
+            mesh.normals=normals;
+            mesh.uv=uv;
+            mesh.triangles=triangles;
+            mesh.RecalculateBounds();
+            if (mesh.normals == null || mesh.normals.Length != mesh.vertexCount)
+                Debug.LogError("[GLIKA] Procedural ellipsoid has invalid normals: " + mesh.name);
             return mesh;
         }
 
