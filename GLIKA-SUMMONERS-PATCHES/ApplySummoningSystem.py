@@ -717,7 +717,7 @@ battle = battle.replace(
     "        private string SkillName(string guardian)\n        {\n            if(active!=null && active.Name==guardian && !string.IsNullOrEmpty(active.SkillName)) return active.SkillName;\n            if (active != null && active.Name == guardian && active.SignatureSkill != null && !string.IsNullOrEmpty(active.SignatureSkill.DisplayName)) return active.SignatureSkill.DisplayName;\n            switch (guardian)", 1)
 
 
-// Do not silently substitute the legacy five-fighter roster when the player's assigned squad exists but is invalid.
+# Do not silently substitute the legacy five-fighter roster when the player's assigned squad exists but is invalid.
 battle = battle.replace(
     "        private void StartRound()\\n        {",
     """        private void StartRound()
