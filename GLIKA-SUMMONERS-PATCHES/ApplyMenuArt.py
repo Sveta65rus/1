@@ -100,4 +100,43 @@ replace("new Vector2(.50f,.18f),new Vector2(240,54),ToggleShop", "new Vector2(.6
 replace('startupMessage = "STARTER REWARD: " + starter.DisplayName + " (" + starter.Rarity + ") JOINED YOUR COLLECTION.";',
         'startupMessage = "ПОДАРОК: " + starter.DisplayName + " теперь в вашей коллекции.";', "starter message")
 BATTLE.write_text(text, encoding="utf-8")
+
+# --- summon screen ------------------------------------------------------------
+PANEL = ROOT / "Assets/_Project/Scripts/Summoning/CollectionRosterPanel.cs"
+text = PANEL.read_text(encoding="utf-8")
+# AddComponent<RectTransform>() replaces the plain Transform. `root` kept the destroyed one, so
+# every control was created outside the canvas and SetVisible() did nothing: the screen was empty.
+replace("""            root = panel.transform;
+            var rect = panel.AddComponent<RectTransform>();
+""", """            var rect = panel.AddComponent<RectTransform>();
+            root = panel.transform;
+""", "panel root")
+# the screen was never visible, so its overlaps and English captions were never seen either
+for old, new in [
+    ('"GLIKA // COLLECTION"', '"ПРИЗЫВ И ГЕРОИ"'),
+    ('new Vector2(.51f,.94f), new Vector2(.13f,.08f)', 'new Vector2(.49f,.90f), new Vector2(.12f,.08f)'),
+    ('"RARITY", new Vector2', '"РЕДКОСТЬ", new Vector2'), ('"CLASS", new Vector2', '"КЛАСС", new Vector2'),
+    ('"SORT", new Vector2', '"ПОРЯДОК", new Vector2'), ('"FAVORITES", new Vector2', '"ИЗБРАННЫЕ", new Vector2'),
+    ('"NEW", new Vector2', '"НОВЫЕ", new Vector2'), ('"DUPLICATES", new Vector2', '"ПОВТОРЫ", new Vector2'),
+    ('"RESET", new Vector2', '"СБРОС", new Vector2'), ('"CLOSE", new Vector2', '"ЗАКРЫТЬ", new Vector2'),
+    ('new Vector2(.58f,.48f); previewRect.anchorMax = new Vector2(.96f,.80f)', 'new Vector2(.58f,.58f); previewRect.anchorMax = new Vector2(.96f,.81f)'),
+    ('new Vector2(.53f,.22f), new Vector2(.43f,.25f), 18, TextAnchor.UpperLeft);', 'new Vector2(.53f,.29f), new Vector2(.44f,.28f), 17, TextAnchor.UpperLeft);\n            detailText.resizeTextForBestFit = true; detailText.resizeTextMinSize = 10; detailText.resizeTextMaxSize = 17;\n            detailText.verticalOverflow = VerticalWrapMode.Truncate;'),
+    ('"ADD TO EMPTY SLOT", new Vector2(.74f,.20f), new Vector2(280,54)', '"В ОТРЯД", new Vector2(.64f,.235f), new Vector2(320,50)'),
+    ('"DESELECT / CLEAR SLOT", new Vector2(.74f,.32f), new Vector2(300,48)', '"СНЯТЬ ВЫБОР", new Vector2(.85f,.165f), new Vector2(320,50)'),
+    ('"FAVORITE / UNFAVORITE", new Vector2(.75f,.27f), new Vector2(300,48)', '"В ИЗБРАННОЕ", new Vector2(.64f,.165f), new Vector2(320,50)'),
+    ('"UPGRADE WITH SHARDS", new Vector2(.75f,.39f), new Vector2(300,48)', '"УЛУЧШИТЬ ЗА ОСКОЛКИ", new Vector2(.85f,.235f), new Vector2(320,50)'),
+    ('new Vector2(.57f+i*.085f,.10f)', 'new Vector2(.57f+i*.088f,.075f)'),
+    ('"SLOT "+(i+1)+": EMPTY", new Vector2', '"МЕСТО "+(i+1), new Vector2'),
+    ('string caption=member==null ? "SLOT "+(i+1)+": EMPTY" : "SLOT "+(i+1)+": "+', 'string caption=member==null ? "МЕСТО "+(i+1) : '),
+    ('shardsText.text = "SHARDS: " + ', 'shardsText.text = "ОСКОЛКИ: " + '),
+]:
+    replace(old, new, old)
+start = text.find('            filterText.text = "RARITY: "')
+end = text.find("            foreach(var row in rows)", start)
+if start < 0 or end < 0:
+    raise SystemExit("MenuArt: filter line not found")
+text = text[:start] + """            filterText.text = "Редкость: "+(rarityFilter==""?"все":rarityFilter)+"   Класс: "+(classFilter==""?"все":classFilter)+
+                (favoritesOnly?"   только избранные":"")+(newOnly?"   только новые":"")+(duplicatesOnly?"   только повторы":"");
+""" + text[end:]
+PANEL.write_text(text, encoding="utf-8")
 print("Installed menu backdrop and shop pictures.")

@@ -152,3 +152,4 @@ GitHub: `claude/review-fixes`
 - Creatures are now cut-out sprites (background removed with rembg) instead of framed square cards; enemies are mirrored. 13 battle pictures cut cleanly; the small old sheet crops and two golems have soft round edges.
 - Summoning was unreachable (scrolls never granted). Added ApplySummonAccess.py: starter and stage-clear scrolls, menu button, larger Russian summon buttons.
 - Added ApplyMenuArt.py + MenuArt/: temple backdrop in menu and battle, shop as five picture cards, battle log moved to the top left, Russian starter message. IGNIS and FROST recut with soft edges. Checked statically only.
+- Fixed the empty summon screen: CollectionRosterPanel kept the Transform destroyed by AddComponent<RectTransform>(), so its controls were created outside the canvas. Captions in Russian, overlapping controls moved apart. Checked statically only.
