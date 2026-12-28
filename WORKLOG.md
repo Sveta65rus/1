@@ -153,3 +153,4 @@ GitHub: `claude/review-fixes`
 - Summoning was unreachable (scrolls never granted). Added ApplySummonAccess.py: starter and stage-clear scrolls, menu button, larger Russian summon buttons.
 - Added ApplyMenuArt.py + MenuArt/: temple backdrop in menu and battle, shop as five picture cards, battle log moved to the top left, Russian starter message. IGNIS and FROST recut with soft edges. Checked statically only.
 - Fixed the empty summon screen: CollectionRosterPanel kept the Transform destroyed by AddComponent<RectTransform>(), so its controls were created outside the canvas. Captions in Russian, overlapping controls moved apart. Checked statically only.
+- Five painted arenas (by region and boss) replace the flat floor; camera 34->31; new cut-outs for Brann, Iven, Alden, Varka, Elowen. Checked statically only.

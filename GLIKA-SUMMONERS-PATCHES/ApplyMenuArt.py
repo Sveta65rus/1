@@ -13,8 +13,8 @@ BATTLE = ROOT / "Assets/_Project/Scripts/Battle/BattlePrototype.cs"
 target = ROOT / "Assets/_Project/Resources/Menu"
 target.mkdir(parents=True, exist_ok=True)
 pictures = sorted(ART.glob("*.jpg"))
-if len(pictures) != 6:
-    raise SystemExit(f"MenuArt: expected 6 pictures, found {len(pictures)}")
+if len(pictures) != 11:
+    raise SystemExit(f"MenuArt: expected 11 pictures, found {len(pictures)}")
 for picture in pictures:
     shutil.copyfile(picture, target / picture.name)
 
@@ -30,6 +30,7 @@ def replace(old, new, label):
 
 replace("        private void Update()\n        {\n", """        private Canvas backdropCanvas;
         private RawImage backdropImage;
+        private string backdropScene;
 
         // In the menu the picture covers the empty arena; in battle it sits behind it.
         private void UpdateBackdrop()
@@ -38,8 +39,6 @@ replace("        private void Update()\n        {\n", """        private Canvas 
             if (view == null) return;
             if (backdropCanvas == null)
             {
-                var art = Resources.Load<Texture2D>("Menu/backdrop");
-                if (art == null) return;
                 var holder = new GameObject("Backdrop");
                 backdropCanvas = holder.AddComponent<Canvas>();
                 backdropCanvas.renderMode = RenderMode.ScreenSpaceCamera;
@@ -47,15 +46,25 @@ replace("        private void Update()\n        {\n", """        private Canvas 
                 var picture = new GameObject("Picture", typeof(RectTransform));
                 picture.transform.SetParent(holder.transform, false);
                 backdropImage = picture.AddComponent<RawImage>();
-                backdropImage.texture = art;
                 backdropImage.raycastTarget = false;
                 var fit = picture.AddComponent<AspectRatioFitter>();
                 fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
                 fit.aspectRatio = 1846f / 852f;
             }
+            // the menu keeps the temple; every fight gets the arena of its region or of its boss
+            string scene = !battleStarted || currentStage == null ? "backdrop" :
+                currentStage.BossId == "CINDER_ALPHA" ? "arena_fire" :
+                currentStage.BossId == "MATRIX_SOVEREIGN" ? "arena_void" :
+                currentStage.ArenaId == "deepwood" ? "arena_deepwood" :
+                currentStage.ArenaId == "frozen_ruins" ? "arena_frozen" : "arena_emerald";
+            if (backdropScene != scene)
+            {
+                backdropScene = scene;
+                backdropImage.texture = Resources.Load<Texture2D>("Menu/" + scene);
+            }
             backdropCanvas.worldCamera = view;
             backdropCanvas.planeDistance = battleStarted ? 80f : 1f;
-            float light = battleStarted ? .6f : shopOpen || collectionOpen ? .35f : .75f;
+            float light = battleStarted ? .82f : shopOpen || collectionOpen ? .35f : .75f;
             backdropImage.color = new Color(light, light, light, 1f);
             if (logText != null) logText.gameObject.SetActive(!collectionOpen);
             if (stageInfoText != null && !battleStarted) stageInfoText.gameObject.SetActive(!shopOpen && !collectionOpen);
@@ -99,6 +108,19 @@ replace("new Vector2(.50f,.18f),new Vector2(240,54),ToggleShop", "new Vector2(.6
 
 replace('startupMessage = "STARTER REWARD: " + starter.DisplayName + " (" + starter.Rarity + ") JOINED YOUR COLLECTION.";',
         'startupMessage = "ПОДАРОК: " + starter.DisplayName + " теперь в вашей коллекции.";', "starter message")
+# the painted arena replaces the flat floor, lines and pillars; the rune pads stay to mark places
+replace("""            var root = new GameObject("Campaign Arena");
+            arenaRoot = root.transform;
+""", """            foreach (var piece in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+                if (!existingObjects.Contains(piece.gameObject.GetInstanceID()) &&
+                    piece.gameObject.name != "Summoner Rune" && piece.gameObject.name != "Corruption Rune")
+                    piece.enabled = false;
+
+            var root = new GameObject("Campaign Arena");
+            arenaRoot = root.transform;
+""", "flat arena")
+# tilted up a little so that the fighters stand on the painted floor
+replace("camera.transform.rotation=Quaternion.Euler(34,0,0);", "camera.transform.rotation=Quaternion.Euler(31,0,0);", "camera")
 BATTLE.write_text(text, encoding="utf-8")
 
 # --- summon screen ------------------------------------------------------------
