@@ -9,7 +9,8 @@ namespace Glika.Summoners
         GrantShield,
         ApplyBurn,
         Freeze,
-        Stun
+        Stun,
+        Cleanse
     }
 
     [CreateAssetMenu(menuName = "GLIKA/Summoners/Skill", fileName = "Skill_")]
