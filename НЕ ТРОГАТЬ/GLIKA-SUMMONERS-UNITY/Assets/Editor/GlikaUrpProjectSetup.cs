@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -91,7 +92,7 @@ namespace Glika.Summoners.Editor
 
             PlayerSettings.productName = "GLIKA: SUMMONERS";
             PlayerSettings.companyName = "GLIKA";
-            PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.glika.summoners");
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.glika.summoners");
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         }
 
