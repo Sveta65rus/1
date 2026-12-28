@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Put the owner's creature pictures (Art/*.jpg) into the disposable Unity copy.
+"""Put the owner's creature pictures (Art/*.png) into the disposable Unity copy.
 
 Battle: a creature with a picture stands as a framed card facing the camera instead of
 the procedural mesh. Bestiary: the picture is shown in the preview and in the list.
@@ -30,7 +30,7 @@ def between(text, start, end, new, label):
     return text[:a] + new + text[b:]
 
 
-pictures = sorted(ART.glob("*.jpg"))
+pictures = sorted(ART.glob("*.png"))
 if not pictures:
     raise SystemExit("CreatureArt: no pictures found")
 target = ROOT / "Assets/_Project/Resources/Creatures"
@@ -43,49 +43,24 @@ factory = FACTORY.read_text(encoding="utf-8")
 factory = replace(factory, """            var dark = Color.Lerp(accent""", """            var art = Resources.Load<Texture2D>("Creatures/" + id);
             if (art != null)
             {
-                Standee(root.transform, art, accent);
+                Standee(root.transform, art, enemy);
                 root.transform.localScale = Vector3.one * (boss ? 1.72f : 1.52f);
                 root.AddComponent<GuardianProceduralAnimator>().Initialize(id);
                 return root;
             }
             var dark = Color.Lerp(accent""", "standee branch")
-factory = replace(factory, "        private static void Limb(", """        private static Mesh cardMesh;
-
-        private static void Standee(Transform root, Texture2D art, Color accent)
+factory = replace(factory, "        private static void Limb(", """        private static void Standee(Transform root, Texture2D art, bool enemy)
         {
-            if (cardMesh == null)
-            {
-                cardMesh = new Mesh { name = "GLIKA_Card" };
-                cardMesh.vertices = new[] { new Vector3(-.5f,-.5f,0), new Vector3(-.5f,.5f,0), new Vector3(.5f,.5f,0), new Vector3(.5f,-.5f,0) };
-                cardMesh.uv = new[] { new Vector2(0,0), new Vector2(0,1), new Vector2(1,1), new Vector2(1,0) };
-                cardMesh.triangles = new[] { 0,1,2, 0,2,3 };
-                cardMesh.RecalculateNormals();
-                cardMesh.RecalculateBounds();
-            }
-            var pivot = new GameObject("Art").transform;
-            pivot.SetParent(root, false);
-            pivot.localPosition = new Vector3(0, .62f, 0);
-            pivot.gameObject.AddComponent<GuardianBillboard>();
-            Card(pivot, "Frame", null, accent, 1.12f, .01f);
-            Card(pivot, "Picture", art, Color.white, 1.04f, 0f);
-        }
-
-        private static void Card(Transform parent, string name, Texture2D texture, Color color, float size, float depth)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = new Vector3(0, 0, depth);
-            go.transform.localScale = new Vector3(size, size, 1f);
-            go.AddComponent<MeshFilter>().sharedMesh = cardMesh;
-            var renderer = go.AddComponent<MeshRenderer>();
-            var material = Resources.Load<Material>("GLIKA_RuntimeUnlit");
-            if (material == null) { Debug.LogError("[GLIKA] GLIKA_RuntimeUnlit is missing."); renderer.enabled = false; return; }
-            renderer.sharedMaterial = material;
-            var block = new MaterialPropertyBlock();
-            block.SetColor("_BaseColor", color);
-            block.SetColor("_Color", color);
-            if (texture != null) { block.SetTexture("_BaseMap", texture); block.SetTexture("_MainTex", texture); }
-            renderer.SetPropertyBlock(block);
+            var go = new GameObject("Art");
+            go.transform.SetParent(root, false);
+            go.transform.localPosition = new Vector3(0, .62f, 0);
+            var renderer = go.AddComponent<SpriteRenderer>();
+            // one world unit per 1.35 local units, whatever size the imported texture has
+            renderer.sprite = Sprite.Create(art, new Rect(0, 0, art.width, art.height), new Vector2(.5f, .5f), art.width / 1.35f);
+            var material = Resources.Load<Material>("GLIKA_Sprite");
+            if (material != null) renderer.sharedMaterial = material;
+            renderer.flipX = enemy;   // the art looks to the right; enemies must face the player
+            go.AddComponent<GuardianBillboard>();
         }
 
         private static void Limb(""", "standee methods")
@@ -130,6 +105,13 @@ battle = replace(battle, "        private void BuildCamera()", """        privat
 
         private void BuildCamera()""", "lane helper")
 BATTLE.write_text(battle, encoding="utf-8")
+
+# --- cut-out sprites need their shader in the player build --------------------
+setup = ROOT / "Assets/Editor/GlikaRuntimeShaderSetup.cs"
+text = setup.read_text(encoding="utf-8")
+anchor = 'EnsureMaterial("GLIKA_RuntimeUnlit", "Universal Render Pipeline/Unlit", false);'
+text = replace(text, anchor, anchor + '\n            EnsureMaterial("GLIKA_Sprite", "Sprites/Default", false);', "sprite material")
+setup.write_text(text, encoding="utf-8")
 
 # --- bestiary ---------------------------------------------------------------
 panel = PANEL.read_text(encoding="utf-8")
