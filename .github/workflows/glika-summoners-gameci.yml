@@ -121,6 +121,81 @@ jobs:
       - name: Validate fighter-to-battle handoff
         run: python "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
 
+  compile-unity:
+    if: ${{ github.ref == 'refs/heads/claude/review-fixes' }}
+    name: Unity C# compile — no player build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    needs: validate
+    env:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Prepare disposable Unity project copy
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          SOURCE="НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY"
+          DEST="$GITHUB_WORKSPACE/GLIKA-SUMMONERS-UNITY"
+          test -d "$SOURCE"
+          test ! -e "$DEST"
+          printf '\n/GLIKA-SUMMONERS-UNITY\n' >> .git/info/exclude
+          mkdir -p "$DEST"
+          cp -a "$SOURCE/." "$DEST/"
+          test -f "$DEST/ProjectSettings/ProjectVersion.txt"
+
+      - name: Apply runtime patches to disposable copy
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py
+          python GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py
+          python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: GLIKA-SUMMONERS-UNITY/Library
+          key: Library-Compile-${{ hashFiles('НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY/Assets/**', 'НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY/Packages/**', 'НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY/ProjectSettings/**') }}
+          restore-keys: |
+            Library-Compile-
+            Library-Android-
+
+      - name: Verify Unity license secrets
+        shell: bash
+        run: |
+          if [[ -z "$UNITY_LICENSE" || -z "$UNITY_EMAIL" || -z "$UNITY_PASSWORD" ]]; then
+            echo "::error::Unity license/account secrets are required for the compile-only check."
+            exit 1
+          fi
+
+      - name: Compile C# scripts in Unity Editor (no APK/player build)
+        shell: bash
+        timeout-minutes: 45
+        run: |
+          set -Eeuo pipefail
+          docker run --rm \
+            -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -v "$GITHUB_WORKSPACE/GLIKA-SUMMONERS-UNITY:/project" \
+            "$UNITY_BUILDER_IMAGE" \
+            bash -lc 'unity-editor -batchmode -nographics -quit -projectPath /project -logFile /project/UnityCompile.log'
+          test -f GLIKA-SUMMONERS-UNITY/UnityCompile.log
+          if grep -E 'error CS[0-9]+|Scripts have compiler errors' GLIKA-SUMMONERS-UNITY/UnityCompile.log; then
+            echo "::error::Unity C# compilation reported errors."
+            exit 1
+          fi
+          echo "PASS: Unity Editor imported the project and compiled scripts. No player or APK was built."
+
   build-android:
     if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]') }}
     name: Android ARM64 APK — Unity 6.3
