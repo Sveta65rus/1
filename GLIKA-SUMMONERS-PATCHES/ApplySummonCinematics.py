@@ -8,7 +8,7 @@ PANEL_TARGET = ROOT / "Assets/_Project/Scripts/Summoning/CollectionRosterPanel.c
 OUT = ROOT / "Assets/_Project/Scripts/Summoning/GlikaSummonCinematicOverlay.cs"
 
 panel = PANEL_SOURCE.read_text(encoding="utf-8")
-call = "            SummonCinematicOverlay.Play(root, result);"
+call = "            GlikaSummonCinematicOverlay.Play(root, result);"
 if call not in panel:
     needle = "            selectedInstanceId = null;"
     if panel.count(needle) != 2:
