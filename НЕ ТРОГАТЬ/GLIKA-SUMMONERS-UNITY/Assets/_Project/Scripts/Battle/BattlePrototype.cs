@@ -424,9 +424,21 @@ namespace Glika.Summoners
 
         private void BuildCamera()
         {
-            var go=Camera.main!=null?Camera.main.gameObject:new GameObject("Main Camera");
-            go.tag="MainCamera";
-            var camera=go.GetComponent<Camera>()??go.AddComponent<Camera>();
+            Camera mainCamera = Camera.main;
+            GameObject go = mainCamera != null ? mainCamera.gameObject : GameObject.Find("Main Camera");
+            if (go == null) go = new GameObject("Main Camera");
+            go.tag = "MainCamera";
+
+            // UnityEngine.Object overloads == for destroyed/missing native components.
+            // The C# ?? operator does not use that Unity null semantics.
+            Camera camera = go.GetComponent<Camera>();
+            if (camera == null) camera = go.AddComponent<Camera>();
+            if (camera == null)
+            {
+                Debug.LogError("[GLIKA] Could not create the Main Camera component.");
+                return;
+            }
+
             camera.transform.position=new Vector3(0,12.5f,-15.5f);
             camera.transform.rotation=Quaternion.Euler(38,0,0);
             camera.fieldOfView=46;
