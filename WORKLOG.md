@@ -93,3 +93,11 @@ GitHub: `claude/review-fixes`
 - Generated combat dispatch now blocks reuse while the active combatant cooldown is positive and logs remaining turns.
 - Per-instance star multiplier is already present in this branch's roster handoff and scales HP, Attack, and Defense before CreatureSpec creation.
 - Static source checks only. Unity C# compilation, in-editor UI, combat runtime, Android build, and device testing remain unverified. No APK built; main untouched.
+
+
+## 2026-12-28 — AbilityDefinition integration audit
+- Inspected the battle generator, draft creature catalog, collection service, collection UI, and existing skill-effect audit.
+- Confirmed the current collection combat handoff passes catalog Signature Skill scalar fields; it does not pass CreatureDefinition.Abilities or CreatureDefinition.Passive into the generated combatant.
+- Confirmed the mirrored 30-creature catalog is explicitly marked prototype-data-draft-not-integrated and has signatureSkill data but no abilities[] / EffectEntry[] data.
+- The current mirror does not contain the protected Unity source files required to implement and compile the generic AbilityDefinition executor. Added Battle/ABILITY_DEFINITION_HANDOFF.md to document the exact blocker and safe implementation sequence.
+- No speculative C# executor was added. Unity compilation, effect runtime tests, passive triggers, UI cooldown display, Android build and device tests remain unverified. No APK built; main untouched.
