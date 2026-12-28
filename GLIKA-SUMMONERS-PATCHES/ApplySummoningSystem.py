@@ -255,6 +255,8 @@ namespace Glika.Summoners
         }
 
 
+        private static bool IsSupportedSummonScroll(string id) { return id == "BASIC" || id == "RARE" || id == "LEGENDARY"; }
+
         private static SummonResult BuildResult(SummonCreatureRecord selected, string scrollId, int roll, int poolSize)
         {
             return new SummonResult
