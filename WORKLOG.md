@@ -70,3 +70,12 @@ GitHub: `claude/review-fixes`
 - Synced squad fallback guard and StartRound safety injection to GitHub parallel-1/parallel-2 and GitLab UI/battle/progression. Synced the matching generic-scroll validator to GitHub parallel branches.
 - GitLab pipelines 3254312935/3254312990/3254313064 passed before the latest safety guard. Fresh post-guard pipelines 3254324496/3254324557/3254324635 are pending at the time of this entry.
 - Next APK candidate is now authorized: run full Unity 6.3 Android ARM64 build. Do not mark complete unless APK artifact upload and download/verification succeed.
+
+
+## 2026-12-28 — Android build #627 diagnosis and correction
+- Unity license validation succeeded; the failure was C# compilation, not licensing or runner capacity.
+- Root cause: `GlikaSummonCinematicOverlay.cs` referenced `UnityEngine.AudioModule` types (`AudioSource`, `AudioClip`) while the project does not enable the built-in Audio module.
+- Corrected `GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py`: removed optional synthesized portal audio and retained the visual rarity-aware summon reveal, avoiding a new package/module dependency.
+- Synchronized the corrected cinematic patch into all six active branches: `claude/review-fixes`, `feature/summoners-parallel-1`, `feature/summoners-parallel-2`, `feature/summoners-ui`, `feature/summoners-battle`, `feature/summoners-progression`.
+- Run #627 (`52234135705`) failed during Unity script compilation; no APK artifact was produced. Diagnostic artifact `GLIKA-SUMMONERS-Android-Diagnostics` was uploaded (artifact ID `18024319688`).
+- Next: rerun static validation and Unity Android build with this correction; then continue whole-squad validity guard and combat skill tests.
