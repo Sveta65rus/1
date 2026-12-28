@@ -375,15 +375,26 @@ namespace Glika.Summoners
             {
                 if (creature == null || creature.id != creatureId || creature.signatureSkill == null) continue;
                 skillName=creature.signatureSkill.name ?? string.Empty;
-                effect=creature.signatureSkill.effect ?? "Damage";
+                effect=creature.signatureSkill.effect ?? string.Empty;
                 power=creature.signatureSkill.power;
-                cooldown=Math.Max(1,creature.signatureSkill.cooldownTurns);
-                targetRule=creature.signatureSkill.targetRule ?? "EnemySingle";
-                duration=Math.Max(0,creature.signatureSkill.durationTurns);
-                secondaryPower=Math.Max(0,creature.signatureSkill.secondaryPower);
+                cooldown=creature.signatureSkill.cooldownTurns;
+                targetRule=creature.signatureSkill.targetRule ?? string.Empty;
+                duration=creature.signatureSkill.durationTurns;
+                secondaryPower=creature.signatureSkill.secondaryPower;
                 chainToNextEnemy=creature.signatureSkill.chainToNextEnemy;
-                chainDamageRatio=Mathf.Clamp01(creature.signatureSkill.chainDamageRatio);
-                return !string.IsNullOrEmpty(skillName);
+                chainDamageRatio=creature.signatureSkill.chainDamageRatio;
+                bool validEffect =
+                    (effect=="Damage" && targetRule=="EnemySingle") ||
+                    (effect=="Heal" && targetRule=="AllyLowestHpRatio") ||
+                    ((effect=="Shield" || effect=="Buff") && targetRule=="SelfOrAlly") ||
+                    ((effect=="ApplyBurn" || effect=="Freeze" || effect=="Stun") && targetRule=="EnemySingle");
+                bool validNumbers = !float.IsNaN(power) && !float.IsInfinity(power) && power>0f &&
+                    cooldown>=1 && duration>=0 && secondaryPower>=0 &&
+                    !float.IsNaN(chainDamageRatio) && !float.IsInfinity(chainDamageRatio) &&
+                    chainDamageRatio>=0f && chainDamageRatio<=1f;
+                bool validDuration = ((effect!="ApplyBurn" && effect!="Freeze" && effect!="Stun") || duration>=1) &&
+                    (effect!="ApplyBurn" || secondaryPower>=1);
+                return !string.IsNullOrEmpty(skillName) && validEffect && validNumbers && validDuration;
             }
             return false;
         }
@@ -540,7 +551,7 @@ battle = battle.replace(
     "Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),CreatureId=spec.CreatureId,InstanceId=spec.InstanceId,SkillName=spec.SkillName,SkillEffect=spec.SkillEffect,SkillPower=spec.SkillPower,SkillCooldownTurns=spec.SkillCooldownTurns,SkillDurationTurns=spec.SkillDurationTurns,SkillSecondaryPower=spec.SkillSecondaryPower,SkillChainToNextEnemy=spec.SkillChainToNextEnemy,SkillChainDamageRatio=spec.SkillChainDamageRatio,SkillTargetRule=spec.SkillTargetRule,SignatureSkill=ally && spec.Definition != null ? spec.Definition.SignatureSkill : null,IsAlly=ally,IsBoss=isBoss,Lane=lane};", 1)
 battle = battle.replace(
     "else if(action==\"skill\")\n            {",
-    "else if(action==\"skill\" && !string.IsNullOrEmpty(active.SkillEffect))\n            {\n                if (!ApplyCatalogSignatureSkill(active, target)) { RefreshHud(); return; }\n                active.Cooldown=Mathf.Max(1,active.SkillCooldownTurns);\n            }\n            else if(action==\"skill\")\n            {", 1)
+    "else if(action==\"skill\" && !string.IsNullOrEmpty(active.SkillEffect))\n            {\n                if(active.Cooldown>0)\n                {\n                    WriteLog(active.SkillName+\" — COOLDOWN: \"+active.Cooldown+\".\");\n                    RefreshHud();\n                    return;\n                }\n                if (!ApplyCatalogSignatureSkill(active, target)) { RefreshHud(); return; }\n                active.Cooldown=Mathf.Max(1,active.SkillCooldownTurns);\n            }\n            else if(action==\"skill\")\n            {", 1)
 select_enemy_block = """        public void SelectEnemy(int lane)
         {
             if(!battleStarted||battleOver||paused||enemyTurnPending||active==null||!active.IsAlly)return;
