@@ -47,3 +47,16 @@ GitHub: `claude/review-fixes`
 - Run 602 (52231105754): repeated the same failure because the earlier journal commit started against the old patch revision; superseded by run 603.
 - Run 603 (52231136943), commit `3a599e658133c4ec04a17a8a744e637cd0d0dd90`: **success**. Runtime patch sequence, generated C# syntax parse, Unity project validation, summon/catalog validation and fighter-to-battle handoff all passed. APK job was skipped because this commit did not carry the `[build-apk]` trigger.
 - Procedural mesh replacement is now statically validated; Unity Editor compilation and device rendering remain unverified. Next check is an actual Unity Android build to catch compiler/import/material/runtime integration issues.
+
+
+## 2026-12-28 — battle skill validation and six-branch synchronization
+- User explicitly authorized necessary Unity source changes and the next APK build; do not request or merge into `main`. Keep six working branches active.
+- GitHub `claude/review-fixes`: run 604 (52231196513) passed static validation but Android build stopped before Unity compilation because GameCI semantic versioning detected a dirty worktree. Root cause: `ApplySummonCinematics.py` wrote its insertion into the tracked patch UI file instead of the disposable Unity copy. Corrected the patch to modify only `GLIKA-SUMMONERS-UNITY/Assets/_Project/Scripts/Summoning/CollectionRosterPanel.cs`.
+- Run 605 (52232871997) exposed that the runtime panel is installed under `Scripts/Summoning`, not `Scripts/UI`; corrected the target path.
+- Run 606 (52232944291): static validation success, but Android job skipped because this commit did not include `[build-apk]`. No APK produced.
+- Added catalog skill target-rule enforcement in `ApplySummoningSystem.py`: Heal must use `AllyLowestHpRatio`; Shield/Buff must use `SelfOrAlly`; Damage/ApplyBurn/Freeze/Stun must use `EnemySingle`. Unsupported combinations now fail visibly instead of silently selecting an arbitrary target. Added floating feedback and impact visuals for Shield and Buff.
+- Run 607 (52233431268): all static project, generated C# syntax, Unity project, summon catalog and fighter handoff checks passed; Android job skipped (no `[build-apk]` marker). No APK produced.
+- Synced the focused skill target-rule changes to GitHub `feature/summoners-parallel-1`, `feature/summoners-parallel-2` and GitLab `feature/summoners-ui`, `feature/summoners-battle`, `feature/summoners-progression` without replacing their branch-specific modules.
+- GitLab validation pipelines created: UI 3254312935, battle 3254312990, progression 3254313064; statuses were created/queued at journal update, poll before claiming results.
+- Next: verify all three GitLab pipeline results; continue battle execution tests (damage, healing, shield, buff, burn, freeze, stun, cooldown, invalid target and turn handoff); audit InstanceId squad-to-combatant transfer and per-instance stats/health; only then trigger a new Android ARM64 build with `[build-apk]` and preserve the verified APK artifact.
+- Unity source and protected source folder remain untouched so far; current Unity changes are applied to disposable CI copies. User has now explicitly allowed direct Unity changes if needed, but `main` remains prohibited.
