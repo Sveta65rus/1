@@ -408,8 +408,8 @@ def main() -> int:
             "ToggleFavorites", "ToggleNew", "ToggleDuplicates", "AddSelected",
             "OnSquadSlot", "FAVORITE / UNFAVORITE", "DESELECT / CLEAR SLOT",
             "BASIC", "RARE", "LEGEND", "SummonBasic", "SummonRare", "SummonLegendary",
-            "SummonWithScroll", "TryClaimScrollReward", "BASIC_SUMMON_SCROLL", "RARE_SUMMON_SCROLL",
-            "LEGENDARY_SUMMON_SCROLL", "НОВОЕ СУЩЕСТВО!", "basicSummonButton.interactable",
+            "SummonWithScroll", "TryClaimScrollReward", 'scrollId + "_SUMMON_SCROLL"', "BASIC_SUMMON_SCROLL",
+            "НОВОЕ СУЩЕСТВО!", "basicSummonButton.interactable",
             "rareSummonButton.interactable", "legendarySummonButton.interactable"
         ):
             require(required in ui_source, f"Collection UI is missing {required}")
