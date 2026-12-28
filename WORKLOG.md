@@ -94,3 +94,8 @@
 - Cleanse selects the currently selected living ally when one is selected; otherwise it cleanses the caster. It removes Burn, Stun, and Freeze, but does not remove Shield or positive state. If there is nothing to cleanse, the skill returns false and does not spend the cooldown or turn.
 - Corrected control-effect combat log text: Freeze/Stun now report the configured applied duration (singular/plural), rather than always claiming one turn.
 - Changes committed to this branch's tracked Unity source. Latest push CI for the resulting head commit passed static validation; Windows Player and Android APK jobs remain skipped by workflow configuration. No Unity Editor compile or live battle test has been performed. No APK; main untouched.
+
+
+## 2026-12-28 — synced Unity compiler corrections
+- Synced the verified source-patch fixes from claude/review-fixes: HashSet import, supported scroll guard, summon cinematic class-name alignment, and GameObject transform access corrections.
+- Static validation must be rerun on this branch. No Unity compile or APK result is claimed here; main untouched.
