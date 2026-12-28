@@ -42,3 +42,8 @@ GitHub: `claude/review-fixes`
 - Run 600 was cancelled by the subsequent commit. Run 601 (52231072885) validates the corrected patch; status pending at log update.
 - This is procedural low-poly mesh geometry and transform-rig animation, not imported artist-authored skinned meshes or motion-capture clips. Do not describe it as such.
 - Next: inspect run 601 logs; fix every failing check; then run Unity Editor batch compile/play-mode or Android build only when explicitly authorized. Inspect runtime scale, mesh winding, material color property behavior, enemy facing, hit areas and mobile performance.
+
+- Run 601 (52231072885): failed because the strike-hook patch anchor did not match the upstream `ApplyRuntimeFixes.py` version; changed the insertion to a unique `Vector3 start = attacker.localPosition;` anchor.
+- Run 602 (52231105754): repeated the same failure because the earlier journal commit started against the old patch revision; superseded by run 603.
+- Run 603 (52231136943), commit `3a599e658133c4ec04a17a8a744e637cd0d0dd90`: **success**. Runtime patch sequence, generated C# syntax parse, Unity project validation, summon/catalog validation and fighter-to-battle handoff all passed. APK job was skipped because this commit did not carry the `[build-apk]` trigger.
+- Procedural mesh replacement is now statically validated; Unity Editor compilation and device rendering remain unverified. Next check is an actual Unity Android build to catch compiler/import/material/runtime integration issues.
