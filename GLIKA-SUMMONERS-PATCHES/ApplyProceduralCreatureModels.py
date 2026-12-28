@@ -102,7 +102,9 @@ namespace Glika.Summoners
                 Part(root.transform,"BossCrown_R",hornMesh,new Vector3(.30f,1.78f,.02f),new Vector3(.14f,.44f,.14f),accent,2,new Vector3(0,0,22),true);
                 Part(root.transform,"BossCore",crystalMesh,new Vector3(0,.55f,-.67f),new Vector3(.27f,.27f,.14f),glow,2,Vector3.zero,true);
             }
-            if(enemy) root.transform.localRotation=Quaternion.Euler(0,180,0);
+            // Face opposing teams toward one another across the battlefield.
+            root.transform.localScale = Vector3.one * (boss ? 1.72f : 1.52f);
+            root.transform.localRotation = Quaternion.Euler(0, enemy ? -90f : 90f, 0);
             root.AddComponent<GuardianProceduralAnimator>().Initialize(id);
             return root;
         }
