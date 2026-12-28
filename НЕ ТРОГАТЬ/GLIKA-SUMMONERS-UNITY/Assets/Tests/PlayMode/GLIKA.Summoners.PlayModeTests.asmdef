@@ -2,7 +2,7 @@
   "name": "GLIKA.Summoners.PlayModeTests",
   "rootNamespace": "Glika.Summoners.Tests",
   "references": [],
-  "includePlatforms": ["Editor"],
+  "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
   "overrideReferences": false,
