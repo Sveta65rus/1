@@ -49,3 +49,10 @@
 - GitHub Actions run #627 failed at Unity C# compilation for the missing Audio module; no APK was produced. Diagnostic artifact ID: `18024319688`.
 - Corrected Android build rerun is queued on `claude/review-fixes` as run #639 (`52241230259`).
 - `main` remains untouched. Next: verify run #639, then address whole-squad validation and battle ability execution checks.
+
+
+## 2026-12-28 — signature skill validation and cooldown enforcement
+- `TryGetCreatureSkillData` now rejects unknown effect/target pairs, invalid power/cooldown/duration/secondary damage, invalid chain ratio, and missing burn/control duration data.
+- Generated combat skill dispatch blocks use while cooldown remains and reports remaining turns; cooldown comes from the creature's catalog skill after a successful cast.
+- Per-instance star stat multiplier is present in this branch's combat roster generation and scales HP/Attack/Defense; verified source uses `instanceId` as its lookup key.
+- Static source review only. Unity compilation, in-game HUD rendering, runtime skill behavior, Android build, and device testing are not confirmed. No APK built; `main` untouched.
