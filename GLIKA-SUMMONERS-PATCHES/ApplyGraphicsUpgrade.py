@@ -440,8 +440,8 @@ swap(battle, "        private void BuildCombatants()\n", '''        private stat
 ''')
 print("Applied menu and summoning.")
 
-// ---- Safety corrections for the latest user-provided implementation ----
-// URP must be activated by ApplyPinkFix before graphics assets are configured.
+# ---- Safety corrections for the latest user-provided implementation ----
+# URP must be activated by ApplyPinkFix before graphics assets are configured.
 {
     const build = assets / "Editor/GlikaAndroidBuild.cs";
     let source = build.read_text(encoding="utf-8");
@@ -453,17 +453,16 @@ print("Applied menu and summoning.")
     build.write_text(source, encoding="utf-8");
 }
 
-// Preserve the saved health ratio and apply summon stars by stable CreatureId,
-// not by a display name that may be localized.
+# Preserve the saved health ratio and apply summon stars by stable CreatureId.
 swap(battle, '''            float bonus = GlikaHeroes.Bonus(unit.Name);
             unit.MaxHp = Mathf.RoundToInt(unit.MaxHp * bonus);
             unit.Hp = unit.MaxHp;''',
      '''            float healthRatio = unit.MaxHp > 0 ? (float)unit.Hp / unit.MaxHp : 1f;
             float bonus = GlikaHeroes.Bonus(unit.CreatureId);
             unit.MaxHp = Mathf.RoundToInt(unit.MaxHp * bonus);
-            unit.Hp = Mathf.Clamp(Mathf.RoundToInt(unit.MaxHp * healthRatio), 1, unit.MaxHp);''');
+            unit.Hp = Mathf.Clamp(Mathf.RoundToInt(unit.MaxHp * healthRatio), 1, unit.MaxHp);''')
 
-// Guard UI style application against missing references and duplicate shadows.
+# Guard UI style application against missing references and duplicate shadows.
 {
     const path = assets / "_Project/Scripts/UI/GlikaButtonStyle.cs";
     let source = path.read_text(encoding="utf-8");
@@ -474,6 +473,21 @@ swap(battle, '''            float bonus = GlikaHeroes.Bonus(unit.Name);
     source = source.replace(
         "            label.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(2f, -2f);",
         "            var shadow = label.GetComponent<Shadow>();\n            if (shadow == null) shadow = label.gameObject.AddComponent<Shadow>();\n            shadow.effectDistance = new Vector2(2f, -2f);"
+    );
+    path.write_text(source, encoding="utf-8");
+}
+
+# Fail early with a useful message when a required URP asset is absent.
+{
+    const path = assets / "Editor/GlikaGraphicsSetup.cs";
+    let source = path.read_text(encoding="utf-8");
+    source = source.replace(
+        "            var pipeline = (UniversalRenderPipelineAsset)GraphicsSettings.defaultRenderPipeline;",
+        "            var pipeline = GraphicsSettings.defaultRenderPipeline as UniversalRenderPipelineAsset;\n            if (pipeline == null) throw new System.InvalidOperationException(\"URP pipeline is not initialized.\");"
+    );
+    source = source.replace(
+        "            renderer.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(\n                \"Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset\");",
+        "            if (renderer == null) throw new System.InvalidOperationException(\"GLIKA Universal Renderer asset is missing.\");\n            var postData = AssetDatabase.LoadAssetAtPath<PostProcessData>(\n                \"Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset\");\n            if (postData == null) throw new System.InvalidOperationException(\"URP PostProcessData asset is missing.\");\n            renderer.postProcessData = postData;"
     );
     path.write_text(source, encoding="utf-8");
 }
