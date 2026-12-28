@@ -123,20 +123,25 @@ if "EnsureExtendedRosterAssets" not in text:
     text = text.replace(marker2, insert + marker2, 1)
     factory.write_text(text, encoding="utf-8")
 
-# Add a distinct catalog/collection renderer and switch the codex to all 25 entries.
+# Replace the current codex renderer with a catalog-driven collection view.
 battle = root / "_Project/Scripts/Battle/BattlePrototype.cs"
 text = battle.read_text(encoding="utf-8")
-old = '''            var lines = new List<string> { "GLIKA GUARDIAN CODEX", "YOUR SUMMONED TEAM  //  LEVELS • STATS • EQUIPMENT", "" };
-            foreach (var spec in PlayerRoster)
-            {'''
-new = '''            var lines = new List<string> { "GLIKA: КОЛЛЕКЦИЯ БОЙЦОВ", "ОТКРЫТО: " +
-                Resources.LoadAll<CreatureDefinition>("GLIKA/Creatures").Count(x => x != null && GlikaHeroes.Owned(x.CreatureId)) +
-                " / " + Resources.LoadAll<CreatureDefinition>("GLIKA/Creatures").Length,
-                "КЛАССЫ • ФРАКЦИИ • РЕДКОСТЬ • СТИХИИ", "" };
+method_start = text.index("        private void RefreshCollection()")
+method_end = text.index("        private void ToggleShop()", method_start)
+method = r'''        private void RefreshCollection()
+        {
+            if (collectionText == null) return;
             var catalog = Resources.LoadAll<CreatureDefinition>("GLIKA/Creatures")
                 .Where(x => x != null && !string.IsNullOrEmpty(x.CreatureId))
                 .OrderBy(x => GlikaHeroes.Owned(x.CreatureId) ? 0 : 1)
-                .ThenBy(x => x.Rarity).ThenBy(x => x.DisplayName, StringComparer.Ordinal);
+                .ThenBy(x => x.Rarity).ThenBy(x => x.DisplayName, StringComparer.Ordinal)
+                .ToArray();
+            int opened = catalog.Count(x => GlikaHeroes.Owned(x.CreatureId));
+            var lines = new List<string> {
+                "GLIKA: КОЛЛЕКЦИЯ БОЙЦОВ",
+                "ОТКРЫТО: " + opened + " / " + catalog.Length,
+                "КЛАСС • ФРАКЦИЯ • СТИХИЯ • РЕДКОСТЬ", ""
+            };
             foreach (var creature in catalog)
             {
                 if (!GlikaHeroes.Owned(creature.CreatureId))
@@ -164,22 +169,20 @@ new = '''            var lines = new List<string> { "GLIKA: КОЛЛЕКЦИЯ �
                     "Умение: " + creature.SignatureSkill.DisplayName + " — " + creature.SignatureSkill.Description);
                 lines.Add("");
             }
-            foreach (var spec in PlayerRoster)
-            {'''
-assert text.count(old) == 1, "Collection rendering insertion point changed"
-# Remove the old five-fighter loop body by replacing its exact block up to achievements.
-start = text.index("            foreach (var spec in PlayerRoster)\n            {", text.index("private void RefreshCollection"))
-end = text.index('            lines.Add("ACHIEVEMENTS', start)
-text = text[:start] + text[end:]
-text = text.replace(old, new, 1)
-# Keep collection count and catalog display tied to the same runtime Resources catalog.
-battle.write_text(text, encoding="utf-8")
+            lines.Add("ACHIEVEMENTS  //  MATRIX LEGACY");
+            foreach (var achievement in AchievementCatalog.All)
+                lines.Add((AchievementCatalog.IsUnlocked(achievement.Id) ? "[UNLOCKED] " : "[LOCKED] ") +
+                          achievement.Title + " — " + achievement.Description);
+            collectionText.text = string.Join("\n", lines);
+        }
 
-# Make the combat squad data-driven: up to five owned heroes, preserving legacy fallback.
-text = battle.read_text(encoding="utf-8")
+'''
+text = text[:method_start] + method + text[method_end:]
+
+# Make combat use the selected owned roster rather than a fixed five-person array.
 start = text.index("            bool completeStarterDefinitions = PlayerRoster.All", text.index("private void BuildCombatants"))
 end = text.index("\n            string[] enemyIds", start)
-replacement = '''            var ownedIds = GlikaHeroes.Ids.Where(id => GlikaHeroes.Owned(id) && byId.ContainsKey(id)).Take(5).ToArray();
+replacement = r'''            var ownedIds = GlikaHeroes.Ids.Where(id => GlikaHeroes.Owned(id) && byId.ContainsKey(id)).Take(5).ToArray();
             if (ownedIds.Length > 0)
             {
                 for (int i = 0; i < ownedIds.Length; i++)
@@ -207,17 +210,5 @@ replacement = '''            var ownedIds = GlikaHeroes.Ids.Where(id => GlikaHer
 '''
 text = text[:start] + replacement + text[end:]
 battle.write_text(text, encoding="utf-8")
-
-# Expand the summon pool to match the authored 25-entry catalog.
-menu = root / "_Project/Scripts/UI/GlikaMenu.cs"
-text = menu.read_text(encoding="utf-8")
-old_ids = 'public static readonly string[] Ids = { "IGNIS", "SHIP", "BRUM", "FROST", "VOLT" };'
-new_ids = 'public static readonly string[] Ids = { "IGNIS", "SHIP", "BRUM", "FROST", "VOLT", "CINDER", "MOSS", "BASALT", "GLACIER", "SPARK", "EMBERFOX", "THORNWITCH", "IRONROOT", "FROSTHOUND", "SKYJACKAL", "ASHEN", "TIDEBORN", "GRANITE", "NIGHTBLOOM", "STORMWING", "SUNWARD", "VOIDMANTIS", "RUNEBEAR", "CRYSTALIS", "DUSKREAPER" };'
-old_names = 'public static readonly string[] Names = { "ИГНИС", "ШИП", "БРУМ", "ФРОСТ", "ВОЛЬТ" };'
-new_names = 'public static readonly string[] Names = { "ИГНИС", "ШИП", "БРУМ", "ФРОСТ", "ВОЛЬТ", "ПЕПЕЛ", "МОХ", "БАЗАЛЬТ", "ЛЕДНИК", "ИСКРА", "ПЕПЕЛЬНЫЙ ЛИС", "ТЕРНОВНИЦА", "ЖЕЛЕЗНЫЙ КОРЕНЬ", "МОРОЗНЫЙ ПЁС", "НЕБЕСНЫЙ ШАКАЛ", "ПЕПЕЛЬНЫЙ РЫЦАРЬ", "ВЛАДЫКА ПРИЛИВА", "ГРАНИТ", "НОЧНОЙ ЦВЕТ", "ГРОЗОВОЕ КРЫЛО", "СОЛНЕЧНЫЙ СТРАЖ", "ПУСТОТНЫЙ БОГОМОЛ", "РУНИЧЕСКИЙ МЕДВЕДЬ", "КРИСТАЛЛИС", "ЖНЕЦ СУМРАКА" };'
-assert text.count(old_ids) == 1 and text.count(old_names) == 1
-text = text.replace(old_ids, new_ids).replace(old_names, new_names)
-text = text.replace("Ids.Count(Owned) < 3", "Ids.Count(Owned) < 5")
-menu.write_text(text, encoding="utf-8")
 
 print("PASS: expanded 20 additional ScriptableObject fighters and connected catalog display/combat squad.")
