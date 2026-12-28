@@ -149,15 +149,23 @@ namespace Glika.Summoners
         private static SummonOddsFile odds;
         private static string loadError;
 
-        public static bool TrySummonBasic(out SummonResult result, out string error)
+        public static bool TrySummonBasic(out SummonResult result, out string error) { return TrySummonScroll(BasicScrollId, out result, out error); }
+        public static bool TrySummonRare(out SummonResult result, out string error) { return TrySummonScroll("RARE", out result, out error); }
+        public static bool TrySummonLegendary(out SummonResult result, out string error) { return TrySummonScroll("LEGENDARY", out result, out error); }
+
+        public static bool TrySummonScroll(string scrollId, out SummonResult result, out string error)
         {
             result = null;
-            if (!EnsureLoaded(out error)) return false;
+            if (string.IsNullOrEmpty(scrollId) || !EnsureLoaded(out error))
+            {
+                if (string.IsNullOrEmpty(scrollId)) error = "Summon scroll id is missing.";
+                return false;
+            }
 
-            SummonScrollOdds scroll = FindBasicScroll();
+            SummonScrollOdds scroll = FindScroll(scrollId);
             if (scroll == null || scroll.rarityWeights == null)
             {
-                error = "Basic summon scroll configuration is missing.";
+                error = "Summon scroll configuration is missing: " + scrollId;
                 return false;
             }
 
@@ -165,7 +173,7 @@ namespace Glika.Summoners
             string rarity = ResolveRarity(scroll.rarityWeights, roll);
             if (rarity == null)
             {
-                error = "Basic summon scroll probabilities are invalid.";
+                error = "Summon scroll probabilities are invalid: " + scrollId;
                 return false;
             }
 
@@ -184,7 +192,7 @@ namespace Glika.Summoners
 
             int index = UnityEngine.Random.Range(0, pool.Count);
             SummonCreatureRecord selected = pool[index];
-            result = BuildResult(selected, BasicScrollId, roll, pool.Count);
+            result = BuildResult(selected, scrollId, roll, pool.Count);
             result.Creature = selected;
             error = null;
             return true;
@@ -224,30 +232,28 @@ namespace Glika.Summoners
             return true;
         }
 
-        public static bool TryClaimBasicSummonReward(out SummonResult result, out string error)
+        public static bool TryClaimBasicSummonReward(out SummonResult result, out string error) { return TryClaimScrollReward("BASIC", out result, out error); }
+        public static bool TryClaimRareSummonReward(out SummonResult result, out string error) { return TryClaimScrollReward("RARE", out result, out error); }
+        public static bool TryClaimLegendarySummonReward(out SummonResult result, out string error) { return TryClaimScrollReward("LEGENDARY", out result, out error); }
+
+        public static bool TryClaimScrollReward(string scrollId, out SummonResult result, out string error)
         {
             result = null;
-            if (CampaignProgress.GetInventoryQuantity("BASIC_SUMMON_SCROLL") <= 0)
-            {
-                error = "No Basic Summon Scroll is available. The summon was not rolled.";
-                return false;
-            }
-            if (!TrySummonBasic(out SummonResult rolled, out error)) return false;
-            if (!CampaignProgress.TryConsumeBasicSummonScroll())
-            {
-                error = "Basic Summon Scroll could not be consumed. No reward was committed.";
-                return false;
-            }
+            if (!IsSupportedSummonScroll(scrollId)) { error = "Unsupported summon scroll."; return false; }
+            if (CampaignProgress.GetInventoryQuantity(scrollId + "_SUMMON_SCROLL") <= 0)
+            { error = "No " + scrollId + " summon scroll is available. The summon was not rolled."; return false; }
+            if (!TrySummonScroll(scrollId, out SummonResult rolled, out error)) return false;
+            if (!CampaignProgress.TryConsumeSummonScroll(scrollId))
+            { error = "Summon scroll could not be consumed. No reward was committed."; return false; }
             if (!CampaignProgress.TryGrantSummonReward(rolled.CreatureId, rolled.Rarity, rolled.RewardId))
             {
-                CampaignProgress.GrantBasicSummonScroll(1);
+                CampaignProgress.GrantSummonScroll(scrollId, 1);
                 error = "Summon result was not committed; the scroll was refunded. No automatic reroll was performed.";
                 return false;
             }
-            result = rolled;
-            error = null;
-            return true;
+            result = rolled; error = null; return true;
         }
+
 
         private static SummonResult BuildResult(SummonCreatureRecord selected, string scrollId, int roll, int poolSize)
         {
@@ -431,12 +437,12 @@ namespace Glika.Summoners
             return roll < boundary ? "Legendary" : null;
         }
 
-        private static SummonScrollOdds FindBasicScroll()
+        private static SummonScrollOdds FindBasicScroll() { return FindScroll(BasicScrollId); }
+        private static SummonScrollOdds FindScroll(string id)
         {
             if (odds == null || odds.scrolls == null) return null;
             foreach (SummonScrollOdds scroll in odds.scrolls)
-                if (scroll != null && string.Equals(scroll.id, BasicScrollId, StringComparison.Ordinal))
-                    return scroll;
+                if (scroll != null && string.Equals(scroll.id, id, StringComparison.Ordinal)) return scroll;
             return null;
         }
 
@@ -617,6 +623,15 @@ battle = battle.replace(
             string effect=(caster.SkillEffect ?? "Damage").Trim().ToLowerInvariant();
             string targetRule=(caster.SkillTargetRule ?? "EnemySingle").Trim();
             float scale=Mathf.Max(.05f,caster.SkillPower);
+            bool targetRuleSupported =
+                (effect=="heal" && targetRule=="AllyLowestHpRatio") ||
+                ((effect=="shield" || effect=="buff") && targetRule=="SelfOrAlly") ||
+                ((effect=="damage" || effect=="applyburn" || effect=="freeze" || effect=="stun") && targetRule=="EnemySingle");
+            if(!targetRuleSupported)
+            {
+                WriteLog(caster.SkillName+" — UNSUPPORTED TARGET RULE: "+targetRule);
+                return false;
+            }
             if(effect=="heal")
             {
                 Combatant wounded=allies.Where(x=>x.Alive && x.Hp<x.MaxHp).OrderBy(x=>(float)x.Hp/x.MaxHp).FirstOrDefault();
@@ -632,7 +647,13 @@ battle = battle.replace(
                 int cap=Mathf.Max(1,allyTarget.MaxHp/2); int before=allyTarget.Shield;
                 allyTarget.Shield=Mathf.Min(cap,allyTarget.Shield+Mathf.Max(1,Mathf.RoundToInt(allyTarget.MaxHp*scale)));
                 if(allyTarget.Shield==before){WriteLog(caster.SkillName+" — SHIELD IS ALREADY FULL.");return false;}
-                WriteLog(caster.Name+" uses "+caster.SkillName+" — "+allyTarget.Name+" gains "+(allyTarget.Shield-before)+" SHIELD."); return true;
+                int gained=allyTarget.Shield-before;
+                if(visuals.ContainsKey(allyTarget))
+                {
+                    SpawnRecoveryNumber(visuals[allyTarget].transform.position+Vector3.up*1.8f,"+"+gained+" SHIELD",new Color(1f,.78f,.28f));
+                    SpawnImpact(visuals[allyTarget].transform.position,new Color(1f,.72f,.24f));
+                }
+                WriteLog(caster.Name+" uses "+caster.SkillName+" — "+allyTarget.Name+" gains "+gained+" SHIELD."); return true;
             }
             if(effect=="buff")
             {
@@ -640,6 +661,11 @@ battle = battle.replace(
                 int bonus=Mathf.Max(1,Mathf.RoundToInt(allyTarget.Attack*scale));
                 if(allyTarget.BuffTurns>0) allyTarget.Attack-=allyTarget.BuffAttackBonus;
                 allyTarget.BuffAttackBonus=bonus; allyTarget.BuffTurns=duration; allyTarget.Attack+=bonus;
+                if(visuals.ContainsKey(allyTarget))
+                {
+                    SpawnRecoveryNumber(visuals[allyTarget].transform.position+Vector3.up*1.8f,"+"+bonus+" ATK",new Color(.35f,1f,.55f));
+                    SpawnImpact(visuals[allyTarget].transform.position,new Color(.25f,1f,.45f));
+                }
                 WriteLog(caster.Name+" uses "+caster.SkillName+" — "+allyTarget.Name+" gains +"+bonus+" ATK for "+duration+" turns."); return true;
             }
             if(effect!="damage" && effect!="applyburn" && effect!="freeze" && effect!="stun")
@@ -716,6 +742,10 @@ new_build_combatants = """        private void BuildCombatants()
                 var instance = owned.FirstOrDefault(x => x.InstanceId == instanceId);
                 if (instance == null) continue;
                 if (!SummonService.TryGetCreatureStats(instance.CreatureId, out int hp, out int attack, out int defense, out int speed, out string element)) continue;
+                float starMultiplier = CollectionRosterService.GetStarStatMultiplier(instanceId);
+                hp = Mathf.Max(1, Mathf.RoundToInt(hp * starMultiplier));
+                attack = Mathf.Max(1, Mathf.RoundToInt(attack * starMultiplier));
+                defense = Mathf.Max(1, Mathf.RoundToInt(defense * starMultiplier));
                 string name = SummonService.GetCreatureName(instance.CreatureId);
                 if (!SummonService.TryGetCreatureSkillData(instance.CreatureId, out string skillName, out string skillEffect, out float skillPower, out int skillCooldown, out string skillTarget, out int skillDuration, out int skillSecondaryPower, out bool skillChain, out float skillChainRatio))
                 {
@@ -830,7 +860,7 @@ def replace_once(text, old, new, label):
 
 campaign = replace_once(campaign,
     "                if (item != null && !string.IsNullOrEmpty(item.Id)) validItems.Add(item.Id);",
-    "                if (item != null && !string.IsNullOrEmpty(item.Id)) validItems.Add(item.Id);\n            validItems.Add(\"BASIC_SUMMON_SCROLL\");",
+    "                if (item != null && !string.IsNullOrEmpty(item.Id)) validItems.Add(item.Id);\n            validItems.Add(\"BASIC_SUMMON_SCROLL\");\n            validItems.Add(\"RARE_SUMMON_SCROLL\");\n            validItems.Add(\"LEGENDARY_SUMMON_SCROLL\");",
     "basic summon scroll inventory normalization")
 
 campaign = replace_once(campaign,
@@ -859,27 +889,29 @@ campaign = replace_once(campaign,
     "            data.CreatureHealth = savedHealth.ToArray();\n\n            var owned = new System.Collections.Generic.List<OwnedCreatureData>();\n            var ownedIds = new System.Collections.Generic.HashSet<string>();\n            foreach (var entry in data.OwnedCreatures ?? Array.Empty<OwnedCreatureData>())\n            {\n                if (entry == null || string.IsNullOrEmpty(entry.CreatureId) || !entry.CreatureId.StartsWith(\"GLK-\", StringComparison.Ordinal) || entry.CreatureId.Length > 40 || ownedIds.Contains(entry.CreatureId)) continue;\n                ownedIds.Add(entry.CreatureId);\n                owned.Add(entry);\n            }\n            data.OwnedCreatures = owned.ToArray();\n        }",
     "owned collection normalization")
 collection_api = """
-        public static bool GrantBasicSummonScroll(int quantity = 1)
+        public static bool GrantBasicSummonScroll(int quantity = 1) { return GrantSummonScroll("BASIC", quantity); }
+        public static bool TryConsumeBasicSummonScroll() { return TryConsumeSummonScroll("BASIC"); }
+        public static bool GrantSummonScroll(string id, int quantity = 1)
         {
             EnsureLoaded();
-            if (quantity <= 0) return false;
+            if (!IsSupportedSummonScroll(id) || quantity <= 0) return false;
             string previous = JsonUtility.ToJson(current);
-            ChangeInventoryQuantity("BASIC_SUMMON_SCROLL", quantity);
+            ChangeInventoryQuantity(id + "_SUMMON_SCROLL", quantity);
             if (Save()) return true;
-            current = JsonUtility.FromJson<CampaignSaveData>(previous) ?? new CampaignSaveData();
-            return false;
+            current = JsonUtility.FromJson<CampaignSaveData>(previous) ?? new CampaignSaveData(); return false;
         }
-
-        public static bool TryConsumeBasicSummonScroll()
+        public static bool TryConsumeSummonScroll(string id)
         {
             EnsureLoaded();
-            if (GetInventoryQuantity("BASIC_SUMMON_SCROLL") <= 0) return false;
+            if (!IsSupportedSummonScroll(id)) return false;
+            string itemId = id + "_SUMMON_SCROLL";
+            if (GetInventoryQuantity(itemId) <= 0) return false;
             string previous = JsonUtility.ToJson(current);
-            ChangeInventoryQuantity("BASIC_SUMMON_SCROLL", -1);
+            ChangeInventoryQuantity(itemId, -1);
             if (Save()) return true;
-            current = JsonUtility.FromJson<CampaignSaveData>(previous) ?? new CampaignSaveData();
-            return false;
+            current = JsonUtility.FromJson<CampaignSaveData>(previous) ?? new CampaignSaveData(); return false;
         }
+        private static bool IsSupportedSummonScroll(string id) { return id == "BASIC" || id == "RARE" || id == "LEGENDARY"; }
 
         public static bool HasOwnedCreature(string creatureId)
         {
