@@ -439,9 +439,10 @@ namespace Glika.Summoners
                 return;
             }
 
-            camera.transform.position=new Vector3(0,12.5f,-15.5f);
-            camera.transform.rotation=Quaternion.Euler(38,0,0);
-            camera.fieldOfView=46;
+            // Lower, closer tactical view keeps the actual creature silhouettes readable.
+            camera.transform.position=new Vector3(0,10.8f,-14.2f);
+            camera.transform.rotation=Quaternion.Euler(34,0,0);
+            camera.fieldOfView=42;
             camera.clearFlags=CameraClearFlags.SolidColor;
             camera.allowHDR=true;
             camera.allowMSAA=true;
