@@ -643,10 +643,10 @@ frost_method = r"""
                 shard.name = "FROST Flying Ice Shard " + i;
                 var collider = shard.GetComponent<Collider>();
                 if (collider != null) Destroy(collider);
-                shard.position = start;
+                shard.transform.position = start;
                 float size = i == 2 ? .18f : .115f;
-                shard.localScale = new Vector3(size * .55f, size * .55f, size * 2.4f);
-                shard.rotation = Quaternion.LookRotation(forward, Vector3.up) *
+                shard.transform.localScale = new Vector3(size * .55f, size * .55f, size * 2.4f);
+                shard.transform.rotation = Quaternion.LookRotation(forward, Vector3.up) *
                     Quaternion.Euler(UnityEngine.Random.Range(-22f, 22f), 0f, UnityEngine.Random.Range(-18f, 18f));
                 var renderer = shard.GetComponent<Renderer>();
                 renderer.sharedMaterial = material;
@@ -697,10 +697,10 @@ frost_method = r"""
                 var crystalCollider = crystal.GetComponent<Collider>();
                 if (crystalCollider != null) Destroy(crystalCollider);
                 Vector3 basePosition = target.position + radial * .58f + Vector3.up * .48f;
-                crystal.position = basePosition - Vector3.up * .72f;
-                crystal.rotation = Quaternion.LookRotation(radial, Vector3.up) *
+                crystal.transform.position = basePosition - Vector3.up * .72f;
+                crystal.transform.rotation = Quaternion.LookRotation(radial, Vector3.up) *
                     Quaternion.Euler(0f, 0f, (i % 2 == 0 ? -1f : 1f) * 9f);
-                crystal.localScale = new Vector3(.13f, .8f, .13f);
+                crystal.transform.localScale = new Vector3(.13f, .8f, .13f);
                 var crystalRenderer = crystal.GetComponent<Renderer>();
                 crystalRenderer.sharedMaterial = material;
                 var crystalBlock = new MaterialPropertyBlock();
