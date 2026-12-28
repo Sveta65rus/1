@@ -221,7 +221,9 @@ jobs:
           retention-days: 7
 
   playmode-tests:
-    if: ${{ github.ref == 'refs/heads/claude/review-fixes' }}
+    # Unity Personal in the current Unity 6.3 Linux headless image does not grant com.unity.editor.headless.
+    # Run PlayMode locally in the interactive Editor; set repository variable UNITY_HEADLESS_CI=true only when a CI-capable entitlement is available.
+    if: ${{ github.ref == 'refs/heads/claude/review-fixes' && vars.UNITY_HEADLESS_CI == 'true' }}
     name: Unity PlayMode — Battle scene smoke test
     runs-on: ubuntu-latest
     timeout-minutes: 75
@@ -318,7 +320,8 @@ jobs:
           retention-days: 14
 
   build-android:
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]') }}
+    # APK automation is gated by the same headless entitlement as PlayMode.
+    if: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]')) && vars.UNITY_HEADLESS_CI == 'true' }}
     name: Android ARM64 APK — Unity 6.3
     runs-on: ubuntu-latest
     timeout-minutes: 120
