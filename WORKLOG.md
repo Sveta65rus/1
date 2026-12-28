@@ -132,3 +132,11 @@ GitHub: `claude/review-fixes`
 - Corrected the source patch scripts: added using System.Collections.Generic, added the supported-scroll guard to the generated SummonService, aligned the cinematic type name, and routed GameObject transform operations through .transform.
 - Run 639 static validation succeeded but Android Unity compilation failed; no APK artifact exists. The diagnostics artifact was uploaded (ID 18029280568).
 - Next: sync these fixes to both GitHub parallel branches, rerun static validation only (no APK), then use a compile-only Unity check if available. main untouched.
+
+
+## 2026-12-28 — Unity compile-only verification
+- Fixed the remaining CS0177 definite-assignment error in generated SummonService by splitting empty-scroll validation from EnsureLoaded(out error).
+- Unity 6.3 Editor compile-only job passed on claude/review-fixes: Assembly-CSharp.dll and Assembly-CSharp-Editor.dll compiled; 0 C# errors. The log contains 20 CS0618 warning occurrences (five distinct obsolete Unity API calls), no compiler errors.
+- The compile-only workflow built no player and no APK. Android ARM64 APK job was skipped.
+- Static project validation passed on claude/review-fixes, feature/summoners-parallel-1 and feature/summoners-parallel-2. The core patch scripts, SquadRosterService source and workflow file were checked and are identical across all three branches.
+- This compile result validates the synced source-patch set on the integration branch; the parallel branches were statically validated, not independently Unity-compiled. PlayMode tests remain outstanding. main untouched.
