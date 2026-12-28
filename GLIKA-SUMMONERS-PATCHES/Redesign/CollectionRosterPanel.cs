@@ -157,7 +157,7 @@ namespace Glika.Summoners
             Fix(picture.rectTransform, 100f, 8f, 180f, 180f);
             if (!has) picture.color = new Color(.10f, .28f, .20f, 1f);
             var label = button.transform.Find("Label").GetComponent<Text>();
-            label.text = has ? name : "???";
+            label.text = has ? T(name) : "???";
             label.color = has ? Color.white : GlikaUi.Grey;
             label.alignment = TextAnchor.LowerCenter;
             label.rectTransform.offsetMin = new Vector2(0f, 14f);
@@ -190,7 +190,7 @@ namespace Glika.Summoners
             heroPicture.texture = any ? Resources.Load<Texture2D>("Creatures/" + name) : null;
             heroPicture.enabled = heroPicture.texture != null;
             heroPicture.color = entry == null ? new Color(.10f, .28f, .20f, 1f) : Color.white;
-            heroName.text = !any ? "Пусто" : entry == null ? "Не открыт" : name;
+            heroName.text = !any ? "Пусто" : entry == null ? "Не открыт" : T(name);
             heroKind.text = any ? T(rarity) + "  •  " + T(SummonService.GetCreatureClass(selectedId)) : "Измените фильтры";
             heroKind.color = any ? RarityColor(rarity) : GlikaUi.Mint;
             heroStats.text = ""; heroSkill.text = "";
@@ -253,7 +253,7 @@ namespace Glika.Summoners
             }
             selectedId = result.CreatureId;
             rarityFilter = ""; classFilter = "";
-            message.text = "Новый герой: " + result.DisplayName;
+            message.text = "Новый герой: " + T(result.DisplayName);
             Refresh();
             GlikaSummonCinematicOverlay.Play(root, result);
         }

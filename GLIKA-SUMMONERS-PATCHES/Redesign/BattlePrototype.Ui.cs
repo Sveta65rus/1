@@ -25,7 +25,7 @@ namespace Glika.Summoners
             var root = safeAreaRoot;
 
             // ---- main menu ----
-            Add(menuParts, GlikaUi.Label(root, "GLIKA SUMMONERS", 960, 70, 800, 90, 58, GlikaUi.Mint));
+            Add(menuParts, GlikaUi.Label(root, "GLIKA  ПРИЗЫВАТЕЛИ", 960, 70, 800, 90, 58, GlikaUi.Mint));
             Add(menuParts, GlikaUi.Panel(root, 1610, 61, 560, 70, GlikaUi.Glass, GlikaUi.Green));
             progressText = Add(menuParts, GlikaUi.Label(root, "", 1610, 61, 540, 60, 26, Color.white));
             var stageBox = Add(menuParts, GlikaUi.Panel(root, 960, 285, 800, 230, GlikaUi.Glass, GlikaUi.Green));
@@ -168,7 +168,7 @@ namespace Glika.Summoners
                 Put(turnText.rectTransform, 1550, 62, 680, 66, turnText, TextAnchor.MiddleCenter);
                 turnText.fontSize = 28;
                 turnText.text = battleOver ? "Бой завершён" :
-                    "Раунд " + round + (active == null ? "" : "  •  ходит " + active.Name);
+                    "Раунд " + round + (active == null ? "" : "  •  ходит " + GlikaRussianLocalization.Translate(active.Name));
                 if (battleOver) Put(statusText.rectTransform, 960, 200, 1400, 90, statusText, TextAnchor.MiddleCenter);
                 statusText.fontSize = 52;
             }
@@ -198,7 +198,7 @@ namespace Glika.Summoners
                 itemNames[i].text = GlikaRussianLocalization.Translate(item.Name);
                 shopItemButtons[i].transform.Find("Label").GetComponent<Text>().text =
                     Line("Здоровье", item.Health) + Line("Атака", item.Attack) + Line("Защита", item.Defense) + Line("Скорость", item.Speed);
-                itemPrices[i].text = isEquipped ? "НАДЕТО" : other != null ? "У ГЕРОЯ " + GuardianName(other.CreatureId) :
+                itemPrices[i].text = isEquipped ? "НАДЕТО" : other != null ? "У ГЕРОЯ " + GlikaRussianLocalization.Translate(GuardianName(other.CreatureId)) :
                     owned ? "НАДЕТЬ" : (poor ? "МАЛО ЗОЛОТА • " : "КУПИТЬ • ") + item.Cost;
                 itemPrices[i].fontSize = poor ? 24 : 28;
                 itemPricePills[i].sprite = owned || isEquipped
@@ -241,7 +241,7 @@ namespace Glika.Summoners
             {
                 string hero = id;
                 string name = GuardianName(hero);
-                var tab = GlikaUi.Button(guardianStrip, name, 0, 0, 250, 86, 28, GlikaUi.Green,
+                var tab = GlikaUi.Button(guardianStrip, GlikaRussianLocalization.Translate(name), 0, 0, 250, 86, 28, GlikaUi.Green,
                     hero == chosen ? GlikaUi.Bright : GlikaUi.Dark, () => { shopGuardian = hero; RefreshShopButtons(); });
                 var label = tab.transform.Find("Label").GetComponent<Text>();
                 label.rectTransform.offsetMin = new Vector2(78f, 0f);

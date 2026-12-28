@@ -159,3 +159,4 @@ GitHub: `claude/review-fixes`
 - New menu, battle bar, shop (guardian tabs, price buttons) and hero screen in GLIKA-SUMMONERS-PATCHES/Redesign (ApplyUiRedesign.py), following mock-ups the owner approved. Removed sort/new/duplicates/favourite filters. Not yet compiled by Unity at commit time.
 - From phone screenshots: shop can equip every owned hero (scrollable strip), leftover CLOSE CODEX button hidden, battle log stays in its box, hint moved up, health bars in front of the sprites, names raised.
 - Hit and skill effects rebuilt from soft glowing sprites (FxArt/, Redesign/GlikaFx.cs, BattlePrototype.Fx.cs); old sphere/cube effects removed, target marker is a glow ring. Not yet seen on a device.
+- Hero and enemy names are shown in Russian (menu title, hero cards, detail panel, shop tabs, battle turn and summon reveal); internal ids unchanged. Static checks passed (171).

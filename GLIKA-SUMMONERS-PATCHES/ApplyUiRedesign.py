@@ -55,5 +55,55 @@ art = ROOT.parent / "Resources/Fx"
 art.mkdir(parents=True, exist_ok=True)
 for picture in sorted((SOURCE.parent / "FxArt").glob("*.png")):
     shutil.copyfile(picture, art / picture.name)
+# hero and enemy names on screen are Russian; the code and picture files keep the original ids
+NAMES = """            ["IGNIS"]="Игнис",
+            ["SHIP"]="Шип",
+            ["BRUM"]="Брум",
+            ["FROST"]="Фрост",
+            ["VOLT"]="Вольт",
+            ["CINDER"]="Пепел",
+            ["MOSS"]="Мох",
+            ["BASALT"]="Базальт",
+            ["GLACIER"]="Ледник",
+            ["SPARK"]="Искра",
+            ["Alden"]="Алден",
+            ["Mira"]="Мира",
+            ["Tarin"]="Тарин",
+            ["Brann"]="Бранн",
+            ["Elowen"]="Эловен",
+            ["Rusk"]="Раск",
+            ["Ketta"]="Кетта",
+            ["Mosskin"]="Моховик",
+            ["Dorn"]="Дорн",
+            ["Pella"]="Пелла",
+            ["Iven"]="Айвен",
+            ["Seli"]="Сели",
+            ["Nox"]="Нокс",
+            ["Vey"]="Вей",
+            ["Orrin"]="Оррин",
+            ["Serah"]="Серра",
+            ["Fenra"]="Фенра",
+            ["Korr"]="Корр",
+            ["Lysette"]="Лизетта",
+            ["Varka"]="Варка",
+            ["Toma"]="Тома",
+            ["Asha"]="Аша",
+            ["Rell"]="Релл",
+            ["Maelis"]="Маэлис",
+            ["Thornak"]="Торнак",
+            ["Zerik"]="Зерик",
+            ["Oria"]="Ория",
+            ["Vaeloria"]="Вэлория",
+            ["Draegor"]="Дрейгор",
+            ["Aureth"]="Аурет",
+"""
+for relative, old, new in (
+    ("UI/GlikaRussianLocalization.cs", '            ["CHANGE"]="СМЕНИТЬ",\n', '            ["CHANGE"]="СМЕНИТЬ",\n' + NAMES),
+    ("Summoning/GlikaSummonCinematicOverlay.cs", "result.DisplayName.ToUpperInvariant()", "GlikaRussianLocalization.Translate(result.DisplayName).ToUpperInvariant()"),
+):
+    other = (ROOT / relative).read_text(encoding="utf-8")
+    if other.count(old) != 1:
+        raise SystemExit(f"UiRedesign: names anchor missing in {relative}")
+    (ROOT / relative).write_text(other.replace(old, new, 1), encoding="utf-8")
 path.write_text(text, encoding="utf-8")
 print("Installed the new menu, battle, shop and hero screens.")
