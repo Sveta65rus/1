@@ -623,6 +623,15 @@ battle = battle.replace(
             string effect=(caster.SkillEffect ?? "Damage").Trim().ToLowerInvariant();
             string targetRule=(caster.SkillTargetRule ?? "EnemySingle").Trim();
             float scale=Mathf.Max(.05f,caster.SkillPower);
+            bool targetRuleSupported =
+                (effect=="heal" && targetRule=="AllyLowestHpRatio") ||
+                ((effect=="shield" || effect=="buff") && targetRule=="SelfOrAlly") ||
+                ((effect=="damage" || effect=="applyburn" || effect=="freeze" || effect=="stun") && targetRule=="EnemySingle");
+            if(!targetRuleSupported)
+            {
+                WriteLog(caster.SkillName+" — UNSUPPORTED TARGET RULE: "+targetRule);
+                return false;
+            }
             if(effect=="heal")
             {
                 Combatant wounded=allies.Where(x=>x.Alive && x.Hp<x.MaxHp).OrderBy(x=>(float)x.Hp/x.MaxHp).FirstOrDefault();
@@ -638,7 +647,13 @@ battle = battle.replace(
                 int cap=Mathf.Max(1,allyTarget.MaxHp/2); int before=allyTarget.Shield;
                 allyTarget.Shield=Mathf.Min(cap,allyTarget.Shield+Mathf.Max(1,Mathf.RoundToInt(allyTarget.MaxHp*scale)));
                 if(allyTarget.Shield==before){WriteLog(caster.SkillName+" — SHIELD IS ALREADY FULL.");return false;}
-                WriteLog(caster.Name+" uses "+caster.SkillName+" — "+allyTarget.Name+" gains "+(allyTarget.Shield-before)+" SHIELD."); return true;
+                int gained=allyTarget.Shield-before;
+                if(visuals.ContainsKey(allyTarget))
+                {
+                    SpawnRecoveryNumber(visuals[allyTarget].transform.position+Vector3.up*1.8f,"+"+gained+" SHIELD",new Color(1f,.78f,.28f));
+                    SpawnImpact(visuals[allyTarget].transform.position,new Color(1f,.72f,.24f));
+                }
+                WriteLog(caster.Name+" uses "+caster.SkillName+" — "+allyTarget.Name+" gains "+gained+" SHIELD."); return true;
             }
             if(effect=="buff")
             {
@@ -646,6 +661,11 @@ battle = battle.replace(
                 int bonus=Mathf.Max(1,Mathf.RoundToInt(allyTarget.Attack*scale));
                 if(allyTarget.BuffTurns>0) allyTarget.Attack-=allyTarget.BuffAttackBonus;
                 allyTarget.BuffAttackBonus=bonus; allyTarget.BuffTurns=duration; allyTarget.Attack+=bonus;
+                if(visuals.ContainsKey(allyTarget))
+                {
+                    SpawnRecoveryNumber(visuals[allyTarget].transform.position+Vector3.up*1.8f,"+"+bonus+" ATK",new Color(.35f,1f,.55f));
+                    SpawnImpact(visuals[allyTarget].transform.position,new Color(.25f,1f,.45f));
+                }
                 WriteLog(caster.Name+" uses "+caster.SkillName+" — "+allyTarget.Name+" gains +"+bonus+" ATK for "+duration+" turns."); return true;
             }
             if(effect!="damage" && effect!="applyburn" && effect!="freeze" && effect!="stun")
