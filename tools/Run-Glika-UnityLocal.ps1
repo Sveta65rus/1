@@ -72,5 +72,5 @@ Write-Host ""
 Write-Warning "Do not use -batchmode here. This local workflow is intended for the interactive Unity Personal Editor."
 
 $log = Join-Path $repoRoot "UnityLocal.log"
-$arguments = @("-projectPath", $project, "-logFile", $log)
+$arguments = '-projectPath "' + $project + '" -logFile "' + $log + '"'
 Start-Process -FilePath $editor -ArgumentList $arguments -WorkingDirectory $repoRoot
