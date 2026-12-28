@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path("GLIKA-SUMMONERS-UNITY")
 PANEL_SOURCE = Path("GLIKA-SUMMONERS-PATCHES/UI/CollectionRosterPanel.cs")
-PANEL_TARGET = ROOT / "Assets/_Project/Scripts/UI/CollectionRosterPanel.cs"
+PANEL_TARGET = ROOT / "Assets/_Project/Scripts/Summoning/CollectionRosterPanel.cs"
 OUT = ROOT / "Assets/_Project/Scripts/Summoning/GlikaSummonCinematicOverlay.cs"
 
 panel = PANEL_SOURCE.read_text(encoding="utf-8")
