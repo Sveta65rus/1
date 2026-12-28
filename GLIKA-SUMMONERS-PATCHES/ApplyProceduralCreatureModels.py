@@ -104,7 +104,7 @@ namespace Glika.Summoners
             }
             // Face opposing teams toward one another across the battlefield.
             root.transform.localScale = Vector3.one * (boss ? 1.72f : 1.52f);
-            root.transform.localRotation = Quaternion.Euler(0, enemy ? 90f : -90f, 0);
+            root.transform.localRotation = Quaternion.Euler(0, enemy ? -90f : 90f, 0);
             root.AddComponent<GuardianProceduralAnimator>().Initialize(id);
             return root;
         }
