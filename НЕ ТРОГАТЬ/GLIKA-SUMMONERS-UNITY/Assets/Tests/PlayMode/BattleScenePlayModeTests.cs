@@ -48,7 +48,7 @@ namespace Glika.Summoners.Tests
 
                 Assert.That(
                     sceneBehaviours.Any(component => component.GetComponent<Camera>() != null) ||
-                    Object.FindObjectsOfType<Camera>().Any(camera => camera.gameObject.scene == scene),
+                    Object.FindObjectsByType<Camera>(FindObjectsSortMode.None).Any(camera => camera.gameObject.scene == scene),
                     Is.True,
                     "Battle scene must create a camera.");
 
