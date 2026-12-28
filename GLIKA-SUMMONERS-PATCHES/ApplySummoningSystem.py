@@ -29,6 +29,7 @@ shutil.copyfile(odds_path, RESOURCE_DIR / "GLIKA_SummonProbabilities.json")
 
 source = r'''using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Glika.Summoners
