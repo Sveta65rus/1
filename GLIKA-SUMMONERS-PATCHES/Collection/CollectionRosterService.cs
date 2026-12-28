@@ -16,6 +16,7 @@ namespace Glika.Summoners
         public bool IsFavorite;
         public bool IsNew;
         public int Level = 1;
+        public int Stars = 1;
         public int Experience;
         public bool HasHealthSnapshot;
         public int HealthPermille = 1000;
@@ -24,7 +25,7 @@ namespace Glika.Summoners
     [Serializable]
     internal sealed class CollectionSaveData
     {
-        public int SaveVersion = 1;
+        public int SaveVersion = 2;
         public int Shards;
         public bool StarterRewardClaimed;
         public bool LegacyCampaignImported;
@@ -53,6 +54,39 @@ namespace Glika.Summoners
         public static bool StarterRewardClaimed { get { EnsureLoaded(); return data.StarterRewardClaimed; } }
         public static int Shards { get { EnsureLoaded(); return data.Shards; } }
         public static int Count { get { EnsureLoaded(); return data.Creatures.Length; } }
+
+        public const int MaxStars = 10;
+        public static int GetUpgradeCost(string instanceId)
+        {
+            EnsureLoaded();
+            var entry = data.Creatures.FirstOrDefault(x => x.InstanceId == instanceId);
+            return entry == null ? 0 : UpgradeCost(entry.Rarity, entry.Stars);
+        }
+
+        public static bool TryUpgrade(string instanceId, out string error)
+        {
+            EnsureLoaded();
+            error = null;
+            var entry = data.Creatures.FirstOrDefault(x => x.InstanceId == instanceId);
+            if (entry == null) { error = "Боец не найден."; return false; }
+            if (entry.Stars >= MaxStars) { error = "Достигнут максимальный уровень звёздности."; return false; }
+            int cost = UpgradeCost(entry.Rarity, entry.Stars);
+            if (cost <= 0) { error = "Не удалось рассчитать стоимость улучшения."; return false; }
+            if (data.Shards < cost) { error = "Недостаточно осколков: нужно " + cost + ", есть " + data.Shards + "."; return false; }
+            string previous = JsonUtility.ToJson(data);
+            data.Shards -= cost;
+            entry.Stars++;
+            if (!Save()) { Restore(previous); error = "Не удалось сохранить улучшение; осколки возвращены."; return false; }
+            return true;
+        }
+
+        // Combat integration: apply this multiplier to base HP/ATK/DEF after loading the owned instance.
+        public static float GetStarStatMultiplier(string instanceId)
+        {
+            EnsureLoaded();
+            var entry = data.Creatures.FirstOrDefault(x => x.InstanceId == instanceId);
+            return entry == null ? 1f : 1f + (Mathf.Clamp(entry.Stars, 1, MaxStars) - 1) * 0.04f;
+        }
 
         public static void GetViewSettings(out string rarity, out string className, out bool favorites, out bool newOnly, out bool duplicates, out CollectionSort sort)
         {
@@ -294,8 +328,9 @@ namespace Glika.Summoners
             data = new CollectionSaveData();
             string path = SavePath();
             CollectionSaveData loaded = Read(path) ?? Read(path + ".bak");
-            if (loaded == null || loaded.SaveVersion != 1) { EnsureSquadSize(); ImportLegacyCampaignCollection(); return; }
+            if (loaded == null || (loaded.SaveVersion != 1 && loaded.SaveVersion != 2)) { EnsureSquadSize(); ImportLegacyCampaignCollection(); return; }
             data = loaded;
+            data.SaveVersion = 2; // v1 migration: Stars defaults to 1 in JsonUtility.
             if (data.Creatures == null) data.Creatures = Array.Empty<CollectionCreatureInstance>();
             if (data.ClaimedRewardIds == null) data.ClaimedRewardIds = Array.Empty<string>();
             data.Shards = Math.Max(0, data.Shards);
@@ -303,6 +338,9 @@ namespace Glika.Summoners
             data.Creatures = data.Creatures.Where(x => x != null &&
                 !string.IsNullOrEmpty(x.InstanceId) && !string.IsNullOrEmpty(x.CreatureId) &&
                 IsValidRarity(x.Rarity) && seenInstances.Add(x.InstanceId)).ToArray();
+            // Older saves predate Stars; normalize missing/invalid values to the first rank.
+            foreach (var creature in data.Creatures)
+                creature.Stars = Math.Max(1, Math.Min(MaxStars, creature.Stars));
             data.ClaimedRewardIds = data.ClaimedRewardIds.Where(x => !string.IsNullOrEmpty(x)).Distinct().ToArray();
             EnsureSquadSize();
             ImportLegacyCampaignCollection();
@@ -383,7 +421,7 @@ namespace Glika.Summoners
         {
             return new CollectionCreatureInstance { InstanceId=x.InstanceId, CreatureId=x.CreatureId,
                 Rarity=x.Rarity, AcquiredUtcTicks=x.AcquiredUtcTicks, IsFavorite=x.IsFavorite, IsNew=x.IsNew,
-                Level=Math.Max(1,x.Level), Experience=Math.Max(0,x.Experience),
+                Level=Math.Max(1,x.Level), Stars=Math.Max(1,Math.Min(MaxStars,x.Stars)), Experience=Math.Max(0,x.Experience),
                 HasHealthSnapshot=x.HasHealthSnapshot, HealthPermille=x.HasHealthSnapshot ? Math.Max(0, Math.Min(1000, x.HealthPermille)) : 1000 };
         }
         private static bool IsValidRarity(string rarity)
@@ -395,6 +433,23 @@ namespace Glika.Summoners
         {
             switch (rarity) { case "Common": return 1; case "Uncommon": return 2;
                 case "Rare": return 3; case "Epic": return 4; case "Legendary": return 5; default: return 0; }
+        }
+        private static int UpgradeCost(string rarity, int currentStars)
+        {
+            if (currentStars < 1 || currentStars >= MaxStars) return 0;
+            int baseCost;
+            switch (rarity)
+            {
+                case "Common": baseCost = 10; break;
+                case "Uncommon": baseCost = 15; break;
+                case "Rare": baseCost = 25; break;
+                case "Epic": baseCost = 40; break;
+                case "Legendary": baseCost = 60; break;
+                default: return 0;
+            }
+            // Cost rises at each star rank; cap arithmetic safely.
+            long cost = (long)baseCost * currentStars;
+            return cost >= int.MaxValue ? int.MaxValue : (int)cost;
         }
         private static int ShardsFor(string rarity)
         {
