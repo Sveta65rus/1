@@ -167,8 +167,19 @@ namespace Glika.Summoners
             bool unlocked = !string.IsNullOrEmpty(instanceId);
             if (!unlocked)
             {
-                detailText.text = "НЕОТКРЫТЫЙ ГЕРОЙ\\n\\nСилуэт скрыт до первого призыва.\\nРедкость: " +
-                    SummonService.GetCreatureRarity(creatureId) + "\\nНайдите героя в призыве, чтобы открыть его карточку.";
+                string hiddenModelName = SummonService.GetCreatureName(creatureId);
+                var silhouette = GlikaModels.TryCreate(hiddenModelName, false, previewRoot);
+                if (silhouette != null)
+                {
+                    foreach (var renderer in silhouette.GetComponentsInChildren<Renderer>(true))
+                    {
+                        var dark = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                        dark.color = new Color(.008f, .018f, .014f, 1f);
+                        renderer.material = dark;
+                    }
+                }
+                detailText.text = "НЕОТКРЫТЫЙ ГЕРОЙ\n\nСилуэт скрыт до первого призыва.\nРедкость: " +
+                    SummonService.GetCreatureRarity(creatureId) + "\nНайдите героя в призыве, чтобы открыть его карточку.";
                 return;
             }
 
@@ -178,13 +189,13 @@ namespace Glika.Summoners
             GlikaModels.TryCreate(modelName, false, previewRoot);
             CollectionRosterService.MarkViewed(instanceId);
             detailText.text = SummonService.GetCreatureCardSummary(creatureId) +
-                "\\n\\nКОПИЙ: " + CollectionRosterService.GetCopyCount(creatureId) +
-                "\\nЭКЗЕМПЛЯР: " + entry.InstanceId.Substring(0, Math.Min(8, entry.InstanceId.Length)) +
-                "\\nПОЛУЧЕН: " + new DateTime(entry.AcquiredUtcTicks, DateTimeKind.Utc).ToLocalTime().ToString("g") +
-                "\\nЗВЁЗДЫ: " + entry.Stars + " / " + CollectionRosterService.MaxStars +
-                "\\nОСКОЛКИ: " + CollectionRosterService.Shards +
-                "\\nСЛЕДУЮЩЕЕ УЛУЧШЕНИЕ: " + CollectionRosterService.GetUpgradeCost(instanceId) +
-                "\\nИЗБРАННОЕ: " + (entry.IsFavorite ? "ДА" : "НЕТ");
+                "\n\nКОПИЙ: " + CollectionRosterService.GetCopyCount(creatureId) +
+                "\nЭКЗЕМПЛЯР: " + entry.InstanceId.Substring(0, Math.Min(8, entry.InstanceId.Length)) +
+                "\nПОЛУЧЕН: " + new DateTime(entry.AcquiredUtcTicks, DateTimeKind.Utc).ToLocalTime().ToString("g") +
+                "\nЗВЁЗДЫ: " + entry.Stars + " / " + CollectionRosterService.MaxStars +
+                "\nОСКОЛКИ: " + CollectionRosterService.Shards +
+                "\nСЛЕДУЮЩЕЕ УЛУЧШЕНИЕ: " + CollectionRosterService.GetUpgradeCost(instanceId) +
+                "\nИЗБРАННОЕ: " + (entry.IsFavorite ? "ДА" : "НЕТ");
             RefreshSquadSlots();
         }
 
@@ -277,7 +288,7 @@ namespace Glika.Summoners
             if(string.IsNullOrEmpty(selectedInstanceId)) return;
             var entry=CollectionRosterService.GetAll().FirstOrDefault(x=>x.InstanceId==selectedInstanceId);
             if(entry!=null) CollectionRosterService.SetFavorite(selectedInstanceId,!entry.IsFavorite);
-            Select(selectedInstanceId);
+            SelectBestiaryEntry(selectedCreatureId, selectedInstanceId);
         }
 
         private void AddSelected()
