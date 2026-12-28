@@ -31,3 +31,14 @@
 - GitLab validation pipelines created: UI 3254312935, battle 3254312990, progression 3254313064; statuses were created/queued at journal update, poll before claiming results.
 - Next: verify all three GitLab pipeline results; continue battle execution tests (damage, healing, shield, buff, burn, freeze, stun, cooldown, invalid target and turn handoff); audit InstanceId squad-to-combatant transfer and per-instance stats/health; only then trigger a new Android ARM64 build with `[build-apk]` and preserve the verified APK artifact.
 - Unity source and protected source folder remain untouched so far; current Unity changes are applied to disposable CI copies. User has now explicitly allowed direct Unity changes if needed, but `main` remains prohibited.
+
+
+## 2026-12-28 — six-workspace combat integration update
+- Synchronized the current CollectionRosterService, SquadRosterService and CollectionRosterPanel modules from the primary implementation into both GitHub parallel branches. This brings the three-scroll UI, star upgrades, instance-based ownership and squad APIs into alignment with the integration branch.
+- GitHub Actions run 632 on feature/summoners-parallel-1: success. Run 633 on feature/summoners-parallel-2: success. Earlier intermediate runs 630/631 were cancelled by subsequent commits; superseded by 632/633.
+- GitLab feature/summoners-ui pipeline 3254324496: success after the combat fallback guard; pipeline 3254329264: success after current collection/squad/UI module sync.
+- GitLab feature/summoners-battle pipeline 3254324557: success after fallback guard; pipeline 3254329316 was still running after module sync at this journal update.
+- GitLab feature/summoners-progression pipeline 3254324635: success after fallback guard. This branch already contained the star-upgrade collection and three-scroll UI modules.
+- The three GitLab workspaces now share the current combat patch and the UI/battle branches received current collection/squad/UI modules; progression retains its own progression implementation.
+- Current full Android ARM64 candidate is being built on GitHub claude/review-fixes, run 627 (52234135705). Static validation passed; Unity Android job is in runner preparation. No APK artifact is confirmed yet.
+- Continue with combat edge-case coverage and inspect actual Unity build result before any completion claim.
