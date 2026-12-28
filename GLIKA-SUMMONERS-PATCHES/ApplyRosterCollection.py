@@ -207,4 +207,17 @@ replacement = '''            var ownedIds = GlikaHeroes.Ids.Where(id => GlikaHer
 '''
 text = text[:start] + replacement + text[end:]
 battle.write_text(text, encoding="utf-8")
+
+# Expand the summon pool to match the authored 25-entry catalog.
+menu = root / "_Project/Scripts/UI/GlikaMenu.cs"
+text = menu.read_text(encoding="utf-8")
+old_ids = 'public static readonly string[] Ids = { "IGNIS", "SHIP", "BRUM", "FROST", "VOLT" };'
+new_ids = 'public static readonly string[] Ids = { "IGNIS", "SHIP", "BRUM", "FROST", "VOLT", "CINDER", "MOSS", "BASALT", "GLACIER", "SPARK", "EMBERFOX", "THORNWITCH", "IRONROOT", "FROSTHOUND", "SKYJACKAL", "ASHEN", "TIDEBORN", "GRANITE", "NIGHTBLOOM", "STORMWING", "SUNWARD", "VOIDMANTIS", "RUNEBEAR", "CRYSTALIS", "DUSKREAPER" };'
+old_names = 'public static readonly string[] Names = { "ИГНИС", "ШИП", "БРУМ", "ФРОСТ", "ВОЛЬТ" };'
+new_names = 'public static readonly string[] Names = { "ИГНИС", "ШИП", "БРУМ", "ФРОСТ", "ВОЛЬТ", "ПЕПЕЛ", "МОХ", "БАЗАЛЬТ", "ЛЕДНИК", "ИСКРА", "ПЕПЕЛЬНЫЙ ЛИС", "ТЕРНОВНИЦА", "ЖЕЛЕЗНЫЙ КОРЕНЬ", "МОРОЗНЫЙ ПЁС", "НЕБЕСНЫЙ ШАКАЛ", "ПЕПЕЛЬНЫЙ РЫЦАРЬ", "ВЛАДЫКА ПРИЛИВА", "ГРАНИТ", "НОЧНОЙ ЦВЕТ", "ГРОЗОВОЕ КРЫЛО", "СОЛНЕЧНЫЙ СТРАЖ", "ПУСТОТНЫЙ БОГОМОЛ", "РУНИЧЕСКИЙ МЕДВЕДЬ", "КРИСТАЛЛИС", "ЖНЕЦ СУМРАКА" };'
+assert text.count(old_ids) == 1 and text.count(old_names) == 1
+text = text.replace(old_ids, new_ids).replace(old_names, new_names)
+text = text.replace("Ids.Count(Owned) < 3", "Ids.Count(Owned) < 5")
+menu.write_text(text, encoding="utf-8")
+
 print("PASS: expanded 20 additional ScriptableObject fighters and connected catalog display/combat squad.")
