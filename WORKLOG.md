@@ -30,3 +30,15 @@ GitHub: `claude/review-fixes`
 - Character asset folder currently contains only `.gitkeep`; no imported production character meshes/rigs/animations are present.
 - `GuardianVisualFactory.cs` still constructs temporary characters from Unity primitives. The character-model replacement is NOT complete.
 - Next: run and inspect run 595; add explicit cinematic checks; then design/import or generate real mesh/rigged creature assets and connect idle/move/attack/hit/cast/summon/death animation states.
+
+## 2026-12-28 — procedural creature mesh and animation stage
+- Added `GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py`.
+- It replaces the primitive-based `GuardianVisualFactory.cs` in the disposable Unity copy with low-poly mesh geometry (ellipsoid body parts and tapered crystal/horn meshes), retaining compatibility names such as `Torso`, `Chest`, `Head`, `Shoulder_L`, `Shoulder_R` used by existing combat code.
+- Added `GuardianProceduralAnimator.cs`: articulated arm/leg/head/tail idle motion, summon scale-in, attack and hit reactions.
+- Hooks `TriggerAttack` and `TriggerHit` into the already patched `AnimateStrike` implementation from `ApplyRuntimeFixes.py`.
+- Uses the preflight-created `Resources/GLIKA_RuntimeLit.mat` and `MaterialPropertyBlock` (no per-part material instances or runtime Shader.Find).
+- Fixed mesh triangle winding and preserved enemy-facing rotation during hit animation.
+- First integration attempt run 599 failed because the patch expected an older AnimateStrike anchor; corrected to match ApplyRuntimeFixes' current startRotation implementation.
+- Run 600 was cancelled by the subsequent commit. Run 601 (52231072885) validates the corrected patch; status pending at log update.
+- This is procedural low-poly mesh geometry and transform-rig animation, not imported artist-authored skinned meshes or motion-capture clips. Do not describe it as such.
+- Next: inspect run 601 logs; fix every failing check; then run Unity Editor batch compile/play-mode or Android build only when explicitly authorized. Inspect runtime scale, mesh winding, material color property behavior, enemy facing, hit areas and mobile performance.
