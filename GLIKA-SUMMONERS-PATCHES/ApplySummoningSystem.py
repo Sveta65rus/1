@@ -717,6 +717,28 @@ battle = battle.replace(
     "        private string SkillName(string guardian)\n        {\n            if(active!=null && active.Name==guardian && !string.IsNullOrEmpty(active.SkillName)) return active.SkillName;\n            if (active != null && active.Name == guardian && active.SignatureSkill != null && !string.IsNullOrEmpty(active.SignatureSkill.DisplayName)) return active.SignatureSkill.DisplayName;\n            switch (guardian)", 1)
 
 
+// Do not silently substitute the legacy five-fighter roster when the player's assigned squad exists but is invalid.
+battle = battle.replace(
+    "        private void StartRound()\\n        {",
+    """        private void StartRound()
+        {
+            if (allies.Count == 0 || enemies.Count == 0)
+            {
+                battleStarted = false;
+                battleOver = false;
+                if (pauseButton != null) pauseButton.gameObject.SetActive(false);
+                if (shopButton != null) shopButton.gameObject.SetActive(true);
+                if (collectionButton != null) collectionButton.gameObject.SetActive(true);
+                ShowStageSelection();
+                WriteLog(allies.Count == 0
+                    ? "ОТРЯД НЕ ГОТОВ: проверьте назначенных бойцов и их навыки в коллекции."
+                    : "НЕ УДАЛОСЬ СОЗДАТЬ ПРОТИВНИКОВ ДЛЯ ЭТОГО ЭТАПА.");
+                return;
+            }""",
+    1)
+if "if (allies.Count == 0 || enemies.Count == 0)" not in battle:
+    raise SystemExit("Battle round safety guard was not inserted")
+
 old_build_combatants = """        private void BuildCombatants()
         {
             for (int i = 0; i < PlayerRoster.Length; i++)
@@ -735,6 +757,7 @@ new_build_combatants = """        private void BuildCombatants()
         {
             var owned = CollectionRosterService.GetAll();
             var squadSlots = SquadRosterService.GetSlots();
+            bool hasAssignedSquad = squadSlots.Any(x => !string.IsNullOrEmpty(x));
             int allyIndex = 0;
             foreach (string instanceId in squadSlots)
             {
@@ -756,7 +779,7 @@ new_build_combatants = """        private void BuildCombatants()
                 allies.Add(CreateCombatant(spec, true, allyIndex++));
             }
             // If no collection squad is assigned, use the authored ScriptableObject starter roster.
-            if (allyIndex == 0)
+            if (allyIndex == 0 && !hasAssignedSquad)
             {
                 var starterDefinitions = Resources.LoadAll<CreatureDefinition>("GLIKA/Creatures");
                 var starterById = new Dictionary<string, CreatureDefinition>(StringComparer.Ordinal);
