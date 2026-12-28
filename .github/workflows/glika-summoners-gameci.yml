@@ -180,21 +180,39 @@ jobs:
           fi
 
       - name: Compile C# scripts in Unity Editor (no APK/player build)
+        id: unity-compile
         shell: bash
         timeout-minutes: 45
         run: |
           set -Eeuo pipefail
+          set +e
           docker run --rm \
             -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD \
             -v "$GITHUB_WORKSPACE/GLIKA-SUMMONERS-UNITY:/project" \
             "$UNITY_BUILDER_IMAGE" \
             bash -lc 'unity-editor -batchmode -nographics -quit -projectPath /project -logFile /project/UnityCompile.log'
-          test -f GLIKA-SUMMONERS-UNITY/UnityCompile.log
-          if grep -E 'error CS[0-9]+|Scripts have compiler errors' GLIKA-SUMMONERS-UNITY/UnityCompile.log; then
-            echo "::error::Unity C# compilation reported errors."
+          unity_exit=$?
+          set -e
+          if [[ -f GLIKA-SUMMONERS-UNITY/UnityCompile.log ]]; then
+            tail -n 160 GLIKA-SUMMONERS-UNITY/UnityCompile.log
+          else
+            echo "::error::Unity did not produce UnityCompile.log."
+            exit 1
+          fi
+          if [[ "$unity_exit" -ne 0 ]] || grep -E 'error CS[0-9]+|Scripts have compiler errors' GLIKA-SUMMONERS-UNITY/UnityCompile.log; then
+            echo "::error::Unity C# compilation reported errors. Full log will be uploaded."
             exit 1
           fi
           echo "PASS: Unity Editor imported the project and compiled scripts. No player or APK was built."
+
+      - name: Upload Unity compile diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-compile-log-${{ github.run_id }}
+          path: GLIKA-SUMMONERS-UNITY/UnityCompile.log
+          if-no-files-found: warn
+          retention-days: 7
 
   build-android:
     if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]') }}
