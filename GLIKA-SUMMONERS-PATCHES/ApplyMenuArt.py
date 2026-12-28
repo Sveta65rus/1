@@ -347,3 +347,6 @@ patch("Summoning/GlikaSummonCinematicOverlay.cs", [
 """),
 ])
 print("Applied the fixes from the phone video.")
+
+import runpy
+runpy.run_path(str(Path(__file__).resolve().parent / "ApplyUiRedesign.py"), run_name="__main__")
