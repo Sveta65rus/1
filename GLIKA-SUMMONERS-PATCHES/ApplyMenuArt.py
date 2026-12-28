@@ -162,3 +162,122 @@ text = text[:start] + """            filterText.text = "Редкость: "+(rar
 """ + text[end:]
 PANEL.write_text(text, encoding="utf-8")
 print("Installed menu backdrop and shop pictures.")
+
+# --- remaining English: skills, rarities, classes, battle messages -------------
+SCRIPTS = ROOT / "Assets/_Project/Scripts"
+NEW_PHRASES = """            ["Ally selected: "]="Выбран союзник: ",
+            [" uses "]=" применяет ",
+            [" gains "]=" получает ",
+            [" and cleanses "]=" и очищает ",
+            [" — COOLDOWN: "]=" — ПЕРЕЗАРЯДКА: ",
+            [" — ALL ALLIES ARE HEALTHY."]=" — все союзники здоровы.",
+            [" — SHIELD IS ALREADY FULL."]=" — щит уже полон.",
+            [" is unnecessary — all living allies are at full health."]=" не нужно: все союзники здоровы.",
+            ["'s shield is already at maximum capacity ("]=": щит уже максимальный (",
+            [" has no negative effects to remove from "]=" : нечего снимать с ",
+            [" ATK for "]=" к атаке на ",
+            [" SHIELD"]=" ЩИТА",
+            [" HP"]=" ЗДР",
+            [" — UNSUPPORTED TARGET RULE: "]=" — цель не поддерживается: ",
+            [" — UNSUPPORTED SKILL EFFECT: "]=" — умение не поддерживается: ",
+            ["Common"]="Обычный",
+            ["Uncommon"]="Необычный",
+            ["Rare"]="Редкий",
+            ["Epic"]="Эпический",
+            ["Legendary"]="Легендарный",
+            ["Defender"]="Защитник",
+            ["Warrior"]="Воин",
+            ["Ranger"]="Стрелок",
+            ["Mage"]="Маг",
+            ["Healer"]="Целитель",
+            ["Assassin"]="Убийца",
+            ["Summoner"]="Призыватель",
+            ["Commander"]="Командир",
+            ["Crownward"]="Стражи короны",
+            ["Wildborn"]="Дети леса",
+            ["Stoneforged"]="Каменные кузнецы",
+            ["Arcanum"]="Арканум",
+            ["Umbral"]="Сумрачные",
+            ["Damage"]="Урон",
+            ["Heal"]="Лечение",
+            ["Buff"]="Усиление",
+            ["ApplyBurn"]="Поджог",
+            ["Freeze"]="Заморозка",
+            ["Stun"]="Оглушение",
+            ["Shield"]="Щит",
+            ["EnemySingle"]="один противник",
+            ["AllyLowestHpRatio"]="самый раненый союзник",
+            ["SelfOrAlly"]="себя или союзника",
+            ["Squire's Cut"]="Удар оруженосца",
+            ["Field Remedy"]="Полевое лечение",
+            ["Quick Bolt"]="Быстрый разряд",
+            ["Brace"]="Стойка",
+            ["Rootsong"]="Песнь корней",
+            ["Rime Fang"]="Ледяной клык",
+            ["Thorn Shot"]="Горящий шип",
+            ["Sprout Wisp"]="Дух ростка",
+            ["Granite Guard"]="Гранитная защита",
+            ["Hammer Arc"]="Дуга молота",
+            ["Frost Spark"]="Морозная искра",
+            ["Rallying Sign"]="Боевой знак",
+            ["Shadow Nick"]="Теневой порез",
+            ["Static Hex"]="Грозовая порча",
+            ["Dusk Ward"]="Сумеречный оберег",
+            ["Banner of Dawn"]="Знамя рассвета",
+            ["Briar Volley"]="Залп шипов",
+            ["Faultline"]="Разлом",
+            ["Glass Comet"]="Стеклянная комета",
+            ["Night Circuit"]="Ночной контур",
+            ["Oathwall"]="Стена клятвы",
+            ["Ember Balm"]="Тёплый бальзам",
+            ["Twin Wisps"]="Два духа",
+            ["Winter Grace"]="Милость зимы",
+            ["Ancient Bark"]="Древняя кора",
+            ["Cinder Veil"]="Пепельная завеса",
+            ["Storm Prism"]="Грозовая призма",
+            ["Astral Familiar"]="Звёздный спутник",
+            ["Citadel March"]="Марш цитадели",
+            ["Solar Verdict"]="Приговор солнца",
+            ["Flame Burst"]="Вспышка пламени",
+            ["Absolute Zero"]="Абсолютный ноль",
+            ["Overload"]="Перегрузка",
+"""
+T = "GlikaRussianLocalization.Translate"
+
+
+def patch(relative, pairs):
+    global text
+    path = SCRIPTS / relative
+    text = path.read_text(encoding="utf-8")
+    for old, new in pairs:
+        replace(old, new, old)
+    path.write_text(text, encoding="utf-8")
+
+
+patch("UI/GlikaRussianLocalization.cs", [('            ["CHANGE"]="СМЕНИТЬ",\n', '            ["CHANGE"]="СМЕНИТЬ",\n' + NEW_PHRASES)])
+
+# the creature card; the English "draft" note from the data file is not for players
+text = (SCRIPTS / "Summoning/SummonService.cs").read_text(encoding="utf-8")
+start = text.find('                return creature.name+"  //  "+creature.rarity')
+end = text.find("creature.lore;", start)
+if start < 0 or end < 0:
+    raise SystemExit("MenuArt: creature card not found")
+text = text[:start] + """                return creature.name+"  //  "+T(creature.rarity)+"\\nФракция: "+T(creature.faction)+"   Класс: "+T(creature.@class)+
+                    "\\nСтихия: "+T(creature.element)+"\\nЗдоровье: "+stats.hp+"   Атака: "+stats.attack+"   Защита: "+stats.defense+"   Скорость: "+stats.speed+
+                    "\\n\\nУмение: "+T(skill.name)+"\\n"+T(skill.effect)+"  |  сила "+skill.power+"  |  перезарядка "+skill.cooldownTurns+
+                    "\\nЦель: "+T(skill.targetRule);""".replace("T(", T + "(") + text[end + len("creature.lore;"):]
+(SCRIPTS / "Summoning/SummonService.cs").write_text(text, encoding="utf-8")
+
+panel = (SCRIPTS / "Summoning/CollectionRosterPanel.cs").read_text(encoding="utf-8")
+for field in ("result.Rarity", "result.Faction", "result.Class", "result.Element", "SummonService.GetCreatureRarity(creatureId) +"):
+    bare = field.rstrip(" +")
+    panel = panel.replace('+ ' + field, '+ ' + T + '(' + bare + ')' + (" +" if field.endswith("+") else ""))
+panel = panel.replace('(unlocked ? "◆ " : "◈ LOCKED  ") + name', '(unlocked ? "◆ " : "◈ ") + name')
+panel = panel.replace('"??? // " + SummonService.GetCreatureRarity(creatureId)', '"??? // " + ' + T + '(SummonService.GetCreatureRarity(creatureId))')
+panel = panel.replace('"  //  " + SummonService.GetCreatureRarity(creatureId) +', '"  //  " + ' + T + '(SummonService.GetCreatureRarity(creatureId)) +')
+panel = panel.replace('(rarityFilter==""?"все":rarityFilter)', '(rarityFilter==""?"все":' + T + '(rarityFilter))')
+panel = panel.replace('(classFilter==""?"все":classFilter)', '(classFilter==""?"все":' + T + '(classFilter))')
+(SCRIPTS / "Summoning/CollectionRosterPanel.cs").write_text(panel, encoding="utf-8")
+
+patch("Summoning/GlikaSummonCinematicOverlay.cs", [('result.Rarity.ToUpperInvariant() + "  //  SUMMONED"', T + '(result.Rarity).ToUpperInvariant() + "  //  ПРИЗВАН"')])
+print("Added Russian names for skills, rarities and classes.")

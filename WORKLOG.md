@@ -154,3 +154,4 @@ GitHub: `claude/review-fixes`
 - Added ApplyMenuArt.py + MenuArt/: temple backdrop in menu and battle, shop as five picture cards, battle log moved to the top left, Russian starter message. IGNIS and FROST recut with soft edges. Checked statically only.
 - Fixed the empty summon screen: CollectionRosterPanel kept the Transform destroyed by AddComponent<RectTransform>(), so its controls were created outside the canvas. Captions in Russian, overlapping controls moved apart. Checked statically only.
 - Five painted arenas (by region and boss) replace the flat floor; camera 34->31; new cut-outs for Brann, Iven, Alden, Varka, Elowen. Checked statically only.
+- Russian names for skills, rarities, classes, factions, the creature card and battle messages. The published APK is re-signed with a permanent key kept outside the repository.
