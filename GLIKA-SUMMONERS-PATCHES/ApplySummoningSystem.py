@@ -848,7 +848,7 @@ for required in ("CollectionRosterPanel", "rosterPanel.Initialize", "ApplyCatalo
     if required not in battle:
         raise SystemExit("Generated BattlePrototype integration is missing: " + required)
 battle = battle.replace(
-    "        private void StartRound()\\n        {",
+    "        private void StartRound()\n        {",
     """        private void StartRound()
         {
             if (allies.Count == 0 || enemies.Count == 0)
