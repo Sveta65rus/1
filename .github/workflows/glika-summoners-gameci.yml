@@ -36,7 +36,7 @@ jobs:
           python-version: '3.12'
 
       - name: Validate runtime patch script syntax
-        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
+        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
 
       - name: Install C# syntax parser
         run: python -m pip install tree-sitter tree-sitter-c-sharp
@@ -56,6 +56,7 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py
           python GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py
           python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
           python - <<'PY'
           from pathlib import Path
           from tree_sitter import Language, Parser
@@ -77,6 +78,20 @@ jobs:
               for forbidden in ("Shader.Find(", "new Material(", ".material"):
                   if forbidden in source:
                       raise SystemExit(f"{label} still contains {forbidden}")
+          rig_path = root / "Assets/_Project/Scripts/Battle/GuardianProceduralAnimator.cs"
+          if not rig_path.is_file():
+              raise SystemExit("Procedural guardian animation rig is missing")
+          rig = rig_path.read_text(encoding="utf-8")
+          if "GameObject.CreatePrimitive" in factory or "PrimitiveType." in factory:
+              raise SystemExit("GuardianVisualFactory still builds primitive placeholder models")
+          for required in ("MeshFilter", "BuildEllipsoid", "BuildCone", "Resources.Load<Material>", "MaterialPropertyBlock"):
+              if required not in factory:
+                  raise SystemExit("Procedural mesh factory is missing " + required)
+          for required in ("TriggerAttack", "TriggerHit", "TriggerSummon", "Arm_L", "Leg_0"):
+              if required not in rig:
+                  raise SystemExit("Procedural animation rig is missing " + required)
+          if "attackerRig.TriggerAttack()" not in battle or "targetRig.TriggerHit()" not in battle:
+              raise SystemExit("Battle strike/hit actions are not connected to the creature rig")
           health = battle.split("private void UpdateHealthBar", 1)[1].split("private string BuildStageInfo", 1)[0]
           if "MaterialPropertyBlock" not in health:
               raise SystemExit("Health bar does not use MaterialPropertyBlock")
@@ -157,6 +172,7 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py
           python GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py
           python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
           test -f "$UNITY_PROJECT_PATH/Assets/Editor/GlikaRuntimeShaderSetup.cs"
           test -f "$UNITY_PROJECT_PATH/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
           echo "Build-only fixes applied. Protected source folder remains unchanged."
