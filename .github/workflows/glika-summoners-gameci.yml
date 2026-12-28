@@ -36,7 +36,7 @@ jobs:
           python-version: '3.12'
 
       - name: Validate runtime patch script syntax
-        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyPinkFix.py
+        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyPinkFix.py GLIKA-SUMMONERS-PATCHES/ApplyGraphicsUpgrade.py
 
       - name: Install C# syntax parser
         run: python -m pip install tree-sitter tree-sitter-c-sharp
@@ -53,6 +53,7 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py
           python GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py
           python GLIKA-SUMMONERS-PATCHES/ApplyPinkFix.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyGraphicsUpgrade.py
           python - <<'PY'
           from pathlib import Path
           from tree_sitter import Language, Parser
