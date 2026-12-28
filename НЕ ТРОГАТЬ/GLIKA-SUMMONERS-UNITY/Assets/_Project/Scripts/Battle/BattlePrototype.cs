@@ -936,6 +936,27 @@ namespace Glika.Summoners
                         }
                     }
                     return true;
+                case SkillEffect.Cleanse:
+                {
+                    Combatant cleanseTarget = selected != null && selected.Alive && selected.IsAlly ? selected : caster;
+                    bool hadNegativeEffect = cleanseTarget.BurnTurns > 0 ||
+                                             cleanseTarget.StunTurns > 0 ||
+                                             cleanseTarget.FreezeTurns > 0;
+                    if (!hadNegativeEffect)
+                    {
+                        WriteLog(skill.DisplayName + " has no negative effects to remove from " + cleanseTarget.Name + ".");
+                        return false;
+                    }
+
+                    cleanseTarget.BurnTurns = 0;
+                    cleanseTarget.BurnDamage = 0;
+                    cleanseTarget.StunTurns = 0;
+                    cleanseTarget.FreezeTurns = 0;
+                    if (visuals.TryGetValue(cleanseTarget, out var cleansedVisual))
+                        SpawnImpact(cleansedVisual.transform.position, new Color(.25f, 1f, .55f));
+                    WriteLog(caster.Name + " uses " + skill.DisplayName + " and cleanses " + cleanseTarget.Name + ".");
+                    return true;
+                }
                 default:
                     Debug.LogError("[GLIKA] Unsupported ScriptableObject skill effect: " + skill.Effect);
                     return false;
@@ -953,7 +974,10 @@ namespace Glika.Summoners
             if (freeze) target.FreezeTurns = Mathf.Max(1, duration);
             else target.StunTurns = Mathf.Max(1, duration);
             if (target.IsBoss) target.BossControlCooldown = 2;
-            WriteLog(target.Name + (freeze ? " is frozen for one turn." : " is stunned for one turn."));
+            int appliedDuration = Mathf.Max(1, duration);
+            string stateName = freeze ? "frozen" : "stunned";
+            WriteLog(target.Name + " is " + stateName + " for " + appliedDuration +
+                (appliedDuration == 1 ? " turn." : " turns."));
         }
 
         private float ElementMultiplier(string attackElement, string targetElement)
