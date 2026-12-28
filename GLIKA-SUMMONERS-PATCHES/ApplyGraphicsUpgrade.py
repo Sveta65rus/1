@@ -1,137 +1,186 @@
 #!/usr/bin/env python3
-"""Apply the GLIKA arena graphics upgrade to the disposable CI Unity project copy."""
+"""Graphics upgrade for the disposable Unity copy. Run after ApplyPinkFix.py."""
 from pathlib import Path
 
-path = Path("GLIKA-SUMMONERS-UNITY/Assets/_Project/Scripts/Battle/BattlePrototype.cs")
-source = path.read_text(encoding="utf-8")
+assets = Path("GLIKA-SUMMONERS-UNITY/Assets")
+editor_dir = assets / "Editor"
+editor_dir.mkdir(parents=True, exist_ok=True)
+battle_dir = assets / "_Project/Scripts/Battle"
+battle_dir.mkdir(parents=True, exist_ok=True)
 
-for using_line in (
-    "using UnityEngine.Rendering;\n",
-    "using UnityEngine.Rendering.Universal;\n",
-):
-    if using_line not in source:
-        marker = "using UnityEngine;\n"
-        assert marker in source, "UnityEngine using marker not found"
-        source = source.replace(marker, marker + using_line, 1)
+(editor_dir / "GlikaGraphicsSetup.cs").write_text(r'''#if UNITY_EDITOR
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
-start_marker = "            BuildArena(); BuildCamera(); BuildHud();"
-if "ConfigureArenaGraphics();" not in source:
-    assert source.count(start_marker) == 1, "BattlePrototype Start setup marker not found exactly once"
-    source = source.replace(
-        start_marker,
-        "            BuildArena(); BuildCamera(); ConfigureArenaGraphics(); BuildHud();",
-        1,
-    )
+namespace Glika.Summoners.Editor
+{
+    internal static class GlikaGraphicsSetup
+    {
+        public static void Ensure()
+        {
+            var pipeline = GraphicsSettings.defaultRenderPipeline as UniversalRenderPipelineAsset;
+            if (pipeline == null)
+                throw new System.InvalidOperationException("GLIKA URP pipeline was not created before graphics setup.");
+            pipeline.supportsHDR = true;
+            pipeline.msaaSampleCount = 4;
+            pipeline.shadowDistance = 40f;
+            EditorUtility.SetDirty(pipeline);
 
-method_marker = "        private void PauseBattle()"
-method = r"""
-        // Runtime URP post-processing and atmospheric effects for the battle arena.
-        private void ConfigureArenaGraphics()
+            var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(
+                "Assets/_Project/Rendering/GLIKA_UniversalRenderer.asset");
+            if (renderer == null)
+                throw new System.InvalidOperationException("GLIKA_UniversalRenderer.asset was not found.");
+            var postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(
+                "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");
+            if (postProcessData == null)
+                throw new System.InvalidOperationException("URP PostProcessData asset was not found at the expected package path.");
+            renderer.postProcessData = postProcessData;
+            EditorUtility.SetDirty(renderer);
+
+            if (!AssetDatabase.IsValidFolder("Assets/Resources"))
+                AssetDatabase.CreateFolder("Assets", "Resources");
+            const string path = "Assets/Resources/GLIKA_PostProfile.asset";
+            AssetDatabase.DeleteAsset(path);
+            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(profile, path);
+
+            var bloom = Add<Bloom>(profile);
+            bloom.threshold.Override(.9f);
+            bloom.intensity.Override(.8f);
+            bloom.scatter.Override(.65f);
+            Add<Tonemapping>(profile).mode.Override(TonemappingMode.Neutral);
+            var color = Add<ColorAdjustments>(profile);
+            color.postExposure.Override(.15f);
+            color.contrast.Override(12f);
+            color.saturation.Override(12f);
+            var vignette = Add<Vignette>(profile);
+            vignette.intensity.Override(.26f);
+            vignette.smoothness.Override(.5f);
+
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
+        }
+
+        private static T Add<T>(VolumeProfile profile) where T : VolumeComponent
+        {
+            var component = profile.Add<T>(false);
+            AssetDatabase.AddObjectToAsset(component, profile);
+            return component;
+        }
+    }
+}
+#endif
+''', encoding="utf-8")
+
+(battle_dir / "GlikaGraphicsEnhancer.cs").write_text(r'''using System.Collections;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace Glika.Summoners
+{
+    public sealed class GlikaGraphicsEnhancer : MonoBehaviour
+    {
+        private const int Count = 28;
+        private readonly Transform[] motes = new Transform[Count];
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Install()
+        {
+            var go = new GameObject("GLIKA Graphics");
+            DontDestroyOnLoad(go);
+            go.AddComponent<GlikaGraphicsEnhancer>();
+        }
+
+        private IEnumerator Start()
         {
             Application.targetFrameRate = 60;
-            QualitySettings.vSyncCount = 0;
-            QualitySettings.antiAliasing = 2;
+            var volume = gameObject.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.sharedProfile = Resources.Load<VolumeProfile>("GLIKA_PostProfile");
+            if (volume.sharedProfile == null)
+                Debug.LogError("GLIKA post-processing profile GLIKA_PostProfile is missing from Resources.");
 
-            var camera = Camera.main;
-            if (camera != null)
+            var material = Resources.Load<Material>("GLIKA_RuntimeUnlit");
+            if (material == null)
+                Debug.LogError("GLIKA runtime material GLIKA_RuntimeUnlit is missing from Resources.");
+            var block = new MaterialPropertyBlock();
+            block.SetColor("_BaseColor", new Color(.5f, 1.8f, 1.1f));
+            for (int i = 0; i < Count && material != null; i++)
             {
-                camera.allowMSAA = true;
-                var additionalCameraData = camera.GetComponent<UniversalAdditionalCameraData>();
-                if (additionalCameraData == null)
-                    additionalCameraData = camera.gameObject.AddComponent<UniversalAdditionalCameraData>();
-                additionalCameraData.renderPostProcessing = true;
-                additionalCameraData.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
+                var mote = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(mote.GetComponent<Collider>());
+                mote.transform.SetParent(transform, false);
+                mote.transform.localScale = Vector3.one * Random.Range(.025f, .06f);
+                mote.transform.position = new Vector3(Random.Range(-8f, 8f), Random.Range(0f, 3f), Random.Range(-4.5f, 4.5f));
+                var r = mote.GetComponent<Renderer>();
+                r.sharedMaterial = material;
+                r.SetPropertyBlock(block);
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                motes[i] = mote.transform;
             }
 
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.055f, 0.105f, 0.095f, 1f);
-            RenderSettings.fogStartDistance = 13f;
-            RenderSettings.fogEndDistance = 42f;
-            RenderSettings.ambientIntensity = 1.05f;
-
-            var volumeObject = GameObject.Find("GLIKA Arena Post Processing");
-            if (volumeObject == null)
-                volumeObject = new GameObject("GLIKA Arena Post Processing");
-            var volume = volumeObject.GetComponent<Volume>();
-            if (volume == null) volume = volumeObject.AddComponent<Volume>();
-            volume.isGlobal = true;
-            volume.priority = 5f;
-            if (volume.sharedProfile == null)
-                volume.sharedProfile = ScriptableObject.CreateInstance<VolumeProfile>();
-            var profile = volume.sharedProfile;
-
-            Bloom bloom;
-            if (!profile.TryGet(out bloom)) bloom = profile.Add<Bloom>(true);
-            bloom.active = true;
-            bloom.threshold.Override(1.05f);
-            bloom.intensity.Override(0.65f);
-            bloom.scatter.Override(0.62f);
-
-            ColorAdjustments color;
-            if (!profile.TryGet(out color)) color = profile.Add<ColorAdjustments>(true);
-            color.active = true;
-            color.postExposure.Override(0.05f);
-            color.contrast.Override(12f);
-            color.saturation.Override(18f);
-
-            Vignette vignette;
-            if (!profile.TryGet(out vignette)) vignette = profile.Add<Vignette>(true);
-            vignette.active = true;
-            vignette.color.Override(new Color(0.012f, 0.025f, 0.022f, 1f));
-            vignette.intensity.Override(0.22f);
-            vignette.smoothness.Override(0.72f);
-
-            Tonemapping tonemapping;
-            if (!profile.TryGet(out tonemapping)) tonemapping = profile.Add<Tonemapping>(true);
-            tonemapping.active = true;
-            tonemapping.mode.Override(TonemappingMode.ACES);
-
-            if (GameObject.Find("GLIKA Arena Glow Particles") == null)
+            var wait = new WaitForSeconds(.5f);
+            while (true)
             {
-                var particlesObject = new GameObject("GLIKA Arena Glow Particles");
-                particlesObject.transform.position = new Vector3(0f, 1.4f, 0f);
-                var particles = particlesObject.AddComponent<ParticleSystem>();
-                var main = particles.main;
-                main.loop = true;
-                main.duration = 12f;
-                main.startLifetime = new ParticleSystem.MinMaxCurve(3.5f, 6f);
-                main.startSpeed = new ParticleSystem.MinMaxCurve(0.08f, 0.28f);
-                main.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.09f);
-                main.maxParticles = 90;
-                main.simulationSpace = ParticleSystemSimulationSpace.World;
-                main.startColor = new Color(0.35f, 1f, 0.72f, 0.72f);
-                var emission = particles.emission;
-                emission.rateOverTime = 8f;
-                var shape = particles.shape;
-                shape.shapeType = ParticleSystemShapeType.Box;
-                shape.scale = new Vector3(15f, 2.2f, 8f);
-                var velocity = particles.velocityOverLifetime;
-                velocity.enabled = true;
-                velocity.y = new ParticleSystem.MinMaxCurve(0.08f, 0.22f);
-                var renderer = particles.GetComponent<ParticleSystemRenderer>();
-                renderer.renderMode = ParticleSystemRenderMode.Billboard;
-                renderer.sortingFudge = 1f;
-                particles.Play();
+                yield return wait;
+                var cam = Camera.main;
+                if (cam == null) continue;
+                cam.allowHDR = true;
+                var additional = cam.GetComponent<UniversalAdditionalCameraData>();
+                if (additional == null)
+                    additional = cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
+                additional.renderPostProcessing = volume.sharedProfile != null;
+                float distance = cam.transform.position.magnitude;
+                RenderSettings.fog = true;
+                RenderSettings.fogMode = FogMode.Linear;
+                RenderSettings.fogColor = cam.backgroundColor;
+                RenderSettings.fogStartDistance = distance;
+                RenderSettings.fogEndDistance = distance + 22f;
+                RenderSettings.ambientMode = AmbientMode.Trilight;
+                RenderSettings.ambientSkyColor = new Color(.45f, .58f, .68f);
+                RenderSettings.ambientEquatorColor = new Color(.28f, .36f, .38f);
+                RenderSettings.ambientGroundColor = new Color(.12f, .14f, .13f);
             }
         }
 
-"""
-if "private void ConfigureArenaGraphics()" not in source:
-    assert source.count(method_marker) == 1, "BattlePrototype insertion point not found exactly once"
-    source = source.replace(method_marker, method + method_marker, 1)
+        // Subtle orbit is intentional; verify battle framing in Unity before shipping.
+        private void LateUpdate()
+        {
+            var cam = Camera.main;
+            if (cam == null) return;
+            float yaw = Mathf.Sin(Time.unscaledTime * .25f) * 10f;
+            var rotation = Quaternion.Euler(28f, yaw, 0f);
+            float distance = cam.aspect < 1f ? 19.5f : 17f;
+            cam.transform.SetPositionAndRotation(
+                new Vector3(0f, .6f, .3f) - rotation * Vector3.forward * distance, rotation);
+            cam.fieldOfView = 46f;
+        }
 
-required = (
-    "ConfigureArenaGraphics();",
-    "bloom.intensity.Override(0.65f);",
-    "vignette.intensity.Override(0.22f);",
-    "AntialiasingMode.FastApproximateAntialiasing",
-    "RenderSettings.fog = true;",
-    "GLIKA Arena Glow Particles",
-    "Application.targetFrameRate = 60;",
-)
-for token in required:
-    assert token in source, f"Graphics upgrade missing expected setting: {token}"
+        private void Update()
+        {
+            foreach (var mote in motes)
+            {
+                if (mote == null) continue;
+                var p = mote.position;
+                p.y += Time.deltaTime * .25f;
+                if (p.y > 3.2f) p.y = 0f;
+                mote.position = p;
+            }
+        }
+    }
+}
+''', encoding="utf-8")
 
-path.write_text(source, encoding="utf-8")
-print("Applied URP bloom, color grading, vignette, FXAA/MSAA, arena fog and floating particles.")
+build = editor_dir / "GlikaAndroidBuild.cs"
+if not build.is_file():
+    raise SystemExit("GlikaAndroidBuild.cs not found in disposable Unity copy.")
+b = build.read_text(encoding="utf-8")
+marker = "            GlikaRuntimeShaderSetup.EnsureAssets();"
+assert b.count(marker) == 1, "Run ApplyRuntimeFixes.py first; expected runtime shader setup marker exactly once."
+call = "            GlikaGraphicsSetup.Ensure();"
+if call not in b:
+    build.write_text(b.replace(marker, marker + "\n" + call, 1), encoding="utf-8")
+print("Applied guarded URP profile and runtime arena graphics enhancer.")
