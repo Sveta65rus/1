@@ -129,6 +129,7 @@ jobs:
     needs: validate
     env:
       UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
       UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
       UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
     steps:
@@ -174,9 +175,14 @@ jobs:
       - name: Verify Unity license secrets
         shell: bash
         run: |
-          if [[ -z "$UNITY_LICENSE" || -z "$UNITY_EMAIL" || -z "$UNITY_PASSWORD" ]]; then
-            echo "::error::Unity license/account secrets are required for the compile-only check."
+          if [[ ( -z "$UNITY_LICENSE" && -z "$UNITY_SERIAL" ) || -z "$UNITY_EMAIL" || -z "$UNITY_PASSWORD" ]]; then
+            echo "::error::Unity activation requires UNITY_EMAIL and UNITY_PASSWORD plus either UNITY_LICENSE (.ulf) or UNITY_SERIAL (professional serial / supported CI serial)."
             exit 1
+          fi
+          if [[ -n "$UNITY_SERIAL" ]]; then
+            echo "Unity activation mode: UNITY_SERIAL."
+          else
+            echo "Unity activation mode: UNITY_LICENSE file. Note: Unity 6 headless containers may require a Build Server entitlement; a Personal license may not activate in this environment."
           fi
 
       - name: Compile C# scripts in Unity Editor (no APK/player build)
@@ -187,7 +193,7 @@ jobs:
           set -Eeuo pipefail
           set +e
           docker run --rm \
-            -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -e UNITY_LICENSE -e UNITY_SERIAL -e UNITY_EMAIL -e UNITY_PASSWORD \
             -v "$GITHUB_WORKSPACE/GLIKA-SUMMONERS-UNITY:/project" \
             "$UNITY_BUILDER_IMAGE" \
             bash -lc 'unity-editor -batchmode -nographics -quit -projectPath /project -logFile /project/UnityCompile.log'
@@ -257,9 +263,14 @@ jobs:
       - name: Verify Unity license secrets
         shell: bash
         run: |
-          if [[ -z "$UNITY_LICENSE" || -z "$UNITY_EMAIL" || -z "$UNITY_PASSWORD" ]]; then
-            echo "::error::Unity license/account secrets are required for PlayMode tests."
+          if [[ ( -z "$UNITY_LICENSE" && -z "$UNITY_SERIAL" ) || -z "$UNITY_EMAIL" || -z "$UNITY_PASSWORD" ]]; then
+            echo "::error::Unity activation requires UNITY_EMAIL and UNITY_PASSWORD plus either UNITY_LICENSE (.ulf) or UNITY_SERIAL."
             exit 1
+          fi
+          if [[ -n "$UNITY_SERIAL" ]]; then
+            echo "Unity PlayMode activation mode: UNITY_SERIAL."
+          else
+            echo "Unity PlayMode activation mode: UNITY_LICENSE file. Unity 6 headless containers may reject Personal licenses because they lack the headless Editor entitlement."
           fi
 
       - name: Run Unity PlayMode tests
@@ -269,7 +280,7 @@ jobs:
           set -Eeuo pipefail
           set +e
           docker run --rm \
-            -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -e UNITY_LICENSE -e UNITY_SERIAL -e UNITY_EMAIL -e UNITY_PASSWORD \
             -v "$GITHUB_WORKSPACE/GLIKA-SUMMONERS-UNITY:/project" \
             "$UNITY_BUILDER_IMAGE" \
             bash -lc 'unity-editor -batchmode -nographics -projectPath /project -runTests -testPlatform PlayMode -testResults /project/PlayModeResults.xml -logFile /project/PlayMode.log'
@@ -390,19 +401,24 @@ jobs:
       - name: Verify Unity Personal license
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         shell: bash
         run: |
-          if [[ -z "$UNITY_LICENSE" ]]; then
-            echo "::error::Missing GitHub Actions secret UNITY_LICENSE. Add the Unity Personal .ulf license contents as a repository secret named UNITY_LICENSE."
+          if [[ -z "$UNITY_LICENSE" && -z "$UNITY_SERIAL" ]]; then
+            echo "::error::Set UNITY_SERIAL for a professional/CI serial, or UNITY_LICENSE to the contents of the Unity .ulf file."
             exit 1
           fi
           if [[ -z "$UNITY_EMAIL" || -z "$UNITY_PASSWORD" ]]; then
-            echo "::error::Missing UNITY_EMAIL or UNITY_PASSWORD. GameCI requires the Unity account email and password together with UNITY_LICENSE."
+            echo "::error::Missing UNITY_EMAIL or UNITY_PASSWORD."
             exit 1
           fi
-          echo "Unity license and account secrets are present. Values are hidden."
+          if [[ -n "$UNITY_SERIAL" ]]; then
+            echo "Unity activation configured with UNITY_SERIAL. Secret values are hidden."
+          else
+            echo "Unity activation configured with UNITY_LICENSE. Secret values are hidden; Personal licenses may not provide the headless entitlement required by Unity 6 containers."
+          fi
 
       - name: Free runner disk space for Unity Android image
         shell: bash
