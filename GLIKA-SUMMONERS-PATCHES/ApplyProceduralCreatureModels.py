@@ -186,8 +186,8 @@ namespace Glika.Summoners
             for(int y=0;y<latitude;y++) for(int x=0;x<longitude;x++)
             {
                 int a=y*(longitude+1)+x,b=a+longitude+1;
-                triangles[k++]=a;triangles[k++]=b;triangles[k++]=a+1;
-                triangles[k++]=a+1;triangles[k++]=b;triangles[k++]=b+1;
+                triangles[k++]=a;triangles[k++]=a+1;triangles[k++]=b;
+                triangles[k++]=a+1;triangles[k++]=b+1;triangles[k++]=b;
             }
             var mesh=new Mesh{name="GLIKA_LowPoly_Ellipsoid"};
             mesh.vertices=vertices;mesh.normals=normals;mesh.uv=uv;mesh.triangles=triangles;mesh.RecalculateBounds();
@@ -201,7 +201,7 @@ namespace Glika.Summoners
             { float a=2*Mathf.PI*i/segments; vertices[i+2]=new Vector3(Mathf.Cos(a)*.5f,-.5f,Mathf.Sin(a)*.5f); }
             var triangles=new int[segments*6];int t=0;
             for(int i=0;i<segments;i++)
-            { int a=i+2,b=(i+1)%segments+2; triangles[t++]=0;triangles[t++]=a;triangles[t++]=b;triangles[t++]=1;triangles[t++]=b;triangles[t++]=a; }
+            { int a=i+2,b=(i+1)%segments+2; triangles[t++]=0;triangles[t++]=b;triangles[t++]=a;triangles[t++]=1;triangles[t++]=a;triangles[t++]=b; }
             var mesh=new Mesh{name="GLIKA_LowPoly_Crystal"};
             mesh.vertices=vertices;mesh.triangles=triangles;mesh.RecalculateNormals();mesh.RecalculateBounds();
             return mesh;
@@ -220,11 +220,13 @@ namespace Glika.Summoners
         private string creatureId;
         private float phase, attack, hit, cast, summon;
         private Vector3 summonStartScale;
+        private Quaternion baseRotation;
         private bool summoned;
 
         public void Initialize(string id)
         {
             creatureId=id;
+            baseRotation=transform.localRotation;
             head=transform.Find("Head"); armL=transform.Find("Arm_L"); armR=transform.Find("Arm_R");
             leg0=transform.Find("Leg_0"); leg1=transform.Find("Leg_1");
             leg2=transform.Find("Leg_2"); leg3=transform.Find("Leg_3");
@@ -255,9 +257,9 @@ namespace Glika.Summoners
             if(hit>0f)
             {
                 hit=Mathf.MoveTowards(hit,0f,Time.deltaTime*5f);
-                transform.localRotation=Quaternion.Euler(0,0,Mathf.Sin(Time.time*85f)*hit*9f);
+                transform.localRotation=baseRotation*Quaternion.Euler(0,0,Mathf.Sin(Time.time*85f)*hit*9f);
             }
-            else transform.localRotation=Quaternion.Slerp(transform.localRotation,Quaternion.identity,Time.deltaTime*8f);
+            else transform.localRotation=Quaternion.Slerp(transform.localRotation,baseRotation,Time.deltaTime*8f);
             if(cast>0f) cast=Mathf.MoveTowards(cast,0f,Time.deltaTime*1.7f);
             if(summoned)
             {
