@@ -124,3 +124,11 @@ GitHub: `claude/review-fixes`
 - Cleanse selects the currently selected living ally when one is selected; otherwise it cleanses the caster. It removes Burn, Stun, and Freeze, but does not remove Shield or positive state. If there is nothing to cleanse, the skill returns false and does not spend the cooldown or turn.
 - Corrected control-effect combat log text: Freeze/Stun now report the configured applied duration (singular/plural), rather than always claiming one turn.
 - Changes committed to this branch's tracked Unity source. Latest push CI for the resulting head commit passed static validation; Windows Player and Android APK jobs remain skipped by workflow configuration. No Unity Editor compile or live battle test has been performed. No APK; main untouched.
+
+
+## 2026-12-28 — Unity compiler-error audit and patch correction
+- Inspected failed Android run 639 (52241230259) logs. Unity Personal licensing succeeded; the failure was C# compilation, not licensing or runner capacity.
+- Exact compiler errors: missing HashSet import in SquadRosterService.cs; unresolved IsSupportedSummonScroll in generated SummonService.cs; cinematic call used SummonCinematicOverlay while the generated class is GlikaSummonCinematicOverlay; and two GameObject visual variables were accessed as if they were Transform (shard.position/localScale/rotation and crystal.position/rotation/localScale).
+- Corrected the source patch scripts: added using System.Collections.Generic, added the supported-scroll guard to the generated SummonService, aligned the cinematic type name, and routed GameObject transform operations through .transform.
+- Run 639 static validation succeeded but Android Unity compilation failed; no APK artifact exists. The diagnostics artifact was uploaded (ID 18029280568).
+- Next: sync these fixes to both GitHub parallel branches, rerun static validation only (no APK), then use a compile-only Unity check if available. main untouched.
