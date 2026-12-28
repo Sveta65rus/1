@@ -28,11 +28,11 @@ namespace Glika.Summoners.Editor
 
             PlayerSettings.productName = "GLIKA: SUMMONERS";
             PlayerSettings.companyName = "GLIKA";
-            PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.glika.summoners");
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.glika.summoners");
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             EditorUserBuildSettings.buildAppBundle = false;
 
             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
