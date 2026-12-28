@@ -160,7 +160,7 @@ namespace Glika.Summoners
         {
             if (arenaRoot != null) Destroy(arenaRoot.gameObject);
             var existingObjects = new HashSet<int>(
-                FindObjectsOfType<GameObject>().Select(x => x.GetInstanceID()));
+                FindObjectsByType<GameObject>(FindObjectsSortMode.None).Select(x => x.GetInstanceID()));
             string arenaId = currentStage == null ? "emerald_valley" : currentStage.ArenaId;
             bool deepwood = arenaId == "deepwood";
             bool frozen = arenaId == "frozen_ruins";
@@ -274,7 +274,7 @@ namespace Glika.Summoners
 
             var root = new GameObject("Campaign Arena");
             arenaRoot = root.transform;
-            foreach (var sceneObject in FindObjectsOfType<GameObject>())
+            foreach (var sceneObject in FindObjectsByType<GameObject>(FindObjectsSortMode.None))
             {
                 if (!existingObjects.Contains(sceneObject.GetInstanceID()) && sceneObject != root)
                     sceneObject.transform.SetParent(arenaRoot, true);
