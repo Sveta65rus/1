@@ -56,3 +56,10 @@
 - Generated combat skill dispatch blocks use while cooldown remains and reports remaining turns; cooldown comes from the creature's catalog skill after a successful cast.
 - Per-instance star stat multiplier is present in this branch's combat roster generation and scales HP/Attack/Defense; verified source uses `instanceId` as its lookup key.
 - Static source review only. Unity compilation, in-game HUD rendering, runtime skill behavior, Android build, and device testing are not confirmed. No APK built; `main` untouched.
+
+
+## 2026-12-28 — signature skill validation and cooldown guard
+- Signature skill catalog parsing now rejects unsupported effect/target combinations and invalid numeric values (non-finite power/chain ratio, invalid cooldown/duration/secondary power); duration-based control effects require a positive duration.
+- Generated combat dispatch now blocks reuse while the active combatant cooldown is positive and logs remaining turns.
+- Per-instance star multiplier is already present in this branch's roster handoff and scales HP, Attack, and Defense before CreatureSpec creation.
+- Static source checks only. Unity C# compilation, in-editor UI, combat runtime, Android build, and device testing remain unverified. No APK built; main untouched.
