@@ -29,3 +29,12 @@ Scope: repository mirror inspection; no Unity compilation or runtime test.
 - This is a blocker/status record, not a claim that AbilityDefinition integration is complete.
 - Do not modify `main`.
 - Do not claim Unity compilation, gameplay success, or APK creation without corresponding artifacts and logs.
+
+
+## 2026-12-28 — Increment 1 prepared from supplied Scripts.rar
+- The user supplied the Unity Scripts archive. Source inspection confirmed the data handoff gap: RosterController created CreatureSpec without passing CreatureDefinition, so Abilities/Passive/SignatureSkill were lost before combatant creation.
+- Prepared source patch archive GLIKA_SUMMONERS_AbilityDefinition_Increment1.zip. It updates RosterController.cs and BattlePrototype.cs, and adds Battle/validate_ability_handoff.py plus Battle/ABILITY_DEFINITION_INCREMENT_1.md.
+- Active AbilityDefinition wiring passes CreatureDefinition to CreatureSpec and Combatant; first configured Active ability is routed through an EffectEntry executor for Damage, Heal, Shield, Buff, Debuff and Cleanse; target types are resolved; ally click targeting is added; timed stat modifiers tick on owner turns; UI shows configured ability name and cooldown.
+- Fail-closed limitations: Summon effect, nonzero mana cost, unsupported stat modifiers and invalid effect arrays are rejected. PassiveDefinition is carried but not executed because EffectEntry has no trigger/event contract. Only the first active ability is selected; multi-ability UI is not implemented. Legacy SkillDefinition/name-based path remains fallback.
+- Static audit: 17/17 checks passed; C# delimiter scan passed. These are source/static checks only. No Unity compiler, EditMode/PlayMode tests, Android build, or device test was run.
+- Patch is packaged for local application; it has NOT yet been applied to the protected Unity project or committed as Unity source into the six remote branches. No APK built; main untouched.
