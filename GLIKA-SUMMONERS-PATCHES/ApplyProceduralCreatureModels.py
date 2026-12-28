@@ -282,14 +282,14 @@ if not FACTORY.exists() or not BATTLE.exists():
 FACTORY.write_text(factory,encoding="utf-8")
 RIG.write_text(rig,encoding="utf-8")
 battle=BATTLE.read_text(encoding="utf-8")
-anchor = "            Vector3 start = attacker.localPosition;\\n            Quaternion startRotation = attacker.localRotation;"
+needle = "            Vector3 start = attacker.localPosition;"
 injected = """            var attackerRig = attacker.GetComponent<GuardianProceduralAnimator>();
             if (attackerRig != null) attackerRig.TriggerAttack();
             var targetRig = target.GetComponent<GuardianProceduralAnimator>();
             if (targetRig != null) targetRig.TriggerHit();
 """
-if anchor not in battle:
-    raise SystemExit("AnimateStrike insertion anchor missing; refusing partial battle animation patch.")
-battle = battle.replace(anchor, injected + anchor, 1)
+if battle.count(needle) != 1:
+    raise SystemExit("Expected one AnimateStrike start-position line; refusing ambiguous rig hookup.")
+battle = battle.replace(needle, injected + needle, 1)
 BATTLE.write_text(battle,encoding="utf-8")
 print("Installed low-poly mesh creature factory, articulated procedural rig, and battle attack/hit animation hooks.")
