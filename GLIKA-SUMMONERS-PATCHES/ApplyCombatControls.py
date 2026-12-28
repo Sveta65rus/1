@@ -71,8 +71,8 @@ replace_once(
 )
 
 replace_once(
-    "            var camera=go.GetComponent<Camera>()??go.AddComponent<Camera>();",
-    """            var camera=go.GetComponent<Camera>()??go.AddComponent<Camera>();
+    "            if (camera == null) camera = go.AddComponent<Camera>();",
+    """            if (camera == null) camera = go.AddComponent<Camera>();
             if (go.GetComponent<PhysicsRaycaster>() == null)
                 go.AddComponent<PhysicsRaycaster>();""",
     "world-space touch raycaster",
