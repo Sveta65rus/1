@@ -40,7 +40,7 @@ namespace Glika.Summoners
             titleText = TextAt(root, "GLIKA // COLLECTION", new Vector2(.03f,.94f), new Vector2(.39f,.08f), 30, TextAnchor.MiddleLeft);
             shardsText = TextAt(root, "SHARDS: 0", new Vector2(.43f,.94f), new Vector2(.15f,.08f), 18, TextAnchor.MiddleRight);
             scrollsText = TextAt(root, "SCROLLS: 0", new Vector2(.78f,.94f), new Vector2(.10f,.08f), 16, TextAnchor.MiddleRight);
-            summonButton = ButtonAt(root, "SUMMON", new Vector2(.93f,.94f), new Vector2(150,44), SummonBasic);
+            basicSummonButton = ButtonAt(root, "SUMMON", new Vector2(.93f,.94f), new Vector2(150,44), SummonBasic);
             filterText = TextAt(root, "", new Vector2(.03f,.82f), new Vector2(.94f,.04f), 16, TextAnchor.MiddleLeft);
 
             ButtonAt(root, "RARITY", new Vector2(.08f,.875f), new Vector2(150,44), CycleRarity);
@@ -103,7 +103,7 @@ namespace Glika.Summoners
             shardsText.text = "SHARDS: " + CollectionRosterService.Shards;
             int availableScrolls = CampaignProgress.GetInventoryQuantity("BASIC_SUMMON_SCROLL");
             scrollsText.text = "SCROLLS: " + availableScrolls;
-            if (summonButton != null) summonButton.interactable = availableScrolls > 0;
+            if (basicSummonButton != null) basicSummonButton.interactable = availableScrolls > 0;
             filterText.text = "RARITY: "+(rarityFilter==""?"ALL":rarityFilter)+"   CLASS: "+(classFilter==""?"ALL":classFilter)+
                 "   SORT: "+sort+"   FAVORITES: "+(favoritesOnly?"ON":"OFF")+"   NEW: "+(newOnly?"ON":"OFF")+"   DUPLICATES: "+(duplicatesOnly?"ON":"OFF");
             foreach(var row in rows) Destroy(row);
