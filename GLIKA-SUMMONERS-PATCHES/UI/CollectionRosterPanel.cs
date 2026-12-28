@@ -168,15 +168,15 @@ namespace Glika.Summoners
             if (!unlocked)
             {
                 string hiddenModelName = SummonService.GetCreatureName(creatureId);
-                var silhouette = GlikaModels.TryCreate(hiddenModelName, false, previewRoot);
-                if (silhouette != null)
+                Color silhouetteAccent = new Color(.08f, .42f, .25f);
+                var silhouette = GuardianVisualFactory.Create(hiddenModelName, silhouetteAccent, false, previewRoot);
+                foreach (var renderer in silhouette.GetComponentsInChildren<Renderer>(true))
                 {
-                    foreach (var renderer in silhouette.GetComponentsInChildren<Renderer>(true))
-                    {
-                        var dark = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                        dark.color = new Color(.008f, .018f, .014f, 1f);
-                        renderer.material = dark;
-                    }
+                    var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                    if (shader == null) continue;
+                    var dark = new Material(shader);
+                    dark.color = new Color(.008f, .018f, .014f, 1f);
+                    renderer.material = dark;
                 }
                 detailText.text = "НЕОТКРЫТЫЙ ГЕРОЙ\n\nСилуэт скрыт до первого призыва.\nРедкость: " +
                     SummonService.GetCreatureRarity(creatureId) + "\nНайдите героя в призыве, чтобы открыть его карточку.";
@@ -186,7 +186,7 @@ namespace Glika.Summoners
             var entry = CollectionRosterService.GetAll().FirstOrDefault(x => x.InstanceId == instanceId);
             if (entry == null) { selectedInstanceId = null; Refresh(); return; }
             string modelName = SummonService.GetCreatureName(creatureId);
-            GlikaModels.TryCreate(modelName, false, previewRoot);
+            GuardianVisualFactory.Create(modelName, new Color(.18f, .78f, .48f), false, previewRoot);
             CollectionRosterService.MarkViewed(instanceId);
             detailText.text = SummonService.GetCreatureCardSummary(creatureId) +
                 "\n\nКОПИЙ: " + CollectionRosterService.GetCopyCount(creatureId) +
