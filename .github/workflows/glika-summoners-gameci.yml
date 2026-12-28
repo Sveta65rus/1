@@ -149,7 +149,7 @@ jobs:
             exit 1
           fi
 
-      - name: Apply runtime fixes to disposable Unity copy
+      - name: Apply runtime, graphics, menu and summoning fixes to disposable Unity copy
         shell: bash
         run: |
           set -Eeuo pipefail
