@@ -40,5 +40,20 @@ replace("bar.transform.localPosition=new Vector3(0,-.05f,-.2f);", "bar.transform
 replace("bar.localPosition=new Vector3(-.525f*(1-ratio),-.05f,-.2f);", "bar.localPosition=new Vector3(-.525f*(1-ratio),-.22f,-.9f);", "health bar update")
 replace("return lane % 2 == 0 ? 2.5f : 5.4f;", "return lane % 2 == 0 ? 2.3f : 5.7f;", "lanes")
 replace('"  //  ELEMENTAL ADVANTAGE!" : multiplier < 1f ? "  //  RESISTED" : ""', '" (сильный удар)" : multiplier < 1f ? " (слабый удар)" : ""', "affinity")
+# effects: the old ones were built from flattened spheres and cubes
+start = text.find("        private IEnumerator AnimateImpact(")
+end = text.find("        private void ShowStageSelection()", start)
+if start < 0 or end < 0:
+    raise SystemExit("UiRedesign: old effects not found")
+text = text[:start] + text[end:]
+replace("Destroy(marker.GetComponent<Collider>());marker.SetActive(false);",
+        "Destroy(marker.GetComponent<Collider>());marker.GetComponent<MeshRenderer>().enabled=false;MarkerGlow(marker.transform,ally);marker.SetActive(false);",
+        "target marker")
+shutil.copyfile(SOURCE / "GlikaFx.cs", ROOT / "Battle/GlikaFx.cs")
+shutil.copyfile(SOURCE / "BattlePrototype.Fx.cs", ROOT / "Battle/BattlePrototype.Fx.cs")
+art = ROOT.parent / "Resources/Fx"
+art.mkdir(parents=True, exist_ok=True)
+for picture in sorted((SOURCE.parent / "FxArt").glob("*.png")):
+    shutil.copyfile(picture, art / picture.name)
 path.write_text(text, encoding="utf-8")
 print("Installed the new menu, battle, shop and hero screens.")
