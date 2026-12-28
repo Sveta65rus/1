@@ -3,12 +3,8 @@
 from pathlib import Path
 
 assets = Path("GLIKA-SUMMONERS-UNITY/Assets")
-editor_dir = assets / "Editor"
-editor_dir.mkdir(parents=True, exist_ok=True)
-battle_dir = assets / "_Project/Scripts/Battle"
-battle_dir.mkdir(parents=True, exist_ok=True)
 
-(editor_dir / "GlikaGraphicsSetup.cs").write_text(r'''#if UNITY_EDITOR
+(assets / "Editor/GlikaGraphicsSetup.cs").write_text(r'''#if UNITY_EDITOR
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -20,9 +16,7 @@ namespace Glika.Summoners.Editor
     {
         public static void Ensure()
         {
-            var pipeline = GraphicsSettings.defaultRenderPipeline as UniversalRenderPipelineAsset;
-            if (pipeline == null)
-                throw new System.InvalidOperationException("GLIKA URP pipeline was not created before graphics setup.");
+            var pipeline = (UniversalRenderPipelineAsset)GraphicsSettings.defaultRenderPipeline;
             pipeline.supportsHDR = true;
             pipeline.msaaSampleCount = 4;
             pipeline.shadowDistance = 40f;
@@ -30,13 +24,8 @@ namespace Glika.Summoners.Editor
 
             var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(
                 "Assets/_Project/Rendering/GLIKA_UniversalRenderer.asset");
-            if (renderer == null)
-                throw new System.InvalidOperationException("GLIKA_UniversalRenderer.asset was not found.");
-            var postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(
+            renderer.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(
                 "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");
-            if (postProcessData == null)
-                throw new System.InvalidOperationException("URP PostProcessData asset was not found at the expected package path.");
-            renderer.postProcessData = postProcessData;
             EditorUtility.SetDirty(renderer);
 
             if (!AssetDatabase.IsValidFolder("Assets/Resources"))
@@ -74,7 +63,7 @@ namespace Glika.Summoners.Editor
 #endif
 ''', encoding="utf-8")
 
-(battle_dir / "GlikaGraphicsEnhancer.cs").write_text(r'''using System.Collections;
+(assets / "_Project/Scripts/Battle/GlikaGraphicsEnhancer.cs").write_text(r'''using System.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -100,12 +89,8 @@ namespace Glika.Summoners
             var volume = gameObject.AddComponent<Volume>();
             volume.isGlobal = true;
             volume.sharedProfile = Resources.Load<VolumeProfile>("GLIKA_PostProfile");
-            if (volume.sharedProfile == null)
-                Debug.LogError("GLIKA post-processing profile GLIKA_PostProfile is missing from Resources.");
 
             var material = Resources.Load<Material>("GLIKA_RuntimeUnlit");
-            if (material == null)
-                Debug.LogError("GLIKA runtime material GLIKA_RuntimeUnlit is missing from Resources.");
             var block = new MaterialPropertyBlock();
             block.SetColor("_BaseColor", new Color(.5f, 1.8f, 1.1f));
             for (int i = 0; i < Count && material != null; i++)
@@ -129,10 +114,7 @@ namespace Glika.Summoners
                 var cam = Camera.main;
                 if (cam == null) continue;
                 cam.allowHDR = true;
-                var additional = cam.GetComponent<UniversalAdditionalCameraData>();
-                if (additional == null)
-                    additional = cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
-                additional.renderPostProcessing = volume.sharedProfile != null;
+                cam.GetUniversalAdditionalCameraData().renderPostProcessing = true;
                 float distance = cam.transform.position.magnitude;
                 RenderSettings.fog = true;
                 RenderSettings.fogMode = FogMode.Linear;
@@ -146,7 +128,7 @@ namespace Glika.Summoners
             }
         }
 
-        // Subtle orbit is intentional; verify battle framing in Unity before shipping.
+        // Lower, closer camera with a slow orbit: parallax shows the depth of the arena.
         private void LateUpdate()
         {
             var cam = Camera.main;
@@ -174,13 +156,326 @@ namespace Glika.Summoners
 }
 ''', encoding="utf-8")
 
-build = editor_dir / "GlikaAndroidBuild.cs"
-if not build.is_file():
-    raise SystemExit("GlikaAndroidBuild.cs not found in disposable Unity copy.")
+build = assets / "Editor/GlikaAndroidBuild.cs"
 b = build.read_text(encoding="utf-8")
 marker = "            GlikaRuntimeShaderSetup.EnsureAssets();"
-assert b.count(marker) == 1, "Run ApplyRuntimeFixes.py first; expected runtime shader setup marker exactly once."
-call = "            GlikaGraphicsSetup.Ensure();"
-if call not in b:
-    build.write_text(b.replace(marker, marker + "\n" + call, 1), encoding="utf-8")
-print("Applied guarded URP profile and runtime arena graphics enhancer.")
+assert b.count(marker) == 1, "Run the earlier patches first"
+build.write_text(b.replace(marker, marker + "\n            GlikaGraphicsSetup.Ensure();"), encoding="utf-8")
+print("Applied graphics upgrade.")
+
+# ---- Buttons and remaining Russian text ----
+def swap(path, old, new):
+    text = path.read_text(encoding="utf-8")
+    assert text.count(old) == 1, f"{path.name}: expected one match for {old[:60]!r}"
+    path.write_text(text.replace(old, new), encoding="utf-8")
+
+(assets / "_Project/Scripts/UI/GlikaButtonStyle.cs").write_text(r'''using UnityEngine;
+using UnityEngine.UI;
+
+namespace Glika.Summoners
+{
+    public static class GlikaButtonStyle
+    {
+        private static Sprite sprite;
+
+        public static void Apply(Button button, Text label, string caption)
+        {
+            var image = (Image)button.targetGraphic;
+            image.sprite = sprite != null ? sprite : sprite = Rounded();
+            image.type = Image.Type.Sliced;
+            image.color = caption == "АТАКА" ? new Color(.78f, .2f, .16f) :
+                caption == "УМЕНИЕ" ? new Color(.46f, .24f, .78f) :
+                caption == "ЗАЩИТА" ? new Color(.14f, .42f, .76f) : new Color(.07f, .46f, .32f);
+
+            var rect = (RectTransform)button.transform;
+            bool combat = caption == "АТАКА" || caption == "УМЕНИЕ" || caption == "ЗАЩИТА";
+            if (combat) rect.sizeDelta = new Vector2(270f, 118f);
+
+            label.color = Color.white;
+            label.fontStyle = FontStyle.Bold;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 14;
+            label.resizeTextMaxSize = 30;
+            label.rectTransform.offsetMin = new Vector2(12f, 8f);
+            label.rectTransform.offsetMax = new Vector2(-12f, -8f);
+            label.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(2f, -2f);
+        }
+
+        // White rounded rectangle with a light top and a bright border; Image.color tints it.
+        private static Sprite Rounded()
+        {
+            const int size = 64;
+            const float radius = 18f;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.wrapMode = TextureWrapMode.Clamp;
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = Mathf.Max(radius - x - .5f, x + .5f - (size - radius), 0f);
+                float dy = Mathf.Max(radius - y - .5f, y + .5f - (size - radius), 0f);
+                float edge = radius - Mathf.Sqrt(dx * dx + dy * dy);
+                edge = Mathf.Min(edge, x + .5f, y + .5f, size - x - .5f, size - y - .5f);
+                float shade = edge < 3f ? 1f : Mathf.Lerp(.55f, .85f, y / (float)size);
+                texture.SetPixel(x, y, new Color(shade, shade, shade, Mathf.Clamp01(edge)));
+            }
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(.5f, .5f), 100f, 0,
+                SpriteMeshType.FullRect, new Vector4(20, 20, 20, 20));
+        }
+    }
+}
+''', encoding="utf-8")
+
+battle = assets / "_Project/Scripts/Battle/BattlePrototype.cs"
+swap(battle, "text.alignment=TextAnchor.MiddleCenter;text.color=new Color(.5f,1,.72f);",
+     "text.alignment=TextAnchor.MiddleCenter;GlikaButtonStyle.Apply(button,text,text.text);")
+swap(battle, 'if(label!=null)label.text="АТАКА";',
+     'if(label!=null)label.text="АТАКА\\n<size=18>удар по врагу</size>";')
+swap(battle, 'if(label!=null)label.text="ЗАЩИТА";',
+     'if(label!=null)label.text="ЗАЩИТА\\n<size=18>меньше урона</size>";')
+swap(battle, '''SkillName(active.Name)+(active.Cooldown>0?"  //  ПЕРЕЗАРЯДКА "+active.Cooldown:""));''',
+     '''SkillName(active.Name))+(active.Cooldown>0?"\\n<size=18>ждать ходов: "+active.Cooldown+"</size>":"\\n<size=18>особое умение</size>");''')
+
+words = {
+    "unleashes ": "применяет умение — ", " skill on ": " против: ",
+    "IGNIS": "ИГНИС", "SHIP": "ШИП", "BRUM": "БРУМ", "FROST": "ФРОСТ", "VOLT": "ВОЛЬТ",
+    "CINDER": "ПЕПЕЛ", "MOSS": "МОХ", "BASALT": "БАЗАЛЬТ", "GLACIER": "ЛЕДНИК", "SPARK": "ИСКРА",
+    "GOLD": "ЗОЛОТО", "XP": "ОПЫТ", "LVL": "УР.",
+    " attacks ": " атакует: ", " strikes ": " бьёт: ", " scorches ": " опаляет: ",
+    " overloads ": " бьёт током: ", " for ": " — ", " damage": " урона",
+    " shield absorbed).": " поглощено щитом).", " uses ": " применяет ", " on ": " против: ",
+    " gains ": " получает ", " ATK for ": " к атаке на ",
+    " is burning for ": " горит, ходов: ", " is unnecessary — all living allies are at full health.":
+    " не нужно: все союзники здоровы.", "Ally selected: ": "Выбран союзник: ",
+}
+loc = assets / "_Project/Scripts/UI/GlikaRussianLocalization.cs"
+existing = loc.read_text(encoding="utf-8").lower()
+entries = "".join(f'            ["{k}"]="{v}",\n' for k, v in words.items()
+                  if f'["{k.lower()}"]=' not in existing)
+swap(loc, '            ["START BATTLE"]="НАЧАТЬ БОЙ",\n',
+     '            ["START BATTLE"]="НАЧАТЬ БОЙ",\n' + entries)
+print("Applied buttons and Russian text.")
+
+# ---- Start menu, summon scrolls, squad of summoned heroes ----
+(assets / "_Project/Scripts/UI/GlikaMenu.cs").write_text(r'''using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Glika.Summoners
+{
+    public static class GlikaHeroes
+    {
+        public static readonly string[] Ids = { "IGNIS", "SHIP", "BRUM", "FROST", "VOLT" };
+        public static readonly string[] Names = { "ИГНИС", "ШИП", "БРУМ", "ФРОСТ", "ВОЛЬТ" };
+        private static readonly string[] Rarity = { "", "Обычный", "Необычный", "Редкий", "Эпический", "Легендарный" };
+
+        public static int Stars(string id) => PlayerPrefs.GetInt("glika_stars_" + id, 0);
+        public static bool Owned(string id) => Stars(id) > 0;
+        public static float Bonus(string id) => 1f + .08f * Mathf.Max(0, Stars(id) - 1);
+        public static bool StarterDone => Ids.Any(Owned);
+        private static int Used => PlayerPrefs.GetInt("glika_scrolls_used", 0);
+        // Three free scrolls, then one for every newly cleared stage.
+        public static int Scrolls => Mathf.Max(0, 3 + CampaignProgress.HighestCompletedStage - Used);
+
+        public static string Summon()
+        {
+            bool starter = !StarterDone;
+            if (!starter && Scrolls <= 0) return "Свитков нет. Пройдите новый этап, чтобы получить свиток.";
+
+            int stars = 3;
+            if (!starter)
+            {
+                int roll = Random.Range(0, 1000);
+                stars = roll < 550 ? 1 : roll < 830 ? 2 : roll < 950 ? 3 : roll < 995 ? 4 : 5;
+            }
+            // The first two scrolls always bring a new hero, so the squad has three fighters.
+            var pool = Ids.Count(Owned) < 3 ? Ids.Where(x => !Owned(x)).ToArray() : Ids;
+            string id = pool[Random.Range(0, pool.Length)];
+            bool duplicate = Owned(id);
+
+            if (!starter) PlayerPrefs.SetInt("glika_scrolls_used", Used + 1);
+            PlayerPrefs.SetInt("glika_stars_" + id, Mathf.Max(stars, Stars(id)));
+            PlayerPrefs.SetInt("glika_copies_" + id, PlayerPrefs.GetInt("glika_copies_" + id, 0) + 1);
+            if (duplicate) PlayerPrefs.SetInt("glika_shards_" + id, PlayerPrefs.GetInt("glika_shards_" + id, 0) + 5 * stars);
+            PlayerPrefs.Save();
+
+            return Names[System.Array.IndexOf(Ids, id)] + "\n" + new string('★', stars) + "  " + Rarity[stars] +
+                (duplicate ? "\nПовтор: +" + 5 * stars + " осколков" : "\nНовый боец в отряде!");
+        }
+
+        public static string Squad() => string.Join("\n\n", Ids.Select((id, i) => !Owned(id)
+            ? "???  —  ещё не призван"
+            : Names[i] + "  " + new string('★', Stars(id)) + "   копий: " + PlayerPrefs.GetInt("glika_copies_" + id) +
+              "   осколков: " + PlayerPrefs.GetInt("glika_shards_" + id)));
+    }
+
+    public sealed class GlikaMenu : MonoBehaviour
+    {
+        private static GlikaMenu instance;
+        private GameObject panel, home;
+        private Text title, body;
+        private Button play, summon, squad, back;
+
+        public static void Show()
+        {
+            if (instance == null) instance = new GameObject("GLIKA Menu").AddComponent<GlikaMenu>().Build();
+            instance.Main();
+        }
+
+        public static void SetHomeButton(bool visible)
+        {
+            if (instance != null) instance.home.SetActive(visible && !instance.panel.activeSelf);
+        }
+
+        private GlikaMenu Build()
+        {
+            var canvas = gameObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 100;
+            var scaler = gameObject.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.matchWidthOrHeight = .5f;
+            gameObject.AddComponent<GraphicRaycaster>();
+
+            panel = new GameObject("Panel");
+            panel.transform.SetParent(transform, false);
+            var rect = panel.AddComponent<RectTransform>();
+            rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            panel.AddComponent<Image>().color = new Color(.02f, .05f, .08f, .96f);
+
+            title = Label(panel.transform, new Vector2(.5f, .87f), new Vector2(1000, 130), 72);
+            body = Label(panel.transform, new Vector2(.5f, .60f), new Vector2(1000, 420), 40);
+            play = Make(panel.transform, "В БОЙ", .32f, () => { panel.SetActive(false); home.SetActive(true); });
+            summon = Make(panel.transform, "ПРИЗЫВ", .21f, Scroll);
+            squad = Make(panel.transform, "МОЙ ОТРЯД", .10f, () => Page("МОЙ ОТРЯД", GlikaHeroes.Squad()));
+            back = Make(panel.transform, "НАЗАД", .10f, Main);
+            home = Make(transform, "МЕНЮ", .92f, Main).gameObject;
+            var homeRect = (RectTransform)home.transform;
+            homeRect.anchorMin = homeRect.anchorMax = new Vector2(.90f, .84f);
+            homeRect.sizeDelta = new Vector2(200, 70);
+            return this;
+        }
+
+        private void Main()
+        {
+            panel.SetActive(true); home.SetActive(false);
+            title.text = "GLIKA: ПРИЗЫВАТЕЛИ";
+            bool ready = GlikaHeroes.StarterDone;
+            body.text = ready ? "Свитков призыва: " + GlikaHeroes.Scrolls
+                              : "Откройте стартовый свиток,\nчтобы получить первого редкого бойца.";
+            play.gameObject.SetActive(ready);
+            summon.gameObject.SetActive(true);
+            squad.gameObject.SetActive(ready);
+            back.gameObject.SetActive(false);
+        }
+
+        private void Scroll()
+        {
+            string result = GlikaHeroes.Summon();
+            Page("СВИТОК ПРИЗЫВА", result);
+            summon.gameObject.SetActive(GlikaHeroes.Scrolls > 0);
+        }
+
+        private void Page(string header, string text)
+        {
+            title.text = header; body.text = text;
+            play.gameObject.SetActive(false);
+            squad.gameObject.SetActive(false);
+            summon.gameObject.SetActive(false);
+            back.gameObject.SetActive(true);
+        }
+
+        private static Text Label(Transform parent, Vector2 anchor, Vector2 size, int fontSize)
+        {
+            var go = new GameObject("Text");
+            go.transform.SetParent(parent, false);
+            var rect = go.AddComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = anchor; rect.sizeDelta = size;
+            var text = go.AddComponent<Text>();
+            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.fontSize = fontSize; text.alignment = TextAnchor.MiddleCenter; text.color = Color.white;
+            return text;
+        }
+
+        private static Button Make(Transform parent, string caption, float y, System.Action action)
+        {
+            var go = new GameObject(caption);
+            go.transform.SetParent(parent, false);
+            var rect = go.AddComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = new Vector2(.5f, y); rect.sizeDelta = new Vector2(460, 100);
+            var image = go.AddComponent<Image>();
+            var button = go.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.onClick.AddListener(() => action());
+            var label = Label(go.transform, new Vector2(.5f, .5f), new Vector2(460, 100), 30);
+            label.rectTransform.anchorMin = Vector2.zero; label.rectTransform.anchorMax = Vector2.one;
+            label.text = caption;
+            GlikaButtonStyle.Apply(button, label, caption);
+            return button;
+        }
+    }
+}
+''', encoding="utf-8")
+
+swap(battle, "            ShowStageSelection();\n        }\n\n        private void PauseBattle()",
+     "            ShowStageSelection();\n            GlikaMenu.Show();\n        }\n\n        private void PauseBattle()")
+swap(battle, "            if(statusText==null)return;\n",
+     "            if(statusText==null)return;\n            GlikaMenu.SetHomeButton(!battleStarted && !shopOpen && !collectionOpen);\n")
+swap(battle, "allies.Add(CreateCombatant(spec, true, i));",
+     "if (GlikaHeroes.Owned(PlayerRoster[i].Name)) allies.Add(Boost(CreateCombatant(spec, true, i)));")
+swap(battle, "allies.Add(CreateCombatant(PlayerRoster[i], true, i));",
+     "if (GlikaHeroes.Owned(PlayerRoster[i].Name)) allies.Add(Boost(CreateCombatant(PlayerRoster[i], true, i)));")
+swap(battle, "        private void BuildCombatants()\n", '''        private static Combatant Boost(Combatant unit)
+        {
+            float bonus = GlikaHeroes.Bonus(unit.Name);
+            unit.MaxHp = Mathf.RoundToInt(unit.MaxHp * bonus);
+            unit.Hp = unit.MaxHp;
+            unit.Attack = Mathf.RoundToInt(unit.Attack * bonus);
+            return unit;
+        }
+
+        private void BuildCombatants()
+''')
+print("Applied menu and summoning.")
+
+// ---- Safety corrections for the latest user-provided implementation ----
+// URP must be activated by ApplyPinkFix before graphics assets are configured.
+{
+    const build = assets / "Editor/GlikaAndroidBuild.cs";
+    let source = build.read_text(encoding="utf-8");
+    const graphicsCall = "            GlikaGraphicsSetup.Ensure();";
+    source = source.replace(graphicsCall + "\n", "");
+    const urpCall = "            GlikaUrpProjectSetup.EnsurePipeline();";
+    assert source.count(urpCall) == 1, "URP setup call must exist exactly once before graphics setup";
+    source = source.replace(urpCall, urpCall + "\n" + graphicsCall, 1);
+    build.write_text(source, encoding="utf-8");
+}
+
+// Preserve the saved health ratio and apply summon stars by stable CreatureId,
+// not by a display name that may be localized.
+swap(battle, '''            float bonus = GlikaHeroes.Bonus(unit.Name);
+            unit.MaxHp = Mathf.RoundToInt(unit.MaxHp * bonus);
+            unit.Hp = unit.MaxHp;''',
+     '''            float healthRatio = unit.MaxHp > 0 ? (float)unit.Hp / unit.MaxHp : 1f;
+            float bonus = GlikaHeroes.Bonus(unit.CreatureId);
+            unit.MaxHp = Mathf.RoundToInt(unit.MaxHp * bonus);
+            unit.Hp = Mathf.Clamp(Mathf.RoundToInt(unit.MaxHp * healthRatio), 1, unit.MaxHp);''');
+
+// Guard UI style application against missing references and duplicate shadows.
+{
+    const path = assets / "_Project/Scripts/UI/GlikaButtonStyle.cs";
+    let source = path.read_text(encoding="utf-8");
+    source = source.replace(
+        "        {\n            var image = (Image)button.targetGraphic;",
+        "        {\n            if (button == null || label == null) return;\n            var image = button.targetGraphic as Image;\n            if (image == null) { image = button.GetComponent<Image>(); if (image == null) return; button.targetGraphic = image; }"
+    );
+    source = source.replace(
+        "            label.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(2f, -2f);",
+        "            var shadow = label.GetComponent<Shadow>();\n            if (shadow == null) shadow = label.gameObject.AddComponent<Shadow>();\n            shadow.effectDistance = new Vector2(2f, -2f);"
+    );
+    path.write_text(source, encoding="utf-8");
+}
+
+print("Applied final ordering, summon-stat and UI safety checks.");
