@@ -204,7 +204,7 @@ checks = {
     "manual target cycle is wired": "SelectNextEnemy,out targetButton" in source and "private void SelectNextEnemy()" in source,
     "world touch raycaster is installed": "go.AddComponent<PhysicsRaycaster>()" in source,
     "pointer target selection is implemented": "IPointerClickHandler" in source and "OnPointerClick(PointerEventData eventData)" in source,
-    "only one EventSystem is created": "FindObjectOfType<UnityEngine.EventSystems.EventSystem>()" in source,
+    "reuses an existing EventSystem or creates one when absent": "FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>()" in source and "esObject.AddComponent<UnityEngine.EventSystems.EventSystem>()" in source,
     "skill cooldown is enforced": "active.Cooldown==0" in source,
     "each runtime button has an independent double-click debounce": "lastAcceptedClickTime" in source and "now - lastAcceptedClickTime < 0.18f" in source and "lastAcceptedUiClickTime" not in source,
 }
