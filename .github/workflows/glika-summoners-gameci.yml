@@ -70,6 +70,8 @@ jobs:
           battle = (root / "Assets/_Project/Scripts/Battle/BattlePrototype.cs").read_text(encoding="utf-8")
           factory = (root / "Assets/_Project/Scripts/Battle/GuardianVisualFactory.cs").read_text(encoding="utf-8")
           localizer = (root / "Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs").read_text(encoding="utf-8")
+          menu = (root / "Assets/_Project/Scripts/UI/GlikaMenu.cs").read_text(encoding="utf-8")
+          button_style = (root / "Assets/_Project/Scripts/UI/GlikaButtonStyle.cs").read_text(encoding="utf-8")
           build = (root / "Assets/Editor/GlikaAndroidBuild.cs").read_text(encoding="utf-8")
           for label, source in (("BattlePrototype", battle), ("GuardianVisualFactory", factory)):
               for forbidden in ("Shader.Find(", "new Material(", ".material"):
@@ -88,6 +90,14 @@ jobs:
               raise SystemExit("Localization still polls text components every frame")
           if "GlikaRussianLocalization.Translate(" not in battle or "SceneManager.sceneLoaded" not in localizer:
               raise SystemExit("Localized text components are not attached to runtime text and scene UI")
+          if "GlikaMenu.Show();" not in battle or "GlikaHeroes.Owned" not in battle:
+              raise SystemExit("Summoning menu is not connected to the battle roster")
+          if "GlikaHeroes.Bonus(unit.CreatureId)" not in battle:
+              raise SystemExit("Summon star bonuses are not keyed by stable creature ID")
+          if "GlikaButtonStyle.Apply(button, label, caption);" not in menu or "Rounded()" not in button_style:
+              raise SystemExit("Summoning menu or rounded button styling is incomplete")
+          if "GlikaGraphicsSetup.Ensure();" not in build or build.index("GlikaUrpProjectSetup.EnsurePipeline();") > build.index("GlikaGraphicsSetup.Ensure();"):
+              raise SystemExit("URP must be initialized before the graphics profile")
           if "GraphicsDeviceType.OpenGLES3" not in build or "SetUseDefaultGraphicsAPIs" not in build:
               raise SystemExit("Android shader compilation is not restricted to GLES3")
           if not (root / "Assets/Editor/GlikaRuntimeShaderSetup.cs").is_file():
@@ -146,7 +156,10 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py
           python GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py
           python GLIKA-SUMMONERS-PATCHES/ApplyPinkFix.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyGraphicsUpgrade.py
           test -f "$UNITY_PROJECT_PATH/Assets/Editor/GlikaRuntimeShaderSetup.cs"
+          test -f "$UNITY_PROJECT_PATH/Assets/_Project/Scripts/UI/GlikaMenu.cs"
+          test -f "$UNITY_PROJECT_PATH/Assets/_Project/Scripts/UI/GlikaButtonStyle.cs"
           test -f "$UNITY_PROJECT_PATH/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
           echo "Build-only fixes applied. Protected source folder remains unchanged."
 
