@@ -60,3 +60,13 @@ GitHub: `claude/review-fixes`
 - GitLab validation pipelines created: UI 3254312935, battle 3254312990, progression 3254313064; statuses were created/queued at journal update, poll before claiming results.
 - Next: verify all three GitLab pipeline results; continue battle execution tests (damage, healing, shield, buff, burn, freeze, stun, cooldown, invalid target and turn handoff); audit InstanceId squad-to-combatant transfer and per-instance stats/health; only then trigger a new Android ARM64 build with `[build-apk]` and preserve the verified APK artifact.
 - Unity source and protected source folder remain untouched so far; current Unity changes are applied to disposable CI copies. User has now explicitly allowed direct Unity changes if needed, but `main` remains prohibited.
+
+- Run 607 (52233431268): all static checks passed after catalog target-rule enforcement; APK job skipped because no build marker.
+- Run 613 failed at Python syntax validation because the new StartRound safety-guard comment was accidentally written with a C# comment marker in a Python script; corrected.
+- Run 616 passed Python syntax but generated-C# validation found the StartRound insertion anchor used a literal backslash-n rather than a newline; corrected.
+- Run 619 passed patch application, C# syntax parse and Unity project validation (170 checks); catalog validator then flagged its outdated expectation that fallback must be unconditional. Updated the assertion to require fallback only when no assigned squad exists.
+- Run 622 (52233995043): static validation success after validator update; Android job skipped because no build marker.
+- Invalid assigned squad handling: BuildCombatants now distinguishes an empty squad from an assigned-but-invalid squad. Legacy starter fallback is permitted only when no custom squad slots are assigned. StartRound now aborts safely and returns to stage selection if either side has zero combatants, instead of incorrectly resolving an empty team as defeat/victory.
+- Synced squad fallback guard and StartRound safety injection to GitHub parallel-1/parallel-2 and GitLab UI/battle/progression. Synced the matching generic-scroll validator to GitHub parallel branches.
+- GitLab pipelines 3254312935/3254312990/3254313064 passed before the latest safety guard. Fresh post-guard pipelines 3254324496/3254324557/3254324635 are pending at the time of this entry.
+- Next APK candidate is now authorized: run full Unity 6.3 Android ARM64 build. Do not mark complete unless APK artifact upload and download/verification succeed.
