@@ -42,3 +42,10 @@
 - The three GitLab workspaces now share the current combat patch and the UI/battle branches received current collection/squad/UI modules; progression retains its own progression implementation.
 - Current full Android ARM64 candidate is being built on GitHub claude/review-fixes, run 627 (52234135705). Static validation passed; Unity Android job is in runner preparation. No APK artifact is confirmed yet.
 - Continue with combat edge-case coverage and inspect actual Unity build result before any completion claim.
+
+
+## 2026-12-28 — Summon reveal build correction
+- Synced `GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py` from the primary branch. Removed `AudioSource`/`AudioClip` references because the Unity project does not enable `UnityEngine.AudioModule`; the visual summon portal remains, but this overlay is now silent.
+- GitHub Actions run #627 failed at Unity C# compilation for the missing Audio module; no APK was produced. Diagnostic artifact ID: `18024319688`.
+- Corrected Android build rerun is queued on `claude/review-fixes` as run #639 (`52241230259`).
+- `main` remains untouched. Next: verify run #639, then address whole-squad validation and battle ability execution checks.
