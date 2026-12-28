@@ -79,7 +79,7 @@ replace_once(
 )
 replace_once(
     "            var es=new GameObject(\"EventSystem\");es.AddComponent<UnityEngine.EventSystems.EventSystem>();\n            es.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();",
-    """            var es = FindObjectOfType<UnityEngine.EventSystems.EventSystem>();
+    """            var es = FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>();
             if (es == null)
             {
                 var esObject = new GameObject("EventSystem");
