@@ -12,7 +12,7 @@ namespace Glika.Summoners
         private Transform root;
         private Action closeAction;
         private Text titleText, detailText, shardsText, filterText, scrollsText;
-        private Button summonButton;
+        private Button basicSummonButton, rareSummonButton, legendarySummonButton;
         private RectTransform listContent;
         private ScrollRect scroll;
         private readonly List<GameObject> rows = new List<GameObject>();
@@ -37,10 +37,12 @@ namespace Glika.Summoners
             rect.offsetMin = Vector2.zero; rect.offsetMax = Vector2.zero;
             var bg = panel.AddComponent<Image>(); bg.color = new Color(.008f, .035f, .028f, .98f);
 
-            titleText = TextAt(root, "GLIKA // COLLECTION", new Vector2(.03f,.94f), new Vector2(.52f,.08f), 30, TextAnchor.MiddleLeft);
-            shardsText = TextAt(root, "SHARDS: 0", new Vector2(.60f,.94f), new Vector2(.16f,.08f), 20, TextAnchor.MiddleRight);
-            scrollsText = TextAt(root, "SCROLLS: 0", new Vector2(.78f,.94f), new Vector2(.10f,.08f), 16, TextAnchor.MiddleRight);
-            summonButton = ButtonAt(root, "SUMMON", new Vector2(.93f,.94f), new Vector2(150,44), SummonBasic);
+            titleText = TextAt(root, "GLIKA // COLLECTION", new Vector2(.03f,.94f), new Vector2(.30f,.08f), 28, TextAnchor.MiddleLeft);
+            shardsText = TextAt(root, "SHARDS: 0", new Vector2(.35f,.94f), new Vector2(.13f,.08f), 16, TextAnchor.MiddleRight);
+            scrollsText = TextAt(root, "SCROLLS: 0", new Vector2(.51f,.94f), new Vector2(.13f,.08f), 14, TextAnchor.MiddleRight);
+            basicSummonButton = ButtonAt(root, "BASIC", new Vector2(.69f,.94f), new Vector2(112,44), SummonBasic);
+            rareSummonButton = ButtonAt(root, "RARE", new Vector2(.82f,.94f), new Vector2(112,44), SummonRare);
+            legendarySummonButton = ButtonAt(root, "LEGEND", new Vector2(.95f,.94f), new Vector2(112,44), SummonLegendary);
             filterText = TextAt(root, "", new Vector2(.03f,.82f), new Vector2(.94f,.04f), 16, TextAnchor.MiddleLeft);
 
             ButtonAt(root, "RARITY", new Vector2(.08f,.875f), new Vector2(150,44), CycleRarity);
@@ -82,6 +84,7 @@ namespace Glika.Summoners
                 squadButtons[i]=ButtonAt(root, "SLOT "+(i+1)+": EMPTY", new Vector2(.57f+i*.085f,.10f), new Vector2(140,54), ()=>OnSquadSlot(slot));
             }
             ButtonAt(root, "FAVORITE / UNFAVORITE", new Vector2(.75f,.27f), new Vector2(300,48), ToggleSelectedFavorite);
+            ButtonAt(root, "UPGRADE WITH SHARDS", new Vector2(.75f,.39f), new Vector2(300,48), UpgradeSelected);
             ButtonAt(root, "CLOSE", new Vector2(.08f,.10f), new Vector2(180,54), ()=>closeAction?.Invoke());
             CollectionRosterService.GetViewSettings(out rarityFilter, out classFilter, out favoritesOnly, out newOnly, out duplicatesOnly, out sort);
             panel.SetActive(false);
@@ -101,8 +104,12 @@ namespace Glika.Summoners
             CollectionRosterService.SetViewSettings(rarityFilter,classFilter,favoritesOnly,newOnly,duplicatesOnly,sort);
             shardsText.text = "SHARDS: " + CollectionRosterService.Shards;
             int availableScrolls = CampaignProgress.GetInventoryQuantity("BASIC_SUMMON_SCROLL");
-            scrollsText.text = "SCROLLS: " + availableScrolls;
-            if (summonButton != null) summonButton.interactable = availableScrolls > 0;
+            int rareScrolls = CampaignProgress.GetInventoryQuantity("RARE_SUMMON_SCROLL");
+            int legendaryScrolls = CampaignProgress.GetInventoryQuantity("LEGENDARY_SUMMON_SCROLL");
+            scrollsText.text = "B " + availableScrolls + "  R " + rareScrolls + "  L " + legendaryScrolls;
+            if (basicSummonButton != null) basicSummonButton.interactable = availableScrolls > 0;
+            if (rareSummonButton != null) rareSummonButton.interactable = rareScrolls > 0;
+            if (legendarySummonButton != null) legendarySummonButton.interactable = legendaryScrolls > 0;
             filterText.text = "RARITY: "+(rarityFilter==""?"ALL":rarityFilter)+"   CLASS: "+(classFilter==""?"ALL":classFilter)+
                 "   SORT: "+sort+"   FAVORITES: "+(favoritesOnly?"ON":"OFF")+"   NEW: "+(newOnly?"ON":"OFF")+"   DUPLICATES: "+(duplicatesOnly?"ON":"OFF");
             foreach(var row in rows) Destroy(row);
@@ -112,7 +119,7 @@ namespace Glika.Summoners
             {
                 string name=SummonService.GetCreatureName(entry.CreatureId);
                 int copies=CollectionRosterService.GetCopyCount(entry.CreatureId);
-                string label=(entry.IsNew?"◆ NEW  ":"")+(entry.IsFavorite?"★ ":"")+name+"  //  "+entry.Rarity+"  //  LV."+entry.Level+"  //  x"+copies;
+                string label=(entry.IsNew?"◆ NEW  ":"")+(entry.IsFavorite?"★ ":"")+name+"  //  "+entry.Rarity+"  //  LV."+entry.Level+"  //  ★"+entry.Stars+"  //  x"+copies;
                 var button=ButtonAt(listContent,label,Vector2.zero,new Vector2(0,64),()=>Select(entry.InstanceId),true);
                 rows.Add(button.gameObject);
             }
@@ -130,7 +137,7 @@ namespace Glika.Summoners
                 "\n\nКОПИЙ: "+CollectionRosterService.GetCopyCount(entry.CreatureId)+
                 "\nЭКЗЕМПЛЯР: "+entry.InstanceId.Substring(0,Math.Min(8,entry.InstanceId.Length))+
                 "\nПОЛУЧЕН: "+new DateTime(entry.AcquiredUtcTicks,DateTimeKind.Utc).ToLocalTime().ToString("g")+
-                "\nИЗБРАННОЕ: "+(entry.IsFavorite?"ДА":"НЕТ");
+                "\nЗВЁЗДЫ: "+entry.Stars+" / "+CollectionRosterService.MaxStars+                "\nОСКОЛКИ: "+CollectionRosterService.Shards+                "\nСЛЕДУЮЩЕЕ УЛУЧШЕНИЕ: "+CollectionRosterService.GetUpgradeCost(id)+                "\nИЗБРАННОЕ: "+(entry.IsFavorite?"ДА":"НЕТ");
             Refresh();
         }
 
@@ -162,6 +169,61 @@ namespace Glika.Summoners
             Refresh();
         }
 
+
+        private void SummonRare() { SummonWithScroll("RARE"); }
+        private void SummonLegendary() { SummonWithScroll("LEGENDARY"); }
+
+        private void SummonWithScroll(string scrollId)
+        {
+            int available = CampaignProgress.GetInventoryQuantity(scrollId + "_SUMMON_SCROLL");
+            if (available <= 0)
+            {
+                detailText.text = "НЕТ СВИТКОВ: " + scrollId + ". Получите его в наградах кампании.";
+                return;
+            }
+
+            if (!SummonService.TryClaimScrollReward(scrollId, out SummonResult result, out string error))
+            {
+                detailText.text = "ПРИЗЫВ НЕ ВЫПОЛНЕН: " + error;
+                Refresh();
+                return;
+            }
+
+            selectedInstanceId = null;
+            detailText.text = "НОВОЕ СУЩЕСТВО!\n" + result.DisplayName +
+                "\nРЕДКОСТЬ: " + result.Rarity +
+                "\nФРАКЦИЯ: " + result.Faction +
+                "\nКЛАСС: " + result.Class +
+                "\nСТИХИЯ: " + result.Element +
+                "\nОСТАЛОСЬ СВИТКОВ: " + CampaignProgress.GetInventoryQuantity(scrollId + "_SUMMON_SCROLL");
+            Refresh();
+        }
+
+        private void UpgradeSelected()
+        {
+            if (string.IsNullOrEmpty(selectedInstanceId))
+            {
+                detailText.text = "Сначала выберите бойца.";
+                return;
+            }
+            int cost = CollectionRosterService.GetUpgradeCost(selectedInstanceId);
+            if (cost <= 0)
+            {
+                detailText.text = "Боец уже достиг максимальной звёздности или не найден.";
+                return;
+            }
+            if (!CollectionRosterService.TryUpgrade(selectedInstanceId, out string error))
+            {
+                detailText.text = "УЛУЧШЕНИЕ НЕ ВЫПОЛНЕНО: " + error;
+                Refresh();
+                return;
+            }
+            var upgraded = CollectionRosterService.GetAll().FirstOrDefault(x => x.InstanceId == selectedInstanceId);
+            detailText.text = "УЛУЧШЕНИЕ СОХРАНЕНО.\nЗВЁЗДЫ: " + upgraded.Stars +
+                "\nОСТАЛОСЬ ОСКОЛКОВ: " + CollectionRosterService.Shards +
+                "\nСледующая стоимость: " + CollectionRosterService.GetUpgradeCost(selectedInstanceId);
+            Refresh();
+        }
 
         private void ToggleSelectedFavorite()
         {
