@@ -36,7 +36,7 @@ jobs:
           python-version: '3.12'
 
       - name: Validate runtime patch script syntax
-        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py
+        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyPinkFix.py
 
       - name: Install C# syntax parser
         run: python -m pip install tree-sitter tree-sitter-c-sharp
@@ -52,6 +52,7 @@ jobs:
           cp -a "$SOURCE/." "$DEST/"
           python GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py
           python GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyPinkFix.py
           python - <<'PY'
           from pathlib import Path
           from tree_sitter import Language, Parser
@@ -143,6 +144,7 @@ jobs:
           set -Eeuo pipefail
           python GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py
           python GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyPinkFix.py
           test -f "$UNITY_PROJECT_PATH/Assets/Editor/GlikaRuntimeShaderSetup.cs"
           test -f "$UNITY_PROJECT_PATH/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
           echo "Build-only fixes applied. Protected source folder remains unchanged."
