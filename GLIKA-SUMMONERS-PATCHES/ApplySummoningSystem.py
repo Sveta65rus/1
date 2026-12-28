@@ -344,6 +344,13 @@ namespace Glika.Summoners
             return string.Empty;
         }
 
+        public static string[] GetCatalogCreatureIds()
+        {
+            string error;
+            if (!EnsureLoaded(out error) || catalog == null || catalog.creatures == null) return Array.Empty<string>();
+            return catalog.creatures.Where(x => x != null && !string.IsNullOrEmpty(x.id)).Select(x => x.id).Distinct(StringComparer.Ordinal).ToArray();
+        }
+
         public static string GetCreatureName(string creatureId)
         {
             string error;
