@@ -334,7 +334,7 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
             "The generator does not initialize Combatant from the complete CreatureSpec skill data")
     require("SummonedElementColor(element)" in runtime_source,
             "Summoned fighter element is not transferred to the battle visual spec")
-    require("if (allyIndex == 0)" in runtime_source,
+    require("if (allyIndex == 0 && !hasAssignedSquad)" in runtime_source,
             "Legacy starter roster fallback is missing when no custom squad is assigned")
     require("OrderBy(x=>(float)x.Hp/x.MaxHp)" in runtime_source,
             "Heal must select the living ally with the lowest HP ratio")
