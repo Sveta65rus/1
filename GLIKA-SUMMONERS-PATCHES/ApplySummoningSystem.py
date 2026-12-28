@@ -255,6 +255,8 @@ namespace Glika.Summoners
         }
 
 
+        private static bool IsSupportedSummonScroll(string id) { return id == "BASIC" || id == "RARE" || id == "LEGENDARY"; }
+
         private static SummonResult BuildResult(SummonCreatureRecord selected, string scrollId, int roll, int poolSize)
         {
             return new SummonResult
@@ -728,6 +730,28 @@ battle = battle.replace(
     "        private string SkillName(string guardian)\n        {\n            if(active!=null && active.Name==guardian && !string.IsNullOrEmpty(active.SkillName)) return active.SkillName;\n            if (active != null && active.Name == guardian && active.SignatureSkill != null && !string.IsNullOrEmpty(active.SignatureSkill.DisplayName)) return active.SignatureSkill.DisplayName;\n            switch (guardian)", 1)
 
 
+# Do not silently substitute the legacy five-fighter roster when the player's assigned squad exists but is invalid.
+battle = battle.replace(
+    "        private void StartRound()\n        {",
+    """        private void StartRound()
+        {
+            if (allies.Count == 0 || enemies.Count == 0)
+            {
+                battleStarted = false;
+                battleOver = false;
+                if (pauseButton != null) pauseButton.gameObject.SetActive(false);
+                if (shopButton != null) shopButton.gameObject.SetActive(true);
+                if (collectionButton != null) collectionButton.gameObject.SetActive(true);
+                ShowStageSelection();
+                WriteLog(allies.Count == 0
+                    ? "ОТРЯД НЕ ГОТОВ: проверьте назначенных бойцов и их навыки в коллекции."
+                    : "НЕ УДАЛОСЬ СОЗДАТЬ ПРОТИВНИКОВ ДЛЯ ЭТОГО ЭТАПА.");
+                return;
+            }""",
+    1)
+if "if (allies.Count == 0 || enemies.Count == 0)" not in battle:
+    raise SystemExit("Battle round safety guard was not inserted")
+
 old_build_combatants = """        private void BuildCombatants()
         {
             for (int i = 0; i < PlayerRoster.Length; i++)
@@ -858,24 +882,6 @@ for required in ("CollectionRosterPanel", "rosterPanel.Initialize", "ApplyCatalo
         raise SystemExit("Squad experience must be awarded exactly once per first clear")
     if required not in battle:
         raise SystemExit("Generated BattlePrototype integration is missing: " + required)
-battle = battle.replace(
-    "        private void StartRound()\n        {",
-    """        private void StartRound()
-        {
-            if (allies.Count == 0 || enemies.Count == 0)
-            {
-                battleStarted = false;
-                battleOver = false;
-                if (pauseButton != null) pauseButton.gameObject.SetActive(false);
-                if (shopButton != null) shopButton.gameObject.SetActive(true);
-                if (collectionButton != null) collectionButton.gameObject.SetActive(true);
-                ShowStageSelection();
-                WriteLog(allies.Count == 0
-                    ? "ОТРЯД НЕ ГОТОВ: проверьте назначенных бойцов и их навыки в коллекции."
-                    : "НЕ УДАЛОСЬ СОЗДАТЬ ПРОТИВНИКОВ ДЛЯ ЭТОГО ЭТАПА.");
-                return;
-            }""",
-    1)
 battle_path.write_text(battle, encoding="utf-8")
 
 campaign_path = PROJECT / "Assets" / "_Project" / "Scripts" / "Campaign" / "CampaignProgress.cs"
