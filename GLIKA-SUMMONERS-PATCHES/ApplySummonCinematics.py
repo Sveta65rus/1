@@ -3,17 +3,20 @@
 from pathlib import Path
 
 ROOT = Path("GLIKA-SUMMONERS-UNITY")
-PANEL = Path("GLIKA-SUMMONERS-PATCHES/UI/CollectionRosterPanel.cs")
+PANEL_SOURCE = Path("GLIKA-SUMMONERS-PATCHES/UI/CollectionRosterPanel.cs")
+PANEL_TARGET = ROOT / "Assets/_Project/Scripts/UI/CollectionRosterPanel.cs"
 OUT = ROOT / "Assets/_Project/Scripts/Summoning/GlikaSummonCinematicOverlay.cs"
 
-panel = PANEL.read_text(encoding="utf-8")
+panel = PANEL_SOURCE.read_text(encoding="utf-8")
 call = "            SummonCinematicOverlay.Play(root, result);"
 if call not in panel:
     needle = "            selectedInstanceId = null;"
     if panel.count(needle) != 2:
         raise SystemExit("Expected exactly two successful summon result handlers; refusing ambiguous UI patch.")
     panel = panel.replace(needle, call + "\n" + needle)
-    PANEL.write_text(panel, encoding="utf-8")
+    if not PANEL_TARGET.is_file():
+        raise SystemExit(f"Runtime collection panel was not installed: {PANEL_TARGET}")
+    PANEL_TARGET.write_text(panel, encoding="utf-8")
 
 OUT.parent.mkdir(parents=True, exist_ok=True)
 source = r'''using System.Collections;
