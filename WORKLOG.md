@@ -157,3 +157,4 @@ GitHub: `claude/review-fixes`
 - Russian names for skills, rarities, classes, factions, the creature card and battle messages. The published APK is re-signed with a permanent key kept outside the repository.
 - After the phone video: bigger fighters and closer camera, rune pads hidden, log/hint readable and clear of the fighters, summon list rows had zero height (fixed), larger fonts, hero picture in the summon reveal, a few English messages. Checked statically only.
 - New menu, battle bar, shop (guardian tabs, price buttons) and hero screen in GLIKA-SUMMONERS-PATCHES/Redesign (ApplyUiRedesign.py), following mock-ups the owner approved. Removed sort/new/duplicates/favourite filters. Not yet compiled by Unity at commit time.
+- From phone screenshots: shop can equip every owned hero (scrollable strip), leftover CLOSE CODEX button hidden, battle log stays in its box, hint moved up, health bars in front of the sprites, names raised.

@@ -46,7 +46,7 @@ namespace Glika.Summoners
 
             // hero cards, scrollable
             var view = GlikaUi.New(root, "Heroes");
-            GlikaUi.Place(view, 562, 462, 1076, 520);
+            GlikaUi.Place(view, 562, 452, 1076, 504);
             var hit = view.gameObject.AddComponent<Image>();
             hit.color = new Color(0f, 0f, 0f, .01f);
             view.gameObject.AddComponent<RectMask2D>();

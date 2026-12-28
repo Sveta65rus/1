@@ -32,5 +32,13 @@ end = text.find("        private void ChangeSelectedStage(", start)
 if start < 0 or end < 0:
     raise SystemExit("UiRedesign: old shop method not found")
 text = text[:start] + text[end:]
+replace("string guardianId = PlayerRoster[selectedGuardianIndex].Name;\n            if (CampaignProgress.GetInventoryQuantity(item.Id) <= 0)",
+        "string guardianId = ShopGuardian();\n            if (CampaignProgress.GetInventoryQuantity(item.Id) <= 0)", "shop hero")
+# names, health bars and short battle messages
+replace("label.transform.localPosition=new Vector3(0,2.7f,0);", "label.transform.localPosition=new Vector3(0,3.0f,0);", "name height")
+replace("bar.transform.localPosition=new Vector3(0,-.05f,-.2f);", "bar.transform.localPosition=new Vector3(0,-.22f,-.9f);", "health bar")
+replace("bar.localPosition=new Vector3(-.525f*(1-ratio),-.05f,-.2f);", "bar.localPosition=new Vector3(-.525f*(1-ratio),-.22f,-.9f);", "health bar update")
+replace("return lane % 2 == 0 ? 2.5f : 5.4f;", "return lane % 2 == 0 ? 2.3f : 5.7f;", "lanes")
+replace('"  //  ELEMENTAL ADVANTAGE!" : multiplier < 1f ? "  //  RESISTED" : ""', '" (сильный удар)" : multiplier < 1f ? " (слабый удар)" : ""', "affinity")
 path.write_text(text, encoding="utf-8")
 print("Installed the new menu, battle, shop and hero screens.")

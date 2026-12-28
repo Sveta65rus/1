@@ -11,7 +11,9 @@ namespace Glika.Summoners
         private readonly List<GameObject> menuParts = new List<GameObject>();
         private readonly List<GameObject> shopParts = new List<GameObject>();
         private readonly List<GameObject> battleParts = new List<GameObject>();
-        private readonly Button[] guardianTabs = new Button[5];
+        private readonly List<GameObject> guardianTabs = new List<GameObject>();
+        private RectTransform guardianStrip;
+        private string shopGuardian;
         private readonly Text[] itemNames = new Text[5];
         private readonly Text[] itemPrices = new Text[5];
         private readonly Image[] itemPricePills = new Image[5];
@@ -39,7 +41,7 @@ namespace Glika.Summoners
 
             // ---- battle ----
             var bar = Add(battleParts, GlikaUi.Panel(root, 960, 822, 1630, 104, GlikaUi.Glass, GlikaUi.Green));
-            var log = Add(battleParts, GlikaUi.Panel(root, 322, 92, 600, 140, GlikaUi.Glass, GlikaUi.Green));
+            var log = Add(battleParts, GlikaUi.Panel(root, 332, 117, 620, 190, GlikaUi.Glass, GlikaUi.Green));
             var turn = Add(battleParts, GlikaUi.Panel(root, 1550, 62, 700, 82, GlikaUi.Glass, GlikaUi.Green));
             turn.transform.SetAsFirstSibling(); log.transform.SetAsFirstSibling(); bar.transform.SetAsFirstSibling();
             Dress(attackButton, "АТАКА", 370, 822, 390, 80, 34, GlikaUi.Red, GlikaUi.Dark);
@@ -51,22 +53,30 @@ namespace Glika.Summoners
             Dress(pauseButton, "II", 960, 58, 96, 76, 34, GlikaUi.Green, GlikaUi.Dark);
             GlikaUi.Style(resumeButton, GlikaUi.Green, GlikaUi.Bright, 30);
             GlikaUi.Style(returnToCampaignButton, GlikaUi.Green, GlikaUi.Dark, 30);
-            GlikaUi.Write(logText, 21, Color.white, TextAnchor.UpperLeft);
+            GlikaUi.Write(logText, 20, Color.white, TextAnchor.UpperLeft);
+            logText.verticalOverflow = VerticalWrapMode.Truncate;
             GlikaUi.Write(combatActionHint, 28, GlikaUi.Mint, TextAnchor.MiddleCenter);
-            GlikaUi.Place(combatActionHint.rectTransform, 960, 742, 1100, 50);
+            GlikaUi.Place(combatActionHint.rectTransform, 960, 145, 1100, 50);
 
             // ---- shop ----
             Add(shopParts, GlikaUi.Label(root, "МАГАЗИН СНАРЯЖЕНИЯ", 960, 58, 900, 70, 44, GlikaUi.Mint));
             Add(shopParts, GlikaUi.Panel(root, 1752, 60, 284, 72, GlikaUi.Glass, GlikaUi.Gold));
             shopGoldText = Add(shopParts, GlikaUi.Label(root, "", 1752, 60, 270, 60, 32, GlikaUi.GoldText));
             Add(shopParts, GlikaUi.Label(root, "Кому надеть:", 260, 155, 300, 60, 30, Color.white));
-            for (int i = 0; i < guardianTabs.Length && i < PlayerRoster.Length; i++)
-            {
-                int index = i;
-                guardianTabs[i] = GlikaUi.Button(root, PlayerRoster[i].Name, 540 + i * 250, 155, 230, 74, 30,
-                    GlikaUi.Green, GlikaUi.Dark, () => { selectedGuardianIndex = index; RefreshShopButtons(); });
-                Add(shopParts, guardianTabs[i]);
-            }
+            var view = GlikaUi.New(root, "Guardians");
+            GlikaUi.Place(view, 1158, 155, 1476, 88);
+            view.gameObject.AddComponent<Image>().color = new Color(0f, 0f, 0f, .01f);
+            view.gameObject.AddComponent<RectMask2D>();
+            guardianStrip = GlikaUi.New(view, "Strip");
+            guardianStrip.anchorMin = new Vector2(0f, 0f); guardianStrip.anchorMax = new Vector2(0f, 1f);
+            guardianStrip.pivot = new Vector2(0f, .5f); guardianStrip.anchoredPosition = Vector2.zero; guardianStrip.sizeDelta = Vector2.zero;
+            var row = guardianStrip.gameObject.AddComponent<HorizontalLayoutGroup>();
+            row.spacing = 12f; row.childControlWidth = false; row.childControlHeight = false;
+            row.childForceExpandWidth = false; row.childForceExpandHeight = false;
+            guardianStrip.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var slide = view.gameObject.AddComponent<ScrollRect>();
+            slide.content = guardianStrip; slide.viewport = view; slide.vertical = false;
+            Add(shopParts, view);
             Dress(shopCloseButton, "‹ НАЗАД", 130, 60, 210, 76, 28, GlikaUi.Green, GlikaUi.Dark);
 
             for (int i = 0; i < shopItemButtons.Count && i < itemNames.Length; i++)
@@ -132,6 +142,7 @@ namespace Glika.Summoners
             Show(shopParts, shop);
             Show(battleParts, battleStarted);
             Show(guardianButton, false);
+            Show(collectionCloseButton, false);
             Show(stageInfoText, false);
             Show(statusText, battleStarted && battleOver);
             Show(turnText, battleStarted);
@@ -153,7 +164,7 @@ namespace Glika.Summoners
             if (menu) Put(logText.rectTransform, 960, 630, 1200, 110, logText, TextAnchor.MiddleCenter);
             if (battleStarted)
             {
-                Put(logText.rectTransform, 322, 92, 560, 120, logText, TextAnchor.UpperLeft);
+                Put(logText.rectTransform, 332, 117, 584, 168, logText, TextAnchor.UpperLeft);
                 Put(turnText.rectTransform, 1550, 62, 680, 66, turnText, TextAnchor.MiddleCenter);
                 turnText.fontSize = 28;
                 turnText.text = battleOver ? "Бой завершён" :
@@ -173,10 +184,8 @@ namespace Glika.Summoners
         private void RefreshShopButtons()
         {
             if (itemNames[0] == null) return;
-            string guardianId = PlayerRoster[selectedGuardianIndex].Name;
-            for (int i = 0; i < guardianTabs.Length; i++)
-                if (guardianTabs[i] != null)
-                    GlikaUi.Style(guardianTabs[i], GlikaUi.Green, i == selectedGuardianIndex ? GlikaUi.Bright : GlikaUi.Dark, 30);
+            string guardianId = ShopGuardian();
+            ShowGuardianTabs(guardianId);
             var equipped = CampaignProgress.GetEquippedEquipment(guardianId);
             for (int i = 0; i < shopItemButtons.Count && i < EquipmentCatalog.Items.Count && i < itemNames.Length; i++)
             {
@@ -189,13 +198,59 @@ namespace Glika.Summoners
                 itemNames[i].text = GlikaRussianLocalization.Translate(item.Name);
                 shopItemButtons[i].transform.Find("Label").GetComponent<Text>().text =
                     Line("Здоровье", item.Health) + Line("Атака", item.Attack) + Line("Защита", item.Defense) + Line("Скорость", item.Speed);
-                itemPrices[i].text = isEquipped ? "НАДЕТО" : other != null ? "У ГЕРОЯ " + other.CreatureId :
+                itemPrices[i].text = isEquipped ? "НАДЕТО" : other != null ? "У ГЕРОЯ " + GuardianName(other.CreatureId) :
                     owned ? "НАДЕТЬ" : (poor ? "МАЛО ЗОЛОТА • " : "КУПИТЬ • ") + item.Cost;
                 itemPrices[i].fontSize = poor ? 24 : 28;
                 itemPricePills[i].sprite = owned || isEquipped
                     ? GlikaUi.Box(GlikaUi.Bright, GlikaUi.Green, 4)
                     : GlikaUi.Box(new Color32(60, 45, 8, 245), poor ? GlikaUi.Grey : GlikaUi.Gold, 4);
                 shopItemButtons[i].interactable = !isEquipped && other == null;
+            }
+        }
+
+        // the squad first, then the other summoned heroes, then the five starters
+        private List<string> ShopHeroes()
+        {
+            var ids = new List<string>();
+            for (int i = 0; i < 5; i++)
+            {
+                var member = SquadRosterService.GetMember(i);
+                if (member != null && !ids.Contains(member.CreatureId)) ids.Add(member.CreatureId);
+            }
+            foreach (var owned in CollectionRosterService.GetAll())
+                if (!ids.Contains(owned.CreatureId)) ids.Add(owned.CreatureId);
+            foreach (var spec in PlayerRoster) ids.Add(spec.Name);
+            return ids;
+        }
+
+        private string ShopGuardian()
+        {
+            var ids = ShopHeroes();
+            if (string.IsNullOrEmpty(shopGuardian) || !ids.Contains(shopGuardian)) shopGuardian = ids[0];
+            return shopGuardian;
+        }
+
+        private static string GuardianName(string id) =>
+            id != null && id.StartsWith("GLK-", StringComparison.Ordinal) ? SummonService.GetCreatureName(id) : id;
+
+        private void ShowGuardianTabs(string chosen)
+        {
+            foreach (var tab in guardianTabs) { tab.SetActive(false); Destroy(tab); }
+            guardianTabs.Clear();
+            foreach (string id in ShopHeroes())
+            {
+                string hero = id;
+                string name = GuardianName(hero);
+                var tab = GlikaUi.Button(guardianStrip, name, 0, 0, 250, 86, 28, GlikaUi.Green,
+                    hero == chosen ? GlikaUi.Bright : GlikaUi.Dark, () => { shopGuardian = hero; RefreshShopButtons(); });
+                var label = tab.transform.Find("Label").GetComponent<Text>();
+                label.rectTransform.offsetMin = new Vector2(78f, 0f);
+                var face = GlikaUi.Picture(tab.transform, "Creatures/" + name, 0, 0, 0, 0).rectTransform;
+                face.anchorMin = face.anchorMax = new Vector2(0f, .5f);
+                face.pivot = new Vector2(0f, .5f);
+                face.anchoredPosition = new Vector2(6f, 0f);
+                face.sizeDelta = new Vector2(76f, 76f);
+                guardianTabs.Add(tab.gameObject);
             }
         }
 
