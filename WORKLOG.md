@@ -79,3 +79,10 @@ GitHub: `claude/review-fixes`
 - Synchronized the corrected cinematic patch into all six active branches: `claude/review-fixes`, `feature/summoners-parallel-1`, `feature/summoners-parallel-2`, `feature/summoners-ui`, `feature/summoners-battle`, `feature/summoners-progression`.
 - Run #627 (`52234135705`) failed during Unity script compilation; no APK artifact was produced. Diagnostic artifact `GLIKA-SUMMONERS-Android-Diagnostics` was uploaded (artifact ID `18024319688`).
 - Next: rerun static validation and Unity Android build with this correction; then continue whole-squad validity guard and combat skill tests.
+
+
+## 2026-12-28 — signature skill validation and cooldown enforcement
+- `TryGetCreatureSkillData` now rejects unknown effect/target pairs, invalid power/cooldown/duration/secondary damage, invalid chain ratio, and missing burn/control duration data.
+- Generated combat skill dispatch blocks use while cooldown remains and reports remaining turns; cooldown comes from the creature's catalog skill after a successful cast.
+- Per-instance star stat multiplier is present in this branch's combat roster generation and scales HP/Attack/Defense; verified source uses `instanceId` as its lookup key.
+- Static source review only. Unity compilation, in-game HUD rendering, runtime skill behavior, Android build, and device testing are not confirmed. No APK built; `main` untouched.
