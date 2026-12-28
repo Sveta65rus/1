@@ -156,11 +156,12 @@ namespace Glika.Summoners
         public static bool TrySummonScroll(string scrollId, out SummonResult result, out string error)
         {
             result = null;
-            if (string.IsNullOrEmpty(scrollId) || !EnsureLoaded(out error))
+            if (string.IsNullOrEmpty(scrollId))
             {
-                if (string.IsNullOrEmpty(scrollId)) error = "Summon scroll id is missing.";
+                error = "Summon scroll id is missing.";
                 return false;
             }
+            if (!EnsureLoaded(out error)) return false;
 
             SummonScrollOdds scroll = FindScroll(scrollId);
             if (scroll == null || scroll.rarityWeights == null)
