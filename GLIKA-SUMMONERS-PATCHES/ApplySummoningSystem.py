@@ -719,7 +719,7 @@ battle = battle.replace(
 
 # Do not silently substitute the legacy five-fighter roster when the player's assigned squad exists but is invalid.
 battle = battle.replace(
-    "        private void StartRound()\\n        {",
+    "        private void StartRound()\n        {",
     """        private void StartRound()
         {
             if (allies.Count == 0 || enemies.Count == 0)
