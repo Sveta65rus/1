@@ -155,3 +155,4 @@ GitHub: `claude/review-fixes`
 - Fixed the empty summon screen: CollectionRosterPanel kept the Transform destroyed by AddComponent<RectTransform>(), so its controls were created outside the canvas. Captions in Russian, overlapping controls moved apart. Checked statically only.
 - Five painted arenas (by region and boss) replace the flat floor; camera 34->31; new cut-outs for Brann, Iven, Alden, Varka, Elowen. Checked statically only.
 - Russian names for skills, rarities, classes, factions, the creature card and battle messages. The published APK is re-signed with a permanent key kept outside the repository.
+- After the phone video: bigger fighters and closer camera, rune pads hidden, log/hint readable and clear of the fighters, summon list rows had zero height (fixed), larger fonts, hero picture in the summon reveal, a few English messages. Checked statically only.

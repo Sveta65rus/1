@@ -112,8 +112,7 @@ replace('startupMessage = "STARTER REWARD: " + starter.DisplayName + " (" + star
 replace("""            var root = new GameObject("Campaign Arena");
             arenaRoot = root.transform;
 """, """            foreach (var piece in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
-                if (!existingObjects.Contains(piece.gameObject.GetInstanceID()) &&
-                    piece.gameObject.name != "Summoner Rune" && piece.gameObject.name != "Corruption Rune")
+                if (!existingObjects.Contains(piece.gameObject.GetInstanceID()))
                     piece.enabled = false;
 
             var root = new GameObject("Campaign Arena");
@@ -281,3 +280,70 @@ panel = panel.replace('(classFilter==""?"все":classFilter)', '(classFilter=="
 
 patch("Summoning/GlikaSummonCinematicOverlay.cs", [('result.Rarity.ToUpperInvariant() + "  //  SUMMONED"', T + '(result.Rarity).ToUpperInvariant() + "  //  ПРИЗВАН"')])
 print("Added Russian names for skills, rarities and classes.")
+
+# --- after the first video from the phone --------------------------------------
+# battle: bigger fighters, closer camera, readable texts
+patch("Battle/GuardianVisualFactory.cs", [
+    ("Standee(root.transform, art, enemy);\n                root.transform.localScale = Vector3.one * (boss ? 1.72f : 1.52f);",
+     "Standee(root.transform, art, enemy);\n                root.transform.localScale = Vector3.one * (boss ? 2.3f : 2.1f);"),
+])
+patch("Battle/BattlePrototype.cs", [
+    ("camera.fieldOfView=42;", "camera.fieldOfView=37;"),
+    ("camera.transform.rotation=Quaternion.Euler(31,0,0);", "camera.transform.rotation=Quaternion.Euler(32,0,0);"),
+    ("return lane % 2 == 0 ? 3.4f : 5.5f;", "return lane % 2 == 0 ? 2.5f : 5.4f;"),
+    ("label.transform.localPosition=new Vector3(0,2.0f,0);", "label.transform.localPosition=new Vector3(0,2.7f,0);"),
+    ('new Vector2(.5f,.235f),new Vector2(.5f,.235f),Vector2.zero,24', 'new Vector2(.5f,.81f),new Vector2(.5f,.81f),Vector2.zero,28'),
+    ('logText=MakeText(safeAreaRoot,"",new Vector2(0,1),new Vector2(0,1),new Vector2(38,-108),18,', 'logText=MakeText(safeAreaRoot,"",new Vector2(0,1),new Vector2(0,1),new Vector2(38,-108),23,'),
+    ("if(lines.Length>5)logText.text=string.Join(\"\\n\",lines.Take(5));", "if(lines.Length>3)logText.text=string.Join(\"\\n\",lines.Take(3));"),
+    ("text.text=GlikaRussianLocalization.Translate(value);text.fontSize=size;text.alignment=alignment;text.color=color;return text;",
+     "text.text=GlikaRussianLocalization.Translate(value);text.fontSize=size;text.alignment=alignment;text.color=color;\n            var edge=go.AddComponent<Outline>();edge.effectColor=new Color(0f,0f,0f,.9f);edge.effectDistance=new Vector2(2f,-2f);return text;"),
+    ('Translate("GLIKA  //  SUMMONERS     "+stageLabel)', 'Translate(stageLabel)'),
+    ("            if (logText != null) logText.gameObject.SetActive(!collectionOpen);\n",
+     "            if (logText != null) logText.gameObject.SetActive(!collectionOpen);\n            if (statusText != null) statusText.gameObject.SetActive(!collectionOpen);\n            if (turnText != null) turnText.gameObject.SetActive(!collectionOpen);\n"),
+    ('WriteLog(target.Name + " is " + stateName + " for " + appliedDuration +\n                (appliedDuration == 1 ? " turn." : " turns."));',
+     'WriteLog(target.Name + (freeze ? ": заморозка" : ": оглушение") + ", ходов: " + appliedDuration + ".");'),
+    ('WriteLog(enemyTarget.Name + " is burning for " + enemyTarget.BurnTurns + " turns.");', 'WriteLog(enemyTarget.Name + ": горит, ходов: " + enemyTarget.BurnTurns + ".");'),
+    ('WriteLog(enemyTarget.Name+" is burning for "+durationTurns+" turns ("+enemyTarget.BurnDamage+" damage per tick).");',
+     'WriteLog(enemyTarget.Name+": горит, ходов: "+durationTurns+", урон за ход: "+enemyTarget.BurnDamage+".");'),
+])
+patch("UI/GlikaRussianLocalization.cs", [
+    ('            ["CHANGE"]="СМЕНИТЬ",\n', '            ["CHANGE"]="СМЕНИТЬ",\n            ["LVL "]="УР. ",\n            [" XP"]=" ОПЫТА",\n'),
+])
+
+# summon screen: the list rows had no height (nothing to read or tap) and the text was tiny
+patch("Summoning/CollectionRosterPanel.cs", [
+    ("                rows.Add(button.gameObject);\n", """                var size = button.gameObject.AddComponent<LayoutElement>();
+                size.minHeight = size.preferredHeight = 92f;
+                var rowText = button.transform.Find("Label").GetComponent<Text>();
+                rowText.rectTransform.offsetMin = new Vector2(100f, 0f);
+                rowText.alignment = TextAnchor.MiddleLeft;
+                if (thumb != null) thumb.rectTransform.sizeDelta = new Vector2(84f, 84f);
+                rows.Add(button.gameObject);
+"""),
+    ("text.text=value;text.fontSize=fontSize;", "text.text=value;text.fontSize=fontSize+6;"),
+    ("text.text=caption;text.fontSize=17;", "text.text=caption;text.fontSize=23;"),
+    ("detailText.resizeTextMaxSize = 17;", "detailText.resizeTextMaxSize = 25;"),
+])
+
+# the reveal showed only rings: show the hero who came
+patch("Summoning/GlikaSummonCinematicOverlay.cs", [
+    ("private float duration = 2.35f;", "private float duration = 3.4f;"),
+    ("            coreImage.raycastTarget = false;\n", """            coreImage.raycastTarget = false;
+
+            var art = Resources.Load<Texture2D>("Creatures/" + result.DisplayName);
+            if (art != null)
+            {
+                core.sizeDelta = new Vector2(440f, 440f);
+                coreImage.enabled = false;
+                var hero = new GameObject("Hero", typeof(RectTransform));
+                hero.transform.SetParent(core, false);
+                var picture = hero.AddComponent<RawImage>();
+                picture.texture = art;
+                picture.raycastTarget = false;
+                var frame = picture.rectTransform;
+                frame.anchorMin = Vector2.zero; frame.anchorMax = Vector2.one;
+                frame.offsetMin = Vector2.zero; frame.offsetMax = Vector2.zero;
+            }
+"""),
+])
+print("Applied the fixes from the phone video.")
