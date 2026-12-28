@@ -161,3 +161,4 @@ print(f"Installed {len(pictures)} creature pictures: battle cards and bestiary p
 # summoning access (scroll rewards and buttons)
 import runpy
 runpy.run_path(str(Path(__file__).resolve().parent / "ApplySummonAccess.py"), run_name="__main__")
+runpy.run_path(str(Path(__file__).resolve().parent / "ApplyMenuArt.py"), run_name="__main__")

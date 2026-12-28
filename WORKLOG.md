@@ -151,3 +151,4 @@ GitHub: `claude/review-fixes`
 - Fixed invisible creatures: `AnimateIdle` captured the 2 % summon scale and held it every frame. Lanes now zigzag so the cards do not overlap. Checked from a screen recording and a projection mock-up, not yet in a running build.
 - Creatures are now cut-out sprites (background removed with rembg) instead of framed square cards; enemies are mirrored. 13 battle pictures cut cleanly; the small old sheet crops and two golems have soft round edges.
 - Summoning was unreachable (scrolls never granted). Added ApplySummonAccess.py: starter and stage-clear scrolls, menu button, larger Russian summon buttons.
+- Added ApplyMenuArt.py + MenuArt/: temple backdrop in menu and battle, shop as five picture cards, battle log moved to the top left, Russian starter message. IGNIS and FROST recut with soft edges. Checked statically only.
