@@ -31,7 +31,6 @@ namespace Glika.Summoners
         private RectTransform ringA, ringB, core;
         private CanvasGroup group;
         private Text title, subtitle;
-        private AudioSource audioSource;
         private Color rarityColor;
         private float duration = 2.35f;
 
@@ -76,11 +75,6 @@ namespace Glika.Summoners
             subtitle.rectTransform.anchorMax = new Vector2(.92f, .25f);
             subtitle.color = rarityColor;
 
-            audioSource = gameObject.AddComponent<AudioSource>();
-            audioSource.playOnAwake = false;
-            audioSource.spatialBlend = 0f;
-            audioSource.volume = .22f;
-            audioSource.clip = CreatePortalTone(rarityColor);
         }
 
         private RectTransform Ring(string name, float diameter, float thickness, Color color)
@@ -112,7 +106,6 @@ namespace Glika.Summoners
 
         private IEnumerator Run()
         {
-            if (audioSource != null && audioSource.clip != null) audioSource.Play();
             float t = 0f;
             while (t < duration)
             {
@@ -142,25 +135,6 @@ namespace Glika.Summoners
             }
         }
 
-        private static AudioClip CreatePortalTone(Color tint)
-        {
-            const int rate = 22050;
-            const float seconds = 1.15f;
-            int count = Mathf.CeilToInt(rate * seconds);
-            var samples = new float[count];
-            float pitch = 250f + tint.r * 170f + tint.g * 90f;
-            for (int i = 0; i < count; i++)
-            {
-                float x = i / (float)rate;
-                float envelope = Mathf.Sin(Mathf.PI * Mathf.Clamp01(x / seconds));
-                float sweep = pitch + 620f * x;
-                samples[i] = (Mathf.Sin(2f * Mathf.PI * sweep * x) * .55f +
-                    Mathf.Sin(2f * Mathf.PI * sweep * .5f * x) * .22f) * envelope * .18f;
-            }
-            var clip = AudioClip.Create("GLIKA_Portal_Synth", count, 1, rate, false);
-            clip.SetData(samples, 0);
-            return clip;
-        }
     }
 
     /// <summary>Procedural segmented ring; no external sprite or shader dependency.</summary>
@@ -190,4 +164,4 @@ namespace Glika.Summoners
 }
 '''
 OUT.write_text(source, encoding="utf-8")
-print("Installed rarity-aware summon portal overlay and synthesized portal audio.")
+print("Installed rarity-aware summon portal overlay (visual-only; no Audio module dependency).")
