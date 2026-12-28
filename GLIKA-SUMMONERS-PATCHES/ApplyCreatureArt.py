@@ -119,6 +119,16 @@ battle = between(battle, "        private string BossVisualId(string bossId)", "
         }
 
 """, "enemy pictures")
+# AnimateIdle remembered the size while the summon animation had it at 2 % and held it there,
+# so every creature stayed a dot. GuardianProceduralAnimator owns the scale; idle only bobs.
+battle = replace(battle, "                model.localScale = new Vector3(baseScale.x * breathe, baseScale.y * (2f - breathe), baseScale.z * breathe);\n", "", "idle scale")
+# zigzag lanes so that the five cards of a team do not cover each other
+battle = replace(battle, "allyPad.transform.position=new Vector3(-4.5f,", "allyPad.transform.position=new Vector3(-LaneX(lane),", "ally pad")
+battle = replace(battle, "enemyPad.transform.position=new Vector3(4.5f,", "enemyPad.transform.position=new Vector3(LaneX(lane),", "enemy pad")
+battle = replace(battle, "root.transform.position=new Vector3(ally?-4.5f:4.5f,", "root.transform.position=new Vector3(ally?-LaneX(lane):LaneX(lane),", "unit position")
+battle = replace(battle, "        private void BuildCamera()", """        private static float LaneX(int lane) { return lane % 2 == 0 ? 3.4f : 5.5f; }
+
+        private void BuildCamera()""", "lane helper")
 BATTLE.write_text(battle, encoding="utf-8")
 
 # --- bestiary ---------------------------------------------------------------

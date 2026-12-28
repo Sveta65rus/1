@@ -148,3 +148,4 @@ GitHub: `claude/review-fixes`
 - Battle: each creature, enemy and boss stands as a framed card facing the camera. Bestiary: picture in preview and list, dimmed when locked. The 3D preview inside the UI canvas is replaced.
 - Local static checks passed. Unity compile and APK come from CI; not tested on a device.
 - Replaced 20 of the 43 pictures with the owner's new 512×512 art: 3 bosses, 5 enemies, 5 starter guardians, 7 rare collection creatures. Triggered a new APK build.
+- Fixed invisible creatures: `AnimateIdle` captured the 2 % summon scale and held it every frame. Lanes now zigzag so the cards do not overlap. Checked from a screen recording and a projection mock-up, not yet in a running build.
