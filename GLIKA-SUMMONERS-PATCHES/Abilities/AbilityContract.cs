@@ -113,8 +113,10 @@ namespace Glika.Summoners
             if (float.IsNaN(chainPowerRatio) || float.IsInfinity(chainPowerRatio) ||
                 chainPowerRatio < 0f || chainPowerRatio > 1f)
             { error = id + ": chainPowerRatio must be between 0 and 1."; return false; }
-            if (chainToNextTarget && (effect != AbilityEffect.Damage || chainPowerRatio <= 0f || maxTargets != 1))
-            { error = id + ": chaining requires Damage, one primary target and a positive ratio."; return false; }
+            if (chainToNextTarget &&
+                ((effect != AbilityEffect.Damage && effect != AbilityEffect.ApplyBurn && effect != AbilityEffect.Freeze && effect != AbilityEffect.Stun) ||
+                 chainPowerRatio <= 0f || maxTargets != 1))
+            { error = id + ": chaining requires a supported hostile effect, one primary target and a positive ratio."; return false; }
             if (resource == AbilityResource.None && resourceCost != 0)
             { error = id + ": resource cost must be zero when resource is None."; return false; }
             if ((effect == AbilityEffect.ApplyBurn || effect == AbilityEffect.Freeze || effect == AbilityEffect.Stun ||
