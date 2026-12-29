@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Static contract and legacy-migration checks for the GLIKA ability system."""
+from __future__ import annotations
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+CATALOG = ROOT / "Data/CreatureCatalog.v1.json"
+CONTRACT = ROOT / "Abilities/AbilityContract.cs"
+EXECUTOR = ROOT / "Abilities/AbilityRuntime.cs"
+PASSIVES = ROOT / "Abilities/PassiveEventBus.cs"
+INSTALLER = ROOT / "ApplyAbilitySystem.py"
+ART = ROOT / "ApplyCreatureArt.py"
+WORKFLOW = ROOT.parent / ".github/workflows/glika-summoners-gameci.yml"
+
+errors: list[str] = []
+def require(ok: bool, message: str) -> None:
+    if not ok: errors.append(message)
+def read(path: Path) -> str:
+    require(path.is_file(), "Missing file: " + str(path))
+    return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+try:
+    catalog = json.loads(read(CATALOG))
+except json.JSONDecodeError as exc:
+    errors.append("CreatureCatalog.v1.json is invalid: " + str(exc))
+    catalog = {}
+
+contract, executor, passives, installer, art, workflow = map(
+    read, (CONTRACT, EXECUTOR, PASSIVES, INSTALLER, ART, WORKFLOW)
+)
+
+creatures = catalog.get("creatures", [])
+require(len(creatures) == 30, f"Expected 30 existing catalog records, found {len(creatures)}")
+ids: set[str] = set()
+skill_ids: set[str] = set()
+effect_map = {
+    "Damage": ("Damage", "EnemySingle"),
+    "Heal": ("Heal", "AllyLowestHpRatio"),
+    "Shield": ("Shield", "SelfOrAlly"),
+    "Buff": ("BuffAttack", "SelfOrAlly"),
+    "ApplyBurn": ("ApplyBurn", "EnemySingle"),
+    "Freeze": ("Freeze", "EnemySingle"),
+    "Stun": ("Stun", "EnemySingle"),
+    "Cleanse": ("Cleanse", "SelfOrAlly"),
+}
+for item in creatures:
+    cid = item.get("id")
+    skill = item.get("signatureSkill") or {}
+    require(isinstance(cid, str) and cid and cid not in ids, f"Duplicate/empty creature ID: {cid}")
+    ids.add(cid)
+    sid = skill.get("id")
+    require(isinstance(sid, str) and sid and sid not in skill_ids, f"{cid}: duplicate/empty skill ID")
+    skill_ids.add(sid)
+    effect = skill.get("effect")
+    require(effect in effect_map, f"{cid}: unmapped legacy effect {effect!r}")
+    if effect in effect_map:
+        expected_effect, expected_target = effect_map[effect]
+        require(skill.get("targetRule") == expected_target,
+                f"{cid}: legacy target mismatch for {effect}")
+        require(expected_effect in contract, f"{cid}: migration target {expected_effect} absent from contract")
+    require("FromLegacySignatureSkill" in contract, "Legacy migration adapter is missing")
+
+for marker in (
+    "AbilityKind", "AbilityTargetRule", "AbilityEffect", "AbilityResource",
+    "resourceCost", "cooldownTurns", "durationTurns", "maxTargets",
+    "FromLegacySignatureSkill", "IsValid"
+):
+    require(marker in contract, "Ability contract missing " + marker)
+for marker in (
+    "AbilityExecutor", "TryExecute", "TryResolveTargets", "TryReserve",
+    "CommitReservation", "CancelReservation", "StartCooldown", "MarkActivated"
+):
+    require(marker in executor, "Active executor missing " + marker)
+for marker in (
+    "PassiveTrigger", "PassiveEventBus", "Register", "Publish",
+    "InternalCooldownTurns", "MaxActivationsPerBattle", "Chance"
+):
+    require(marker in contract + passives, "Passive event system missing " + marker)
+require("ApplyAbilitySystem.py" in art, "Ability installer is not called by final art/orchestration step")
+require("validate_ability_system.py" in workflow, "Ability validator is not wired into CI")
+require("ApplyAbilitySystem.py" in workflow, "Ability runtime installer is not represented in CI workflow")
+require("НЕ ТРОГАТЬ" not in installer, "Installer must never write into protected Unity source")
+
+if errors:
+    for error in errors: print("FAIL: " + error)
+    print(f"RESULT: FAIL ({len(errors)} error(s))")
+    sys.exit(1)
+print(f"PASS: {len(creatures)} legacy signature skills have migration mappings; active executor and passive event contracts are present.")
+print("NOTE: static contract validation only; battle adapter/PlayMode coverage must be verified separately.")
