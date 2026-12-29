@@ -67,6 +67,8 @@ require("DebuffAttackPenalty" in battle and "AbilityEffect.DebuffAttack" in batt
         "Temporary attack debuff effect or expiry is missing")
 require("effect != AbilityEffect.ApplyBurn" in contract and "effect != AbilityEffect.Freeze" in contract and "effect != AbilityEffect.Stun" in contract,
         "Legacy chain effects are not all supported by the active ability contract")
+require("targetRule == AbilityTargetRule.EnemyAll" in contract and "targetRule == AbilityTargetRule.AllyAll" in contract,
+        "Legacy chain effects are not all supported by the active ability contract")
 require("int targetLimit = ability.TargetRule == AbilityTargetRule.EnemyAll" in runtime and "targets.Count > targetLimit" in runtime,
         "AbilityExecutor rejects valid all-target resolutions")
 require('"maxTargets": 1' in migration,
