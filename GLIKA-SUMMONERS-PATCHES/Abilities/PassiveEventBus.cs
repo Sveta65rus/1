@@ -98,7 +98,8 @@ namespace Glika.Summoners
                 if (item.Definition.Trigger != passiveEvent.Trigger || !item.State.CanActivate(item.Definition) ||
                     !context.IsRelevant(passiveEvent.Trigger, item.Owner, passiveEvent.Source, passiveEvent.Target))
                     continue;
-                if (UnityEngine.Random.value > item.Definition.Chance) continue;
+                if (item.Definition.Chance <= 0f ||
+                    (item.Definition.Chance < 1f && UnityEngine.Random.value > item.Definition.Chance)) continue;
                 if (!context.TryApply(item.Definition, item.Owner, passiveEvent.Target, passiveEvent.Magnitude))
                     continue;
                 item.State.MarkActivated(item.Definition);
