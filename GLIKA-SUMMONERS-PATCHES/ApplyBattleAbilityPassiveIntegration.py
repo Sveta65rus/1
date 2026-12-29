@@ -284,7 +284,7 @@ for marker in (
     "PublishPassiveEvent(PassiveTrigger.BeforeDamage",
     "PublishPassiveEvent(PassiveTrigger.AfterDamage",
     "PublishPassiveEvent(PassiveTrigger.AfterHeal",
-    "PublishPassiveEvent(PassiveTrigger.AllyDeath",
+    "target.IsAlly?PassiveTrigger.AllyDeath:PassiveTrigger.EnemyDeath",
     "PublishPassiveEvent(PassiveTrigger.TurnEnd",
     "BattlePassiveContext",
 ):
