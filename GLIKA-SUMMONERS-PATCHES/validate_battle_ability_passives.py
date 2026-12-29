@@ -28,7 +28,8 @@ for marker in ("AbilityDefinition[] abilities", "PassiveDefinition[] passives",
 
 for marker in ("BattlePassiveContext", "passiveEventBus.Register(unit,passive,state)",
                "AbilityKind.Active", "caster.Definition.Abilities.FirstOrDefault",
-               "AbilityState.AbilityId"):
+               "AbilityState.AbilityId", "active.Definition.Abilities.Any",
+               "if(caster==null) return false;"):
     require(marker in battle, "Generated battle runtime missing " + marker)
 
 for marker in ("AbilityTargetRule.Self", "AbilityTargetRule.EnemySingle",
@@ -50,6 +51,14 @@ require("НЕ ТРОГАТЬ" not in patch,
         "Integration patch must never write to protected source")
 require("dispatchingPassiveEffects" in battle,
         "Passive dispatch recursion guard is missing")
+require("public bool IsRelevant(PassiveTrigger trigger" in battle,
+        "Passive trigger ownership filter is missing")
+require("target.IsAlly!=caster.IsAlly" in battle and "target.IsAlly==caster.IsAlly" in battle,
+        "Battle effects are not team-relative for enemy and ally passives")
+require("DebuffAttackPenalty" in battle and "AbilityEffect.DebuffAttack" in battle,
+        "Temporary attack debuff effect or expiry is missing")
+require("Summon effect is not implemented" in patch,
+        "Unsupported summon effects are not rejected by the ability contract")
 require("passiveBattleStartPublished=false; passiveEventBus.Clear();" in battle,
         "Passive registrations are not reset between battles")
 
