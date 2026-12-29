@@ -19,6 +19,7 @@ concurrency:
 env:
   UNITY_PROJECT_PATH: GLIKA-SUMMONERS-UNITY
   UNITY_BUILDER_IMAGE: unityci/editor:ubuntu-6000.3.0f1-android-3
+  PYTHONDONTWRITEBYTECODE: '1'
 
 jobs:
   validate:
@@ -379,6 +380,13 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
           python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
+          # Keep GameCI's semantic-version dirty-tree check clean after Python patch scripts.
+          rm -rf GLIKA-SUMMONERS-PATCHES/__pycache__
+          git status --short
+          if [[ -n "$(git status --porcelain)" ]]; then
+            echo "::error::Unexpected repository changes after applying disposable Unity patches."
+            exit 1
+          fi
           test -f "$UNITY_PROJECT_PATH/Assets/Editor/GlikaRuntimeShaderSetup.cs"
           test -f "$UNITY_PROJECT_PATH/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
           echo "Build-only fixes applied. Protected source folder remains unchanged."
