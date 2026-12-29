@@ -717,7 +717,7 @@ battle = battle.replace(
             float scale=Mathf.Max(.05f,caster.SkillPower);
             bool targetRuleSupported =
                 (effect=="heal" && targetRule=="AllyLowestHpRatio") ||
-                ((effect=="shield" || effect=="buff") && targetRule=="SelfOrAlly") ||
+                ((effect=="shield" || effect=="buff" || effect=="cleanse") && targetRule=="SelfOrAlly") ||
                 ((effect=="damage" || effect=="applyburn" || effect=="freeze" || effect=="stun") && targetRule=="EnemySingle");
             if(!targetRuleSupported)
             {
@@ -759,6 +759,14 @@ battle = battle.replace(
                     SpawnImpact(visuals[allyTarget].transform.position,new Color(.25f,1f,.45f));
                 }
                 WriteLog(caster.Name+" uses "+caster.SkillName+" — "+allyTarget.Name+" gains +"+bonus+" ATK for "+duration+" turns."); return true;
+            }
+            if(effect=="cleanse")
+            {
+                bool hadNegative=allyTarget.BurnTurns>0 || allyTarget.StunTurns>0 || allyTarget.FreezeTurns>0;
+                if(!hadNegative){WriteLog(caster.SkillName+" — "+allyTarget.Name+" has no negative effects.");return false;}
+                allyTarget.BurnTurns=0; allyTarget.BurnDamage=0; allyTarget.StunTurns=0; allyTarget.FreezeTurns=0;
+                if(visuals.ContainsKey(allyTarget)) SpawnImpact(visuals[allyTarget].transform.position,new Color(.25f,1f,.55f));
+                WriteLog(caster.Name+" uses "+caster.SkillName+" and cleanses "+allyTarget.Name+"."); return true;
             }
             if(effect!="damage" && effect!="applyburn" && effect!="freeze" && effect!="stun")
             { WriteLog(caster.SkillName+" — UNSUPPORTED SKILL EFFECT: "+caster.SkillEffect); return false; }
