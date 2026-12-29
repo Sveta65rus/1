@@ -98,6 +98,8 @@ for marker in (
     require(marker in contract + passives, "Passive event system missing " + marker)
 require("BattleAbilityContext" in read(ROOT / "ApplySummoningSystem.py"), "Battle adapter is not generated")
 require("ExecuteCatalogAbility(active, target)" in read(ROOT / "ApplySummoningSystem.py"), "Catalog skills are not dispatched through AbilityExecutor")
+require("public CreatureDefinition Definition;" in read(ROOT / "ApplySummoningSystem.py"), "Combatant does not retain CreatureDefinition")
+require("Definition=spec.Definition" in read(ROOT / "ApplySummoningSystem.py"), "CreatureDefinition is not copied from CreatureSpec to Combatant")
 require("AbilityState.TickTurn()" in read(ROOT / "ApplySummoningSystem.py"), "Ability runtime cooldown is not ticked with battle turns")
 require('effect=="cleanse"' in read(ROOT / "ApplySummoningSystem.py"), "Catalog adapter does not support Cleanse")
 require("ApplyCatalogSignatureSkill(caster,target)" in read(ROOT / "ApplySummoningSystem.py"), "Battle adapter effect bridge is missing")
