@@ -163,3 +163,4 @@ import runpy
 runpy.run_path(str(Path(__file__).resolve().parent / "ApplySummonAccess.py"), run_name="__main__")
 runpy.run_path(str(Path(__file__).resolve().parent / "ApplyMenuArt.py"), run_name="__main__")
 runpy.run_path(str(Path(__file__).resolve().parent / "ApplyAbilitySystem.py"), run_name="__main__")
+runpy.run_path(str(Path(__file__).resolve().parent / "ApplyBattleAbilityPassiveIntegration.py"), run_name="__main__")
