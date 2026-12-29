@@ -5,6 +5,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from migrate_ability_catalog import migrate_catalog
 
 ROOT = Path(__file__).resolve().parent
 CATALOG = ROOT / "Data/CreatureCatalog.v1.json"
@@ -34,6 +35,19 @@ contract, executor, passives, installer, art, workflow = map(
 
 creatures = catalog.get("creatures", [])
 require(len(creatures) == 30, f"Expected 30 existing catalog records, found {len(creatures)}")
+try:
+    migrated = migrate_catalog(catalog)
+    migrated_creatures = migrated.get("creatures", [])
+    require(migrated.get("schemaVersion") == 2, "Migrated catalog schemaVersion must be 2")
+    require(len(migrated_creatures) == len(creatures), "Migration changed creature count")
+    for item in migrated_creatures:
+        abilities = item.get("abilities", [])
+        require(len(abilities) == 1, f"{item.get('id')}: legacy migration must create exactly one active ability")
+        require(item.get("passives") == [], f"{item.get('id')}: passives default must be an empty array")
+        require(item.get("signatureSkill") == next((x.get("signatureSkill") for x in creatures if x.get("id") == item.get("id")), None),
+                f"{item.get('id')}: legacy signatureSkill must be preserved")
+except (ValueError, KeyError, TypeError) as exc:
+    errors.append("Catalog migration failed: " + str(exc))
 ids: set[str] = set()
 skill_ids: set[str] = set()
 effect_map = {
@@ -82,6 +96,7 @@ for marker in (
 require("ApplyAbilitySystem.py" in art, "Ability installer is not called by final art/orchestration step")
 require("validate_ability_system.py" in workflow, "Ability validator is not wired into CI")
 require("ApplyAbilitySystem.py" in workflow, "Ability runtime installer is not represented in CI workflow")
+require("migrate_ability_catalog.py" in workflow, "Catalog migrator is not syntax-checked in CI")
 require("НЕ ТРОГАТЬ" not in installer, "Installer must never write into protected Unity source")
 
 if errors:
