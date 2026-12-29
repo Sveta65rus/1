@@ -144,6 +144,28 @@ battle = once(
     "if(caster==null) return false;",
     "configured ability execution guard")
 
+# Effects are evaluated relative to the caster's team, not hard-coded to player allies.
+battle = once(battle,
+    "if(!target.IsAlly || target.Hp>=target.MaxHp) return false;",
+    "if(target.IsAlly!=caster.IsAlly || target.Hp>=target.MaxHp) return false;",
+    "team-relative healing")
+battle = once(battle,
+    "case AbilityEffect.Shield:\n                {\n                    if(!target.IsAlly) return false;",
+    "case AbilityEffect.Shield:\n                {\n                    if(target.IsAlly!=caster.IsAlly) return false;",
+    "team-relative shielding")
+battle = once(battle,
+    "case AbilityEffect.BuffAttack:\n                {\n                    if(!target.IsAlly) return false;",
+    "case AbilityEffect.BuffAttack:\n                {\n                    if(target.IsAlly!=caster.IsAlly) return false;",
+    "team-relative attack buffs")
+battle = once(battle,
+    "case AbilityEffect.Cleanse:\n                {\n                    if(!target.IsAlly) return false;",
+    "case AbilityEffect.Cleanse:\n                {\n                    if(target.IsAlly!=caster.IsAlly) return false;",
+    "team-relative cleanse")
+battle = once(battle,
+    "case AbilityEffect.Stun:\n                {\n                    if(target.IsAlly) return false;",
+    "case AbilityEffect.Stun:\n                {\n                    if(target.IsAlly==caster.IsAlly) return false;",
+    "team-relative hostile effects")
+
 # Register valid passive definitions as each combatant is created.
 battle = once(
     battle,
