@@ -38,7 +38,7 @@ def migrate_catalog(source: dict) -> dict:
             "resourceCost": 0,
             "durationTurns": legacy.get("durationTurns", 0),
             "secondaryPower": legacy.get("secondaryPower", 0),
-            "maxTargets": 2 if legacy.get("chainToNextEnemy", False) else 1,
+            "maxTargets": 1,
             "chainToNextTarget": legacy.get("chainToNextEnemy", False),
             "chainPowerRatio": legacy.get("chainDamageRatio", 0.5),
         }
