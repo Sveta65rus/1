@@ -327,7 +327,7 @@ jobs:
 
   build-android:
     # The APK build does not depend on PlayMode: it needs only validation and the Unity compile check.
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/battle-abilities-passives') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/battle-abilities-passives') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/battle-abilities-passives') }}
     name: Android ARM64 APK — Unity 6.3
     runs-on: ubuntu-latest
     timeout-minutes: 120
