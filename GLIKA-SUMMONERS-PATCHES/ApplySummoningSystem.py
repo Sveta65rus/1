@@ -810,8 +810,11 @@ battle = battle.replace(
     "            if (unit.Defending) states.Add(\"GUARD\");",
     "            if (unit.BuffTurns > 0) states.Add(\"BUFF \" + unit.BuffTurns);\n            if (unit.Defending) states.Add(\"GUARD\");", 1)
 battle = battle.replace(
+    "            if(active.Cooldown>0)active.Cooldown--;",
+    "            if(active.Cooldown>0)active.Cooldown--;\n            if(active.AbilityState!=null)active.AbilityState.TickTurn();", 1)
+battle = battle.replace(
     "            if(active.Cooldown>0)active.Cooldown--;\n            if(active.AbilityState!=null)active.AbilityState.TickTurn();",
-    "            if(active.Cooldown>0)active.Cooldown--;\n            if(active.BuffTurns>0 && --active.BuffTurns==0){active.Attack=Mathf.Max(1,active.Attack-active.BuffAttackBonus);active.BuffAttackBonus=0;}", 1)
+    "            if(active.Cooldown>0)active.Cooldown--;\n            if(active.AbilityState!=null)active.AbilityState.TickTurn();\n            if(active.BuffTurns>0 && --active.BuffTurns==0){active.Attack=Mathf.Max(1,active.Attack-active.BuffAttackBonus);active.BuffAttackBonus=0;}", 1)
 battle = battle.replace(
     "        private string SkillName(string guardian)\n        {\n            if (active != null && active.Name == guardian &&\n                active.SignatureSkill != null && !string.IsNullOrEmpty(active.SignatureSkill.DisplayName))\n                return active.SignatureSkill.DisplayName;\n            switch (guardian)",
     "        private string SkillName(string guardian)\n        {\n            if(active!=null && active.Name==guardian && !string.IsNullOrEmpty(active.SkillName)) return active.SkillName;\n            if (active != null && active.Name == guardian && active.SignatureSkill != null && !string.IsNullOrEmpty(active.SignatureSkill.DisplayName)) return active.SignatureSkill.DisplayName;\n            switch (guardian)", 1)
