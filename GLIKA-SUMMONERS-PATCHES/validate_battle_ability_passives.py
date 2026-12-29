@@ -7,6 +7,7 @@ ROOT = Path("GLIKA-SUMMONERS-UNITY/Assets/_Project/Scripts")
 CREATURE = ROOT / "Creatures/CreatureDefinition.cs"
 BATTLE = ROOT / "Battle/BattlePrototype.cs"
 PATCH = Path("GLIKA-SUMMONERS-PATCHES/ApplyBattleAbilityPassiveIntegration.py")
+CONTRACT = Path("GLIKA-SUMMONERS-PATCHES/Abilities/AbilityContract.cs")
 ART = Path("GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py")
 errors = []
 
@@ -14,13 +15,14 @@ def require(ok, message):
     if not ok:
         errors.append(message)
 
-for path in (CREATURE, BATTLE, PATCH, ART):
+for path in (CREATURE, BATTLE, PATCH, ART, CONTRACT):
     require(path.is_file(), "Missing required integration file: " + str(path))
 
 creature = CREATURE.read_text(encoding="utf-8") if CREATURE.is_file() else ""
 battle = BATTLE.read_text(encoding="utf-8") if BATTLE.is_file() else ""
 patch = PATCH.read_text(encoding="utf-8") if PATCH.is_file() else ""
 art = ART.read_text(encoding="utf-8") if ART.is_file() else ""
+contract = CONTRACT.read_text(encoding="utf-8") if CONTRACT.is_file() else ""
 
 for marker in ("AbilityDefinition[] abilities", "PassiveDefinition[] passives",
                "AbilityDefinition[] Abilities", "PassiveDefinition[] Passives"):
@@ -57,7 +59,7 @@ require("target.IsAlly!=caster.IsAlly" in battle and "target.IsAlly==caster.IsAl
         "Battle effects are not team-relative for enemy and ally passives")
 require("DebuffAttackPenalty" in battle and "AbilityEffect.DebuffAttack" in battle,
         "Temporary attack debuff effect or expiry is missing")
-require("Summon effect is not implemented" in patch,
+require("Summon effect is not implemented" in contract,
         "Unsupported summon effects are not rejected by the ability contract")
 require("passiveBattleStartPublished=false; passiveEventBus.Clear();" in battle,
         "Passive registrations are not reset between battles")
