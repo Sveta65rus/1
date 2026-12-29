@@ -106,8 +106,13 @@ namespace Glika.Summoners
             if (float.IsNaN(power) || float.IsInfinity(power) || float.IsNaN(secondaryPower) || float.IsInfinity(secondaryPower))
             { error = id + ": non-finite power."; return false; }
             if (maxTargets < 1) { error = id + ": maxTargets must be positive."; return false; }
+            if (float.IsNaN(chainPowerRatio) || float.IsInfinity(chainPowerRatio) ||
+                chainPowerRatio < 0f || chainPowerRatio > 1f)
+            { error = id + ": chainPowerRatio must be between 0 and 1."; return false; }
             if (chainToNextTarget && (effect != AbilityEffect.Damage || chainPowerRatio <= 0f))
             { error = id + ": chaining requires Damage and a positive ratio."; return false; }
+            if (resource == AbilityResource.None && resourceCost != 0)
+            { error = id + ": resource cost must be zero when resource is None."; return false; }
             if ((effect == AbilityEffect.ApplyBurn || effect == AbilityEffect.Freeze || effect == AbilityEffect.Stun ||
                  effect == AbilityEffect.BuffAttack || effect == AbilityEffect.DebuffAttack) && durationTurns < 1)
             { error = id + ": this effect requires durationTurns >= 1."; return false; }
