@@ -34,7 +34,7 @@ namespace Glika.Summoners
         bool TryResolveTargets(AbilityTargetRule rule, object caster, object selectedTarget,
             IList<object> allies, IList<object> enemies, int maxTargets, out IList<object> targets);
         bool TryApply(AbilityEffect effect, object caster, object target, float power,
-            float secondaryPower, int durationTurns);
+            float secondaryPower, int durationTurns, bool chainToNextTarget, float chainPowerRatio);
         void Log(string message);
     }
 
