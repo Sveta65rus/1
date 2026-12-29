@@ -727,7 +727,11 @@ battle = battle.replace(
                     int restored=Mathf.Min(target.MaxHp-target.Hp,Mathf.Max(1,Mathf.RoundToInt(target.MaxHp*power)));
                     target.Hp+=restored;
                     UpdateHealthBar(target);
-                    if(visuals.ContainsKey(target)) SpawnRecoveryNumber(visuals[target].transform.position+Vector3.up*1.8f,"+"+restored+" HP",new Color(.3f,1f,.48f));
+                    if(visuals.ContainsKey(target))
+                    {
+                        SpawnRecoveryNumber(visuals[target].transform.position+Vector3.up*1.8f,"+"+restored+" HP",new Color(.3f,1f,.48f));
+                        SpawnImpact(visuals[target].transform.position,new Color(.3f,1f,.48f));
+                    }
                     WriteLog(caster.Name+" uses "+caster.SkillName+" — "+target.Name+" restores "+restored+" HP.");
                     return true;
                 }
@@ -787,13 +791,21 @@ battle = battle.replace(
                     else if(target.Alive && effect==AbilityEffect.Freeze) ApplyPlayerControl(target,true,duration);
                     else if(target.Alive && effect==AbilityEffect.Stun) ApplyPlayerControl(target,false,duration);
 
-                    if(effect==AbilityEffect.Damage && chainToNextTarget)
+                    if(chainToNextTarget && (effect==AbilityEffect.Damage || effect==AbilityEffect.Stun || effect==AbilityEffect.Freeze || effect==AbilityEffect.ApplyBurn))
                     {
                         Combatant chained=enemies.Where(x=>x.Alive && x!=target).OrderBy(x=>x.Hp).FirstOrDefault();
                         if(chained!=null)
                         {
                             int chainDamage=Mathf.Max(1,Mathf.RoundToInt(damage*Mathf.Clamp01(chainPowerRatio)));
                             DealDamage(caster,chained,chainDamage,"chains "+caster.SkillName+" into");
+                            if(chained.Alive && effect==AbilityEffect.Stun) ApplyPlayerControl(chained,false,duration);
+                            else if(chained.Alive && effect==AbilityEffect.Freeze) ApplyPlayerControl(chained,true,duration);
+                            else if(chained.Alive && effect==AbilityEffect.ApplyBurn)
+                            {
+                                chained.BurnTurns=duration;
+                                chained.BurnDamage=Mathf.Max(1,Mathf.RoundToInt(secondaryPower));
+                                WriteLog(chained.Name+" is burning for "+duration+" turns ("+chained.BurnDamage+" damage per tick).");
+                            }
                         }
                     }
                     return true;
