@@ -211,8 +211,7 @@ battle = once(
 # Publish battle and turn lifecycle events. Runtime cooldowns tick only on the owning unit's turn.
 battle = once(
     battle,
-    "            foreach(var unit in turnQueue)unit.Defending=false;\n            round++;AdvanceTurn();",
-    "            foreach(var unit in turnQueue)unit.Defending=false;\n"
+    "            round++;AdvanceTurn();",
     "            if(!passiveBattleStartPublished)\n"
     "            {\n"
     "                passiveBattleStartPublished=true;\n"
