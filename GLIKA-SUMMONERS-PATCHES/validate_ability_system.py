@@ -100,6 +100,8 @@ require("BattleAbilityContext" in read(ROOT / "ApplySummoningSystem.py"), "Battl
 require("ExecuteCatalogAbility(active, target)" in read(ROOT / "ApplySummoningSystem.py"), "Catalog skills are not dispatched through AbilityExecutor")
 require("public CreatureDefinition Definition;" in read(ROOT / "ApplySummoningSystem.py"), "Combatant does not retain CreatureDefinition")
 require("Definition=spec.Definition" in read(ROOT / "ApplySummoningSystem.py"), "CreatureDefinition is not copied from CreatureSpec to Combatant")
+require("definitionById.TryGetValue(instance.CreatureId, out var creatureDefinition)" in read(ROOT / "ApplySummoningSystem.py"), "Collection roster does not resolve CreatureDefinition by creature ID")
+require("instance.InstanceId, creatureDefinition)" in read(ROOT / "ApplySummoningSystem.py"), "Collection CreatureSpec does not receive its CreatureDefinition")
 require("AbilityState.TickTurn()" in read(ROOT / "ApplySummoningSystem.py"), "Ability runtime cooldown is not ticked with battle turns")
 require('effect=="cleanse"' in read(ROOT / "ApplySummoningSystem.py"), "Catalog adapter does not support Cleanse")
 require("ApplyAbilityEffect(caster,target,effect,power,secondaryPower,durationTurns,chainToNextTarget,chainPowerRatio)" in read(ROOT / "ApplySummoningSystem.py"), "Battle adapter does not dispatch the AbilityDefinition effect parameters")
