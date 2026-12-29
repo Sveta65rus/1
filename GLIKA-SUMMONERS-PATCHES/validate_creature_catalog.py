@@ -315,7 +315,8 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
         "int appliedDuration = Mathf.Max(1, duration);",
         "appliedDuration + durationLabel",
         "DealDamage(caster,enemyTarget,damage",
-        "ExecuteCatalogAbility(active, target)",\n        "AbilityState.CooldownRemaining",
+        "ExecuteCatalogAbility(active, target)",
+        "AbilityState.CooldownRemaining",
         "CreatureId=spec.CreatureId",
         "instance.Level, instance.CreatureId",
         "string[] partyIds = allies.Select(x => string.IsNullOrEmpty(x.CreatureId) ? x.Name : x.CreatureId).ToArray();",
@@ -326,11 +327,13 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
         require(required in runtime_source, f"Battle roster/skill integration is missing {required!r}")
     require(r'public string Name, Element, CreatureId, InstanceId, SkillName, SkillEffect, SkillTargetRule;\n            public SkillDefinition SignatureSkill;' in runtime_source and
             "public int SkillCooldownTurns, SkillDurationTurns, SkillSecondaryPower, BuffTurns, BuffAttackBonus;" in runtime_source and
-            "public bool SkillChainToNextEnemy;" in runtime_source and\n            "public CreatureDefinition Definition;" in runtime_source,
+            "public bool SkillChainToNextEnemy;" in runtime_source and
+            "public CreatureDefinition Definition;" in runtime_source,
             "The generator does not inject all signature-skill runtime fields into Combatant")
     require("CreatureId=spec.CreatureId,InstanceId=spec.InstanceId,SkillName=spec.SkillName" in runtime_source and
             "SkillDurationTurns=spec.SkillDurationTurns" in runtime_source and
-            "SkillChainToNextEnemy=spec.SkillChainToNextEnemy" in runtime_source and\n            "Definition=spec.Definition" in runtime_source,
+            "SkillChainToNextEnemy=spec.SkillChainToNextEnemy" in runtime_source and
+            "Definition=spec.Definition" in runtime_source,
             "The generator does not initialize Combatant from the complete CreatureSpec skill data")
     require("SummonedElementColor(element)" in runtime_source,
             "Summoned fighter element is not transferred to the battle visual spec")
