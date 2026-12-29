@@ -18,13 +18,16 @@ This folder contains source templates copied only into the disposable Unity proj
 checks, target resolution, effect dispatch and activation bookkeeping. Game-specific
 effect application and target selection are supplied by `IAbilityExecutionContext`.
 
-The context must guarantee that `TryPay` cannot fail after a successful `CanPay`
-in the single-threaded battle loop. If the game later permits concurrent resource
-spending, replace this pair with a reservation/commit transaction.
+The context owns resource accounting through `TryReserve`, `CommitReservation` and
+`CancelReservation`. It must not deduct a resource before reservation succeeds, must
+release a reservation when no target effect is applied, and must commit only after at
+least one target effect succeeds. The battle adapter must define whether partial
+multi-target success is allowed and test that policy.
 
 ## Stage 3 — passives
 
-`PassiveEventBus` dispatches explicit battle triggers. Registrations are de-duplicated,
+`PassiveEventBus` dispatches explicit battle triggers. Registrations are de-duplicated by owner object identity plus passive ID (not by a
+potentially colliding object hash), runtime state IDs must match their definitions,
 iteration uses a snapshot, and per-passive cooldown/activation caps are tracked.
 The battle layer must publish events at the documented points; unregistered or
 unpublished triggers do not fire.
