@@ -28,8 +28,9 @@ namespace Glika.Summoners
 
     public interface IAbilityExecutionContext
     {
-        bool CanPay(AbilityResource resource, int amount);
-        bool TryPay(AbilityResource resource, int amount);
+        bool TryReserve(AbilityResource resource, int amount, out object reservation);
+        void CommitReservation(object reservation);
+        void CancelReservation(object reservation);
         bool TryResolveTargets(AbilityTargetRule rule, object caster, object selectedTarget,
             IList<object> allies, IList<object> enemies, int maxTargets, out IList<object> targets);
         bool TryApply(AbilityEffect effect, object caster, object target, float power,
@@ -45,7 +46,8 @@ namespace Glika.Summoners
                 request.RuntimeState == null) return false;
 
             AbilityDefinition ability = request.Definition;
-            if (ability.Kind != AbilityKind.Active || !ability.IsValid(out string validationError))
+            string validationError = null;
+            if (ability.Kind != AbilityKind.Active || !ability.IsValid(out validationError))
             {
                 context.Log(validationError ?? "Only valid active abilities can be manually executed.");
                 return false;
@@ -53,11 +55,6 @@ namespace Glika.Summoners
             if (request.RuntimeState.CooldownRemaining > 0)
             {
                 context.Log(ability.DisplayName + ": cooldown " + request.RuntimeState.CooldownRemaining + ".");
-                return false;
-            }
-            if (!context.CanPay(ability.Resource, ability.ResourceCost))
-            {
-                context.Log(ability.DisplayName + ": insufficient resource.");
                 return false;
             }
             if (!context.TryResolveTargets(ability.TargetRule, request.Caster, request.SelectedTarget,
@@ -68,7 +65,12 @@ namespace Glika.Summoners
                 return false;
             }
 
-            // Resolve and validate everything before charging. Battle execution is single-threaded.
+            if (!context.TryReserve(ability.Resource, ability.ResourceCost, out object reservation))
+            {
+                context.Log(ability.DisplayName + ": insufficient resource.");
+                return false;
+            }
+
             var applied = new List<object>();
             foreach (object target in targets)
             {
@@ -79,14 +81,11 @@ namespace Glika.Summoners
             }
             if (applied.Count == 0)
             {
+                context.CancelReservation(reservation);
                 context.Log(ability.DisplayName + ": effect could not be applied.");
                 return false;
             }
-            if (!context.TryPay(ability.Resource, ability.ResourceCost))
-            {
-                context.Log(ability.DisplayName + ": resource payment failed; effect was not rolled back.");
-                return false;
-            }
+            context.CommitReservation(reservation);
 
             request.RuntimeState.MarkActivated();
             request.RuntimeState.StartCooldown(ability.CooldownTurns);
