@@ -778,15 +778,14 @@ battle = battle.replace(
                     if(target.IsAlly) return false;
                     int damage=Mathf.Max(1,Mathf.RoundToInt(caster.Attack*power));
                     DealDamage(caster,target,damage,"uses "+caster.SkillName+" on");
-                    if(!target.Alive) return true;
-                    if(effect==AbilityEffect.ApplyBurn)
+                    if(target.Alive && effect==AbilityEffect.ApplyBurn)
                     {
                         target.BurnTurns=duration;
                         target.BurnDamage=Mathf.Max(1,Mathf.RoundToInt(secondaryPower));
                         WriteLog(target.Name+" is burning for "+duration+" turns ("+target.BurnDamage+" damage per tick).");
                     }
-                    else if(effect==AbilityEffect.Freeze) ApplyPlayerControl(target,true,duration);
-                    else if(effect==AbilityEffect.Stun) ApplyPlayerControl(target,false,duration);
+                    else if(target.Alive && effect==AbilityEffect.Freeze) ApplyPlayerControl(target,true,duration);
+                    else if(target.Alive && effect==AbilityEffect.Stun) ApplyPlayerControl(target,false,duration);
 
                     if(effect==AbilityEffect.Damage && chainToNextTarget)
                     {
