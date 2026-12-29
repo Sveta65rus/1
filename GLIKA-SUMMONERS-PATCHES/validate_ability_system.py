@@ -122,6 +122,13 @@ require('creature_whitelist_check = "!validCreatures.Contains(entry.CreatureId)"
 require('campaign = campaign.replace(creature_whitelist_check, "!IsKnownCreature(entry.CreatureId)")' in campaign_patch, "Campaign save normalization does not validate dynamic creature IDs")
 require('campaign.count(creature_whitelist_check) != 3' in campaign_patch, "Campaign save normalization does not guard the expected three ID filters")
 
+battle_patch = read(ROOT / "ApplySummoningSystem.py")
+require('private string squadBuildError;' in battle_patch, "BattlePrototype has no assigned-squad diagnostic state")
+require('int assignedCount = 0;' in battle_patch and 'int invalidCount = 0;' in battle_patch, "Assigned squad validation counters are missing")
+require('if (assignedCount > 0 && (invalidCount > 0 || allies.Count != assignedCount))' in battle_patch, "Battle builder can silently start with only part of an assigned squad")
+require('allies.Clear();' in battle_patch and 'squadBuildError' in battle_patch, "Invalid assigned squad is not rejected with a diagnostic")
+require('if (allyIndex == 0 && !hasAssignedSquad)' in battle_patch, "Starter fallback must only be used when no collection squad is assigned")
+
 
 require("AbilityRuntimeState is the sole cooldown counter" in read(ROOT / "Abilities/README.md"), "Ability cooldown ownership is undocumented")
 require("ApplyAbilitySystem.py" in art, "Ability installer is not called by final art/orchestration step")
