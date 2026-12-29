@@ -8,6 +8,7 @@ CREATURE = ROOT / "Creatures/CreatureDefinition.cs"
 BATTLE = ROOT / "Battle/BattlePrototype.cs"
 PATCH = Path("GLIKA-SUMMONERS-PATCHES/ApplyBattleAbilityPassiveIntegration.py")
 CONTRACT = Path("GLIKA-SUMMONERS-PATCHES/Abilities/AbilityContract.cs")
+MIGRATION = Path("GLIKA-SUMMONERS-PATCHES/migrate_ability_catalog.py")
 ART = Path("GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py")
 errors = []
 
@@ -15,7 +16,7 @@ def require(ok, message):
     if not ok:
         errors.append(message)
 
-for path in (CREATURE, BATTLE, PATCH, ART, CONTRACT):
+for path in (CREATURE, BATTLE, PATCH, ART, CONTRACT, MIGRATION):
     require(path.is_file(), "Missing required integration file: " + str(path))
 
 creature = CREATURE.read_text(encoding="utf-8") if CREATURE.is_file() else ""
@@ -23,6 +24,7 @@ battle = BATTLE.read_text(encoding="utf-8") if BATTLE.is_file() else ""
 patch = PATCH.read_text(encoding="utf-8") if PATCH.is_file() else ""
 art = ART.read_text(encoding="utf-8") if ART.is_file() else ""
 contract = CONTRACT.read_text(encoding="utf-8") if CONTRACT.is_file() else ""
+migration = MIGRATION.read_text(encoding="utf-8") if MIGRATION.is_file() else ""
 
 for marker in ("AbilityDefinition[] abilities", "PassiveDefinition[] passives",
                "AbilityDefinition[] Abilities", "PassiveDefinition[] Passives"):
@@ -61,6 +63,10 @@ require("target.IsAlly!=caster.IsAlly" in battle and "target.IsAlly==caster.IsAl
         "Battle effects are not team-relative for enemy and ally passives")
 require("DebuffAttackPenalty" in battle and "AbilityEffect.DebuffAttack" in battle,
         "Temporary attack debuff effect or expiry is missing")
+require("effect != AbilityEffect.ApplyBurn" in contract and "effect != AbilityEffect.Freeze" in contract and "effect != AbilityEffect.Stun" in contract,
+        "Legacy chain effects are not all supported by the active ability contract")
+require('"maxTargets": 1' in migration,
+        "Migrated chained abilities must use one primary target")
 require("Summon effect is not implemented" in contract,
         "Unsupported summon effects are not rejected by the ability contract")
 require("passiveBattleStartPublished=false; passiveEventBus.Clear();" in battle,
