@@ -951,6 +951,10 @@ old_build_combatants = """        private void BuildCombatants()
 new_build_combatants = """        private void BuildCombatants()
         {
             var owned = CollectionRosterService.GetAll();
+            var definitionById = Resources.LoadAll<CreatureDefinition>("GLIKA/Creatures")
+                .Where(x => x != null && !string.IsNullOrEmpty(x.CreatureId))
+                .GroupBy(x => x.CreatureId, StringComparer.Ordinal)
+                .ToDictionary(x => x.Key, x => x.First(), StringComparer.Ordinal);
             var squadSlots = SquadRosterService.GetSlots();
             bool hasAssignedSquad = squadSlots.Any(x => !string.IsNullOrEmpty(x));
             int allyIndex = 0;
@@ -970,7 +974,13 @@ new_build_combatants = """        private void BuildCombatants()
                     Debug.LogError("[GLIKA] Missing or invalid signature skill for creature " + instance.CreatureId + ". Fighter was not added to battle.");
                     continue;
                 }
-                var spec = new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed, SummonedElementColor(element), skillName, skillEffect, skillPower, skillCooldown, skillTarget, skillDuration, skillSecondaryPower, skillChain, skillChainRatio, instance.Level, instance.CreatureId, instance.InstanceId);
+                definitionById.TryGetValue(instance.CreatureId, out var creatureDefinition);
+                if (creatureDefinition == null)
+                    Debug.LogWarning("[GLIKA] No CreatureDefinition asset for " + instance.CreatureId + "; legacy catalog skill data will be used.");
+                var spec = new CreatureSpec(name, element.ToUpperInvariant(), hp, attack, defense, speed,
+                    SummonedElementColor(element), skillName, skillEffect, skillPower, skillCooldown, skillTarget,
+                    skillDuration, skillSecondaryPower, skillChain, skillChainRatio, instance.Level,
+                    instance.CreatureId, instance.InstanceId, creatureDefinition);
                 allies.Add(CreateCombatant(spec, true, allyIndex++));
             }
             // If no collection squad is assigned, use the authored ScriptableObject starter roster.
@@ -1059,7 +1069,9 @@ if start_marker not in battle:
 battle = battle.replace(start_marker, starter_startup, 1)
 for required in ("CollectionRosterPanel", "rosterPanel.Initialize", "ApplyCatalogSignatureSkill",
                  "TryGetCreatureSkillData", "CollectionRosterService.GetAll()", "SquadRosterService.GetSlots",
-                 "GrantSquadExperience", "BuffAttackBonus", "targetRule", "firstClear"):
+                 "GrantSquadExperience", "BuffAttackBonus", "targetRule", "firstClear",
+                 "definitionById.TryGetValue(instance.CreatureId, out var creatureDefinition)",
+                 "instance.InstanceId, creatureDefinition)"):
     if battle.count("CollectionRosterService.GrantSquadExperience") != 1:
         raise SystemExit("Squad experience must be awarded exactly once per first clear")
     if required not in battle:
