@@ -556,13 +556,13 @@ battle = battle.replace(
     "int creatureLevel = ally ? Mathf.Max(spec.Level, CampaignProgress.GetCreatureLevel(spec.CreatureId ?? spec.Name)) : 1;", 1)
 battle = battle.replace(
     "public string Name, Element;\n            public SkillDefinition SignatureSkill;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown, EnemySkillCooldown, BossControlCooldown, Shield, BurnTurns, BurnDamage, StunTurns, FreezeTurns;",
-    "public string Name, Element, CreatureId, InstanceId, SkillName, SkillEffect, SkillTargetRule;\n            public SkillDefinition SignatureSkill;\n            public float SkillPower, SkillChainDamageRatio;\n            public int SkillCooldownTurns, SkillDurationTurns, SkillSecondaryPower, BuffTurns, BuffAttackBonus;\n            public bool SkillChainToNextEnemy;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown, EnemySkillCooldown, BossControlCooldown, Shield, BurnTurns, BurnDamage, StunTurns, FreezeTurns;", 1)
+    "public string Name, Element, CreatureId, InstanceId, SkillName, SkillEffect, SkillTargetRule;\n            public SkillDefinition SignatureSkill;\n            public float SkillPower, SkillChainDamageRatio;\n            public int SkillCooldownTurns, SkillDurationTurns, SkillSecondaryPower, BuffTurns, BuffAttackBonus;\n            public bool SkillChainToNextEnemy;\n            public AbilityRuntimeState AbilityState;\n            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown, EnemySkillCooldown, BossControlCooldown, Shield, BurnTurns, BurnDamage, StunTurns, FreezeTurns;", 1)
 battle = battle.replace(
     "Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),SignatureSkill=ally && spec.Definition != null ? spec.Definition.SignatureSkill : null,IsAlly=ally,IsBoss=isBoss,Lane=lane};",
     "Speed=Mathf.Max(1, spec.Speed + (equipment == null ? 0 : equipment.Speed)),CreatureId=spec.CreatureId,InstanceId=spec.InstanceId,SkillName=spec.SkillName,SkillEffect=spec.SkillEffect,SkillPower=spec.SkillPower,SkillCooldownTurns=spec.SkillCooldownTurns,SkillDurationTurns=spec.SkillDurationTurns,SkillSecondaryPower=spec.SkillSecondaryPower,SkillChainToNextEnemy=spec.SkillChainToNextEnemy,SkillChainDamageRatio=spec.SkillChainDamageRatio,SkillTargetRule=spec.SkillTargetRule,SignatureSkill=ally && spec.Definition != null ? spec.Definition.SignatureSkill : null,IsAlly=ally,IsBoss=isBoss,Lane=lane};", 1)
 battle = battle.replace(
     "else if(action==\"skill\")\n            {",
-    "else if(action==\"skill\" && !string.IsNullOrEmpty(active.SkillEffect))\n            {\n                if(active.Cooldown>0)\n                {\n                    WriteLog(active.SkillName+\" — COOLDOWN: \"+active.Cooldown+\".\");\n                    RefreshHud();\n                    return;\n                }\n                if (!ApplyCatalogSignatureSkill(active, target)) { RefreshHud(); return; }\n                active.Cooldown=Mathf.Max(1,active.SkillCooldownTurns);\n            }\n            else if(action==\"skill\")\n            {", 1)
+    "else if(action==\"skill\" && !string.IsNullOrEmpty(active.SkillEffect))\n            {\n                if(active.Cooldown>0)\n                {\n                    WriteLog(active.SkillName+\" — COOLDOWN: \"+active.Cooldown+\".\");\n                    RefreshHud();\n                    return;\n                }\n                if (!ExecuteCatalogAbility(active, target)) { RefreshHud(); return; }\n            }\n            else if(action==\"skill\")\n            {", 1)
 select_enemy_block = """        public void SelectEnemy(int lane)
         {
             if(!battleStarted||battleOver||paused||enemyTurnPending||active==null||!active.IsAlly)return;
@@ -640,7 +640,77 @@ battle = battle.replace(
 
 battle = battle.replace(
     "        private void ApplyPlayerControl(Combatant target, bool freeze, int duration = 1)",
-    r'''        private bool ApplyCatalogSignatureSkill(Combatant caster, Combatant selected)
+    r'''        private sealed class BattleAbilityContext : IAbilityExecutionContext
+        {
+            private readonly BattlePrototype owner;
+            public BattleAbilityContext(BattlePrototype battle) { owner=battle; }
+            public bool TryReserve(AbilityResource resource, int amount, out object reservation)
+            { reservation=null; return resource==AbilityResource.None && amount==0; }
+            public void CommitReservation(object reservation) { }
+            public void CancelReservation(object reservation) { }
+            public bool TryResolveTargets(AbilityTargetRule rule, object casterObject, object selectedObject,
+                IList<object> allyObjects, IList<object> enemyObjects, int maxTargets, out IList<object> targets)
+            {
+                targets=new List<object>();
+                var caster=casterObject as Combatant;
+                var selected=selectedObject as Combatant;
+                if(caster==null || !caster.Alive || maxTargets<1) return false;
+                Combatant resolved=null;
+                switch(rule)
+                {
+                    case AbilityTargetRule.EnemySingle:
+                        resolved=selected!=null && selected.Alive && !selected.IsAlly ? selected : owner.enemies.FirstOrDefault(x=>x.Alive);
+                        break;
+                    case AbilityTargetRule.AllyLowestHpRatio:
+                        resolved=owner.allies.Where(x=>x.Alive && x.Hp<x.MaxHp).OrderBy(x=>(float)x.Hp/x.MaxHp).FirstOrDefault();
+                        break;
+                    case AbilityTargetRule.SelfOrAlly:
+                        resolved=selected!=null && selected.Alive && selected.IsAlly ? selected : caster;
+                        break;
+                    default: return false;
+                }
+                if(resolved==null) return false;
+                targets.Add(resolved);
+                return true;
+            }
+            public bool TryApply(AbilityEffect effect, object casterObject, object targetObject, float power,
+                float secondaryPower, int durationTurns, bool chainToNextTarget, float chainPowerRatio)
+            {
+                var caster=casterObject as Combatant;
+                var target=targetObject as Combatant;
+                if(caster==null || target==null || !caster.Alive || !target.Alive) return false;
+                return owner.ApplyCatalogSignatureSkill(caster,target);
+            }
+            public void Log(string message) { owner.WriteLog(message); }
+        }
+
+        private bool ExecuteCatalogAbility(Combatant caster, Combatant selected)
+        {
+            if(caster==null || string.IsNullOrEmpty(caster.SkillEffect)) return false;
+            string abilityId=(string.IsNullOrEmpty(caster.CreatureId)?caster.Name:caster.CreatureId)+".signature";
+            AbilityDefinition definition=AbilityDefinition.FromLegacySignatureSkill(
+                abilityId,caster.SkillName,caster.SkillEffect,caster.SkillPower,caster.SkillCooldownTurns,
+                caster.SkillTargetRule,caster.SkillDurationTurns,caster.SkillSecondaryPower,
+                caster.SkillChainToNextEnemy,caster.SkillChainDamageRatio);
+            string error=null;
+            if(definition==null || !definition.IsValid(out error))
+            {
+                WriteLog("ABILITY REJECTED: "+(error ?? "invalid legacy signature mapping"));
+                return false;
+            }
+            if(caster.AbilityState==null) caster.AbilityState=new AbilityRuntimeState(definition.Id);
+            var request=new AbilityExecutionRequest
+            {
+                Definition=definition, Caster=caster, SelectedTarget=selected,
+                Allies=allies.Cast<object>().ToList(), Enemies=enemies.Cast<object>().ToList(),
+                RuntimeState=caster.AbilityState
+            };
+            bool success=AbilityExecutor.TryExecute(request,new BattleAbilityContext(this));
+            if(success) caster.Cooldown=caster.AbilityState.CooldownRemaining;
+            return success;
+        }
+
+        private bool ApplyCatalogSignatureSkill(Combatant caster, Combatant selected)
         {
             string effect=(caster.SkillEffect ?? "Damage").Trim().ToLowerInvariant();
             string targetRule=(caster.SkillTargetRule ?? "EnemySingle").Trim();
@@ -732,7 +802,7 @@ battle = battle.replace(
     "            if (unit.Defending) states.Add(\"GUARD\");",
     "            if (unit.BuffTurns > 0) states.Add(\"BUFF \" + unit.BuffTurns);\n            if (unit.Defending) states.Add(\"GUARD\");", 1)
 battle = battle.replace(
-    "            if(active.Cooldown>0)active.Cooldown--;",
+    "            if(active.Cooldown>0)active.Cooldown--;\n            if(active.AbilityState!=null)active.AbilityState.TickTurn();",
     "            if(active.Cooldown>0)active.Cooldown--;\n            if(active.BuffTurns>0 && --active.BuffTurns==0){active.Attack=Mathf.Max(1,active.Attack-active.BuffAttackBonus);active.BuffAttackBonus=0;}", 1)
 battle = battle.replace(
     "        private string SkillName(string guardian)\n        {\n            if (active != null && active.Name == guardian &&\n                active.SignatureSkill != null && !string.IsNullOrEmpty(active.SignatureSkill.DisplayName))\n                return active.SignatureSkill.DisplayName;\n            switch (guardian)",
