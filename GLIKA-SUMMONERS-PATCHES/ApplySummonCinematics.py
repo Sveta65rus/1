@@ -25,7 +25,7 @@ if call not in panel:
         needle = "            selectedInstanceId = null;"
         if body.count(needle) != 1:
             raise SystemExit(f"Summon cinematic patch: expected one success reset inside {start_marker}, found {body.count(needle)}")
-        body = body.replace(needle, call + "\\n" + needle, 1)
+        body = body.replace(needle, call + "\n" + needle, 1)
         panel = panel[:start] + body + panel[end:]
     if not PANEL_TARGET.is_file():
         raise SystemExit(f"Runtime collection panel was not installed: {PANEL_TARGET}")
