@@ -334,17 +334,21 @@ battle = once(
     "            bool wasAlive=target.Alive;\n"
     "            float multiplier = ElementMultiplier(source.Element, target.Element);",
     "before attack/damage events")
-battle = once(
-    battle,
-    "            WriteLog(source.Name+\" \"+verb+\" \"+target.Name+\": \"+hpDamage+\" урона\"+(absorbed>0?\" (щит поглотил \"+absorbed+\").\":\".\")+affinity);\n"
+damage_hook = (
     "            PublishPassiveEvent(PassiveTrigger.AfterAttack,source,target,hpDamage);\n"
     "            PublishPassiveEvent(PassiveTrigger.AfterDamage,source,target,hpDamage);\n"
-    "            if(wasAlive && !target.Alive) PublishPassiveEvent(target.IsAlly?PassiveTrigger.AllyDeath:PassiveTrigger.EnemyDeath,source,target,hpDamage);",
-    "            WriteLog(source.Name+\" \"+verb+\" \"+target.Name+\": \"+hpDamage+\" урона\"+(absorbed>0?\" (щит поглотил \"+absorbed+\").\":\".\")+affinity);\n"
-    "            PublishPassiveEvent(PassiveTrigger.AfterAttack,source,target,hpDamage);\n"
-    "            PublishPassiveEvent(PassiveTrigger.AfterDamage,source,target,hpDamage);\n"
-    "            if(wasAlive && !target.Alive) PublishPassiveEvent(target.IsAlly?PassiveTrigger.AllyDeath:PassiveTrigger.EnemyDeath,source,target,hpDamage);",
-    "after damage/death events")
+    "            if(wasAlive && !target.Alive) PublishPassiveEvent(target.IsAlly?PassiveTrigger.AllyDeath:PassiveTrigger.EnemyDeath,source,target,hpDamage);"
+)
+localized_log = "            WriteLog(source.Name+\" \"+verb+\" \"+target.Name+\": \"+hpDamage+\" урона\"+(absorbed>0?\" (щит поглотил \"+absorbed+\").\":\".\")+affinity);"
+legacy_log = "            WriteLog(source.Name+\" \"+action+\" \"+target.Name+\" for \"+hpDamage+\" damage\"+(absorbed>0?\" (\"+absorbed+\" shield absorbed).\":\".\" )+affinity);"
+if damage_hook not in battle:
+    if battle.count(localized_log) == 1:
+        battle = battle.replace(localized_log, localized_log + "\n" + damage_hook, 1)
+    elif battle.count(legacy_log) == 1:
+        battle = battle.replace(legacy_log, legacy_log + "\n" + damage_hook, 1)
+    else:
+        raise SystemExit("BattleAbilityPassive: damage log anchor is missing or ambiguous")
+
 
 # Publish successful heal events from the common ability effect dispatcher.
 battle = once(
