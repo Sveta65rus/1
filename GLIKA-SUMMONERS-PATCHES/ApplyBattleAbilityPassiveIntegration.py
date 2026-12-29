@@ -251,7 +251,7 @@ battle = once(
     "before attack/damage events")
 battle = once(
     battle,
-    "            WriteLog(source.Name+\" \"+action+\" \"+target.Name+\" for \"+hpDamage+\" damage\"+(absorbed>0?\" (\"+absorbed+\" shield absorbed).\":\".\" )+affinity);",
+    "            WriteLog(source.Name+\" \"+verb+\" \"+target.Name+\": \"+hpDamage+\" урона\"+(absorbed>0?\" (щит поглотил \"+absorbed+\").\":\".\")+affinity);",
     "            WriteLog(source.Name+\" \"+action+\" \"+target.Name+\" for \"+hpDamage+\" damage\"+(absorbed>0?\" (\"+absorbed+\" shield absorbed).\":\".\" )+affinity);\n"
     "            PublishPassiveEvent(PassiveTrigger.AfterAttack,source,target,hpDamage);\n"
     "            PublishPassiveEvent(PassiveTrigger.AfterDamage,source,target,hpDamage);\n"
