@@ -128,7 +128,8 @@ battle = once(
     "                        resolved=new[]{selected!=null && selected.Alive ? selected : opponents.FirstOrDefault(x=>x.Alive) ?? friendly.FirstOrDefault(x=>x.Alive)}; break;\n"
     "                    default: return false;\n"
     "                }\n"
-    "                foreach(var item in resolved.Where(x=>x!=null && x.Alive).Take(maxTargets)) targets.Add(item);\n"
+    "                int targetLimit=(rule==AbilityTargetRule.EnemyAll || rule==AbilityTargetRule.AllEnemies || rule==AbilityTargetRule.AllyAll || rule==AbilityTargetRule.AllAllies) ? 8 : maxTargets;
+                foreach(var item in resolved.Where(x=>x!=null && x.Alive).Take(targetLimit)) targets.Add(item);\n"
     "                return targets.Count>0;",
     "active target rule resolution")
 
