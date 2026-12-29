@@ -119,6 +119,8 @@ namespace Glika.Summoners
             { error = id + ": chaining requires a supported hostile effect, one primary target and a positive ratio."; return false; }
             if (resource == AbilityResource.None && resourceCost != 0)
             { error = id + ": resource cost must be zero when resource is None."; return false; }
+            if (resource != AbilityResource.None)
+            { error = id + ": Mana/Energy pools are not implemented in the current battle runtime."; return false; }
             if ((effect == AbilityEffect.ApplyBurn || effect == AbilityEffect.Freeze || effect == AbilityEffect.Stun ||
                  effect == AbilityEffect.BuffAttack || effect == AbilityEffect.DebuffAttack) && durationTurns < 1)
             { error = id + ": this effect requires durationTurns >= 1."; return false; }
