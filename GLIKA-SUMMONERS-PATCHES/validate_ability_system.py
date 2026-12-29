@@ -87,7 +87,7 @@ for marker in (
     "AbilityExecutor", "TryExecute", "TryResolveTargets", "TryReserve",
     "CommitReservation", "CancelReservation", "StartCooldown", "MarkActivated",
     "chainToNextTarget", "chainPowerRatio", "RuntimeState.AbilityId",
-    "targets.Count > ability.MaxTargets"
+    "targets.Count > targetLimit"
 ):
     require(marker in executor, "Active executor missing " + marker)
 for marker in (
