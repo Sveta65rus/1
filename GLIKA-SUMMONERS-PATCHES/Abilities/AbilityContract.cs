@@ -115,8 +115,10 @@ namespace Glika.Summoners
             { error = id + ": chainPowerRatio must be between 0 and 1."; return false; }
             if (chainToNextTarget &&
                 ((effect != AbilityEffect.Damage && effect != AbilityEffect.ApplyBurn && effect != AbilityEffect.Freeze && effect != AbilityEffect.Stun) ||
-                 chainPowerRatio <= 0f || maxTargets != 1))
-            { error = id + ": chaining requires a supported hostile effect, one primary target and a positive ratio."; return false; }
+                 chainPowerRatio <= 0f || maxTargets != 1 ||
+                 targetRule == AbilityTargetRule.EnemyAll || targetRule == AbilityTargetRule.AllEnemies ||
+                 targetRule == AbilityTargetRule.AllyAll || targetRule == AbilityTargetRule.AllAllies))
+            { error = id + ": chaining requires a supported hostile effect, one single-target rule and a positive ratio."; return false; }
             if (resource == AbilityResource.None && resourceCost != 0)
             { error = id + ": resource cost must be zero when resource is None."; return false; }
             if (resource != AbilityResource.None)
