@@ -202,6 +202,20 @@ battle = once(battle,
     "case AbilityEffect.Stun:\n                {\n                    if(target.IsAlly==caster.IsAlly) return false;",
     "team-relative hostile effects")
 
+# Let enemy combatants use the same configured active-ability executor as player units.
+battle = once(
+    battle,
+    "            if (enemy == null || enemy.IsBoss || enemy.EnemySkillCooldown > 0) return false;",
+    "            if (enemy == null || enemy.IsBoss) return false;\n"
+    "            var configuredEnemyAbility=enemy.Definition != null ? enemy.Definition.Abilities.FirstOrDefault(x=>x!=null && x.Kind==AbilityKind.Active) : null;\n"
+    "            if(configuredEnemyAbility!=null)\n"
+    "            {\n"
+    "                if(enemy.Cooldown>0) return false;\n"
+    "                if(ExecuteCatalogAbility(enemy,SelectEnemyTarget(enemy))) return true;\n"
+    "            }\n"
+    "            if(enemy.EnemySkillCooldown>0) return false;",
+    "enemy configured active ability handoff")
+
 # Register valid passive definitions as each combatant is created.
 battle = once(
     battle,
