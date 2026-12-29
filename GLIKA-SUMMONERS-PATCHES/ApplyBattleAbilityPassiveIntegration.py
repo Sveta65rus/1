@@ -135,24 +135,22 @@ battle = once(
 # Register valid passive definitions as each combatant is created.
 battle = once(
     battle,
-    "            if (ally)\n"
-    "                unit.Hp = Mathf.Clamp(Mathf.RoundToInt(maxHp * CampaignProgress.GetCreatureHealthPermille(spec.CreatureId ?? spec.Name) / 1000f), 1, maxHp);",
-    "            if (spec.Definition != null)\n"
-    "            {\n"
-    "                foreach (var passive in spec.Definition.Passives)\n"
-    "                {\n"
-    "                    if (passive == null) continue;\n"
-    "                    string passiveError=null;\n"
-    "                    if (!passive.IsValid(out passiveError)) { Debug.LogWarning(\"[GLIKA] Passive rejected for \" + spec.Name + \": \" + passiveError); continue; }\n"
-    "                    var state=new PassiveRuntimeState(passive.Id);\n"
-    "                    unit.PassiveStates[passive.Id]=state;\n"
-    "                    passiveEventBus.Register(unit,passive,state);\n"
-    "                }\n"
-    "                var configured=spec.Definition.Abilities.FirstOrDefault(x=>x!=null && x.Kind==AbilityKind.Active);\n"
-    "                if(configured!=null) unit.SkillName=configured.DisplayName;\n"
-    "            }\n"
-    "            if (ally)\n"
-    "                unit.Hp = Mathf.Clamp(Mathf.RoundToInt(maxHp * CampaignProgress.GetCreatureHealthPermille(spec.CreatureId ?? spec.Name) / 1000f), 1, maxHp);",
+    "Definition=spec.Definition,IsAlly=ally,IsBoss=isBoss,Lane=lane};",
+    "Definition=spec.Definition,IsAlly=ally,IsBoss=isBoss,Lane=lane};\\n"
+    "            if (spec.Definition != null)\\n"
+    "            {\\n"
+    "                foreach (var passive in spec.Definition.Passives)\\n"
+    "                {\\n"
+    "                    if (passive == null) continue;\\n"
+    "                    string passiveError=null;\\n"
+    "                    if (!passive.IsValid(out passiveError)) { Debug.LogWarning(\\\"[GLIKA] Passive rejected for \\\" + spec.Name + \\\": \\\" + passiveError); continue; }\\n"
+    "                    var state=new PassiveRuntimeState(passive.Id);\\n"
+    "                    unit.PassiveStates[passive.Id]=state;\\n"
+    "                    passiveEventBus.Register(unit,passive,state);\\n"
+    "                }\\n"
+    "                var configured=spec.Definition.Abilities.FirstOrDefault(x=>x!=null && x.Kind==AbilityKind.Active);\\n"
+    "                if(configured!=null) unit.SkillName=configured.DisplayName;\\n"
+    "            }",
     "passive registration and configured skill label")
 
 # Context resolves passive target rules against the event owner/team and dispatches through the same battle effect adapter.
