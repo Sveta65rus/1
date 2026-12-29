@@ -162,7 +162,12 @@ battle = once(battle,
     "case AbilityEffect.Cleanse:\n                {\n                    if(target.IsAlly!=caster.IsAlly) return false;",
     "team-relative cleanse")
 battle = once(battle,
-    "case AbilityEffect.Stun:\n                {\n                    if(target.IsAlly) return false;",
+    "case AbilityEffect.Damage:\n"
+    "                case AbilityEffect.ApplyBurn:\n"
+    "                case AbilityEffect.Freeze:\n"
+    "                case AbilityEffect.Stun:\n"
+    "                {\n"
+    "                    if(target.IsAlly) return false;",
     "case AbilityEffect.Stun:\n                {\n                    if(target.IsAlly==caster.IsAlly) return false;",
     "team-relative hostile effects")
 
