@@ -350,6 +350,31 @@ if damage_hook not in battle:
         raise SystemExit("BattleAbilityPassive: damage log anchor is missing or ambiguous")
 
 
+# Burn is periodic damage and bypasses DealDamage; publish the same damage/death lifecycle.
+battle = once(
+    battle,
+    "            if(active.BurnTurns>0)\n"
+    "            {\n"
+    "                active.Hp=Mathf.Max(0,active.Hp-active.BurnDamage);active.BurnTurns--;\n"
+    "                UpdateHealthBar(active);WriteLog(active.Name+\" suffers \"+active.BurnDamage+\" burn damage.\");\n"
+    "            }",
+    "            if(active.BurnTurns>0)\n"
+    "            {\n"
+    "                int burnDamage=active.BurnDamage;\n"
+    "                bool wasAlive=active.Alive;\n"
+    "                PublishPassiveEvent(PassiveTrigger.BeforeDamage,null,active,burnDamage);\n"
+    "                if(wasAlive && !active.Alive)\n"
+    "                    PublishPassiveEvent(active.IsAlly?PassiveTrigger.AllyDeath:PassiveTrigger.EnemyDeath,null,active,burnDamage);\n"
+    "                else if(active.Alive && active.BurnTurns>0)\n"
+    "                {\n"
+    "                    active.Hp=Mathf.Max(0,active.Hp-burnDamage);active.BurnTurns--;\n"
+    "                    UpdateHealthBar(active);WriteLog(active.Name+\" suffers \"+burnDamage+\" burn damage.\");\n"
+    "                    PublishPassiveEvent(PassiveTrigger.AfterDamage,null,active,burnDamage);\n"
+    "                    if(wasAlive && !active.Alive) PublishPassiveEvent(active.IsAlly?PassiveTrigger.AllyDeath:PassiveTrigger.EnemyDeath,null,active,burnDamage);\n"
+    "                }\n"
+    "            }",
+    "burn damage passive and death events")
+
 # Publish successful heal events from the common ability effect dispatcher.
 battle = once(
     battle,
