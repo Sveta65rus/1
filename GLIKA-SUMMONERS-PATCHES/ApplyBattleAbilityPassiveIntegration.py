@@ -144,6 +144,35 @@ battle = once(
     "if(caster==null) return false;",
     "configured ability execution guard")
 
+battle = once(
+    battle,
+    "            public int SkillCooldownTurns, SkillDurationTurns, SkillSecondaryPower, BuffTurns, BuffAttackBonus;",
+    "            public int SkillCooldownTurns, SkillDurationTurns, SkillSecondaryPower, BuffTurns, BuffAttackBonus, DebuffTurns, DebuffAttackPenalty;",
+    "debuff runtime state")
+battle = once(
+    battle,
+    "case AbilityEffect.Cleanse:\n                {",
+    "case AbilityEffect.DebuffAttack:\n"
+    "                {\n"
+    "                    if(target.IsAlly==caster.IsAlly) return false;\n"
+    "                    if(target.DebuffTurns>0) target.Attack+=target.DebuffAttackPenalty;\n"
+    "                    int penalty=Mathf.Min(Mathf.Max(0,target.Attack-1),Mathf.Max(1,Mathf.RoundToInt(target.Attack*power)));\n"
+    "                    if(penalty<=0) { target.DebuffTurns=0; target.DebuffAttackPenalty=0; return false; }\n"
+    "                    target.DebuffAttackPenalty=penalty; target.DebuffTurns=duration;\n"
+    "                    target.Attack=Mathf.Max(1,target.Attack-penalty);\n"
+    "                    WriteLog(caster.Name+\" weakens \"+target.Name+\": -\"+penalty+\" ATK for \"+duration+\" turns.\");\n"
+    "                    return true;\n"
+    "                }\n"
+    "                case AbilityEffect.Cleanse:\n"
+    "                {",
+    "debuff attack effect")
+battle = once(
+    battle,
+    "if(active.BuffTurns>0 && --active.BuffTurns==0){active.Attack=Mathf.Max(1,active.Attack-active.BuffAttackBonus);active.BuffAttackBonus=0;}",
+    "if(active.BuffTurns>0 && --active.BuffTurns==0){active.Attack=Mathf.Max(1,active.Attack-active.BuffAttackBonus);active.BuffAttackBonus=0;}\n"
+    "            if(active.DebuffTurns>0 && --active.DebuffTurns==0){active.Attack+=active.DebuffAttackPenalty;active.DebuffAttackPenalty=0;}",
+    "debuff expiry on owner turn")
+
 # Effects are evaluated relative to the caster's team, not hard-coded to player allies.
 battle = once(battle,
     "if(!target.IsAlly || target.Hp>=target.MaxHp) return false;",
