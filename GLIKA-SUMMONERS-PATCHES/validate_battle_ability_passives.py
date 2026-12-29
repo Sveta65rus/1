@@ -31,6 +31,8 @@ for marker in ("AbilityDefinition[] abilities", "PassiveDefinition[] passives",
 for marker in ("BattlePassiveContext", "passiveEventBus.Register(unit,passive,state)",
                "AbilityKind.Active", "caster.Definition.Abilities.FirstOrDefault",
                "AbilityState.AbilityId", "active.Definition.Abilities.Any",
+               "configuredEnemyAbility", "ExecuteCatalogAbility(enemy,SelectEnemyTarget(enemy))",
+               "int targetLimit=", "target.IsAlly==caster.IsAlly",
                "if(caster==null) return false;"):
     require(marker in battle, "Generated battle runtime missing " + marker)
 
