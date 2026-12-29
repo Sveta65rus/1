@@ -85,7 +85,8 @@ for marker in (
     require(marker in contract, "Ability contract missing " + marker)
 for marker in (
     "AbilityExecutor", "TryExecute", "TryResolveTargets", "TryReserve",
-    "CommitReservation", "CancelReservation", "StartCooldown", "MarkActivated"
+    "CommitReservation", "CancelReservation", "StartCooldown", "MarkActivated",
+    "chainToNextTarget", "chainPowerRatio"
 ):
     require(marker in executor, "Active executor missing " + marker)
 for marker in (
@@ -98,6 +99,8 @@ require("validate_ability_system.py" in workflow, "Ability validator is not wire
 require("ApplyAbilitySystem.py" in workflow, "Ability runtime installer is not represented in CI workflow")
 require("migrate_ability_catalog.py" in workflow, "Catalog migrator is not syntax-checked in CI")
 require("НЕ ТРОГАТЬ" not in installer, "Installer must never write into protected Unity source")
+require("migrate_catalog" in installer, "Installer does not generate the migrated catalog")
+require("signatureSkill" in read(ROOT / "Abilities/README.md"), "Compatibility boundary is undocumented")
 
 if errors:
     for error in errors: print("FAIL: " + error)
