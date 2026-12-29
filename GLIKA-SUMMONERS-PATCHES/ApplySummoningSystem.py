@@ -1203,7 +1203,7 @@ campaign = replace_once(campaign, "        private static int SaturatingAdd(int 
 
 # Keep dynamically catalogued GLK-* creatures when normalizing campaign save data.
 campaign = replace_once(campaign,
-    "            string[] roster = { \\"IGNIS\\", \\"SHIP\\", \\"BRUM\\", \\"FROST\\", \\"VOLT\\" };\\n            var validCreatures = new System.Collections.Generic.HashSet<string>(roster);",
+    '            string[] roster = { "IGNIS", "SHIP", "BRUM", "FROST", "VOLT" };\\n            var validCreatures = new System.Collections.Generic.HashSet<string>(roster);',
     "",
     "remove starter-only creature whitelist")
 creature_whitelist_check = "!validCreatures.Contains(entry.CreatureId)"
