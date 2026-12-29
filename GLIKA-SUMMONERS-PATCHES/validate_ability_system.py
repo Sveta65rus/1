@@ -105,6 +105,15 @@ require('effect=="cleanse"' in read(ROOT / "ApplySummoningSystem.py"), "Catalog 
 require("ApplyAbilityEffect(caster,target,effect,power,secondaryPower,durationTurns,chainToNextTarget,chainPowerRatio)" in read(ROOT / "ApplySummoningSystem.py"), "Battle adapter does not dispatch the AbilityDefinition effect parameters")
 require("owner.ApplyCatalogSignatureSkill(caster,target)" not in read(ROOT / "ApplySummoningSystem.py"), "AbilityExecutor still delegates to the legacy effect handler")
 require("AbilityEffect.BuffAttack" in read(ROOT / "ApplySummoningSystem.py"), "Battle adapter is missing direct BuffAttack effect handling")
+for marker in (
+    "case AbilityEffect.Damage:", "case AbilityEffect.Heal:", "case AbilityEffect.Shield:",
+    "case AbilityEffect.BuffAttack:", "case AbilityEffect.Cleanse:",
+    "case AbilityEffect.ApplyBurn:", "case AbilityEffect.Freeze:", "case AbilityEffect.Stun:",
+    "chainToNextTarget", "chainPowerRatio"
+):
+    require(marker in read(ROOT / "ApplySummoningSystem.py"), "Battle effect dispatcher missing " + marker)
+require("if(effect==AbilityEffect.Damage && chainToNextTarget)" in read(ROOT / "ApplySummoningSystem.py"), "Damage chain dispatch is missing")
+
 require("AbilityRuntimeState is the sole cooldown counter" in read(ROOT / "Abilities/README.md"), "Ability cooldown ownership is undocumented")
 require("ApplyAbilitySystem.py" in art, "Ability installer is not called by final art/orchestration step")
 require("validate_ability_system.py" in workflow, "Ability validator is not wired into CI")
