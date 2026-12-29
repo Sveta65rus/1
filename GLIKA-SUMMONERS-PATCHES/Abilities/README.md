@@ -1,0 +1,43 @@
+# GLIKA: SUMMONERS — ability system contract
+
+This folder contains source templates copied only into the disposable Unity project by
+`ApplyAbilitySystem.py`. The protected project under `НЕ ТРОГАТЬ/` is never edited.
+
+## Stage 1 — data contract
+
+- `AbilityDefinition`: stable ID, localized display strings, active/passive kind,
+  effect, target rule, resource and cost, cooldown, duration, power, target count and chain settings.
+- `PassiveDefinition`: stable ID, trigger, effect, target rule, chance, duration,
+  internal cooldown and activation cap.
+- Legacy `signatureSkill` records are migrated to one active ability without changing
+  their IDs or the source catalog.
+
+## Stage 2 — executor
+
+`AbilityExecutor.TryExecute` centralizes active ability validation, cooldown, resource
+checks, target resolution, effect dispatch and activation bookkeeping. Game-specific
+effect application and target selection are supplied by `IAbilityExecutionContext`.
+
+The context must guarantee that `TryPay` cannot fail after a successful `CanPay`
+in the single-threaded battle loop. If the game later permits concurrent resource
+spending, replace this pair with a reservation/commit transaction.
+
+## Stage 3 — passives
+
+`PassiveEventBus` dispatches explicit battle triggers. Registrations are de-duplicated,
+iteration uses a snapshot, and per-passive cooldown/activation caps are tracked.
+The battle layer must publish events at the documented points; unregistered or
+unpublished triggers do not fire.
+
+## Stage 4 — integration
+
+The generated runtime is installed in the disposable Unity copy. Existing
+`signatureSkill` remains the compatibility source of truth for the current 30
+creatures. New multi-ability and passive catalog entries are not enabled until the
+battle adapter maps every effect and target rule and the corresponding tests pass.
+
+## Stage 5 — verification
+
+Run `python GLIKA-SUMMONERS-PATCHES/validate_ability_system.py`, then the
+existing static validation and Unity C# compile workflow. A successful compile is
+not a substitute for PlayMode or physical-device testing.
