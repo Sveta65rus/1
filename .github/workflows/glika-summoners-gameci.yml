@@ -126,7 +126,7 @@ jobs:
         run: python "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
 
   compile-unity:
-    if: ${{ github.ref == 'refs/heads/claude/review-fixes' || github.ref == 'refs/heads/fix/battle-abilities-passives' }}
+    if: ${{ github.ref == 'refs/heads/claude/review-fixes' || github.ref == 'refs/heads/fix/battle-abilities-passives' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/battle-abilities-passives') }}
     name: Unity C# compile — no player build
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -228,7 +228,7 @@ jobs:
   playmode-tests:
     # Unity Personal in the current Unity 6.3 Linux headless image does not grant com.unity.editor.headless.
     # Run PlayMode locally in the interactive Editor; set repository variable UNITY_HEADLESS_CI=true only when a CI-capable entitlement is available.
-    if: ${{ github.ref == 'refs/heads/claude/review-fixes' && vars.UNITY_HEADLESS_CI == 'true' }}
+    if: ${{ (github.ref == 'refs/heads/claude/review-fixes' || github.ref == 'refs/heads/fix/battle-abilities-passives' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/battle-abilities-passives')) && vars.UNITY_HEADLESS_CI == 'true' }}
     name: Unity PlayMode — Battle scene smoke test
     runs-on: ubuntu-latest
     timeout-minutes: 75
@@ -327,7 +327,7 @@ jobs:
 
   build-android:
     # The APK build does not depend on PlayMode: it needs only validation and the Unity compile check.
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/battle-abilities-passives') }}
     name: Android ARM64 APK — Unity 6.3
     runs-on: ubuntu-latest
     timeout-minutes: 120
