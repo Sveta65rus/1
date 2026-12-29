@@ -679,7 +679,7 @@ battle = battle.replace(
                 var caster=casterObject as Combatant;
                 var target=targetObject as Combatant;
                 if(caster==null || target==null || !caster.Alive || !target.Alive) return false;
-                return owner.ApplyCatalogSignatureSkill(caster,target);
+                return owner.ApplyAbilityEffect(caster,target,effect,power,secondaryPower,durationTurns,chainToNextTarget,chainPowerRatio);
             }
             public void Log(string message) { owner.WriteLog(message); }
         }
@@ -708,6 +708,99 @@ battle = battle.replace(
             bool success=AbilityExecutor.TryExecute(request,new BattleAbilityContext(this));
             if(success) caster.Cooldown=caster.AbilityState.CooldownRemaining;
             return success;
+        }
+
+        private bool ApplyAbilityEffect(Combatant caster, Combatant target, AbilityEffect effect,
+            float power, float secondaryPower, int durationTurns, bool chainToNextTarget, float chainPowerRatio)
+        {
+            if(caster==null || target==null || !caster.Alive || !target.Alive ||
+                float.IsNaN(power) || float.IsInfinity(power) || power<0f ||
+                float.IsNaN(secondaryPower) || float.IsInfinity(secondaryPower) || secondaryPower<0f)
+                return false;
+
+            int duration=Mathf.Max(1,durationTurns);
+            switch(effect)
+            {
+                case AbilityEffect.Heal:
+                {
+                    if(!target.IsAlly || target.Hp>=target.MaxHp) return false;
+                    int restored=Mathf.Min(target.MaxHp-target.Hp,Mathf.Max(1,Mathf.RoundToInt(target.MaxHp*power)));
+                    target.Hp+=restored;
+                    UpdateHealthBar(target);
+                    if(visuals.ContainsKey(target)) SpawnRecoveryNumber(visuals[target].transform.position+Vector3.up*1.8f,"+"+restored+" HP",new Color(.3f,1f,.48f));
+                    WriteLog(caster.Name+" uses "+caster.SkillName+" — "+target.Name+" restores "+restored+" HP.");
+                    return true;
+                }
+                case AbilityEffect.Shield:
+                {
+                    if(!target.IsAlly) return false;
+                    int cap=Mathf.Max(1,target.MaxHp/2), before=target.Shield;
+                    target.Shield=Mathf.Min(cap,target.Shield+Mathf.Max(1,Mathf.RoundToInt(target.MaxHp*power)));
+                    if(target.Shield==before) return false;
+                    int gained=target.Shield-before;
+                    if(visuals.ContainsKey(target))
+                    {
+                        SpawnRecoveryNumber(visuals[target].transform.position+Vector3.up*1.8f,"+"+gained+" SHIELD",new Color(1f,.78f,.28f));
+                        SpawnImpact(visuals[target].transform.position,new Color(1f,.72f,.24f));
+                    }
+                    WriteLog(caster.Name+" uses "+caster.SkillName+" — "+target.Name+" gains "+gained+" SHIELD.");
+                    return true;
+                }
+                case AbilityEffect.BuffAttack:
+                {
+                    if(!target.IsAlly) return false;
+                    int bonus=Mathf.Max(1,Mathf.RoundToInt(target.Attack*power));
+                    if(target.BuffTurns>0) target.Attack=Mathf.Max(1,target.Attack-target.BuffAttackBonus);
+                    target.BuffAttackBonus=bonus; target.BuffTurns=duration; target.Attack+=bonus;
+                    if(visuals.ContainsKey(target))
+                    {
+                        SpawnRecoveryNumber(visuals[target].transform.position+Vector3.up*1.8f,"+"+bonus+" ATK",new Color(.35f,1f,.55f));
+                        SpawnImpact(visuals[target].transform.position,new Color(.25f,1f,.45f));
+                    }
+                    WriteLog(caster.Name+" uses "+caster.SkillName+" — "+target.Name+" gains +"+bonus+" ATK for "+duration+" turns.");
+                    return true;
+                }
+                case AbilityEffect.Cleanse:
+                {
+                    if(!target.IsAlly) return false;
+                    bool hadNegative=target.BurnTurns>0 || target.StunTurns>0 || target.FreezeTurns>0;
+                    if(!hadNegative) return false;
+                    target.BurnTurns=0; target.BurnDamage=0; target.StunTurns=0; target.FreezeTurns=0;
+                    if(visuals.ContainsKey(target)) SpawnImpact(visuals[target].transform.position,new Color(.25f,1f,.55f));
+                    WriteLog(caster.Name+" uses "+caster.SkillName+" and cleanses "+target.Name+".");
+                    return true;
+                }
+                case AbilityEffect.Damage:
+                case AbilityEffect.ApplyBurn:
+                case AbilityEffect.Freeze:
+                case AbilityEffect.Stun:
+                {
+                    if(target.IsAlly) return false;
+                    int damage=Mathf.Max(1,Mathf.RoundToInt(caster.Attack*power));
+                    DealDamage(caster,target,damage,"uses "+caster.SkillName+" on");
+                    if(!target.Alive) return true;
+                    if(effect==AbilityEffect.ApplyBurn)
+                    {
+                        target.BurnTurns=duration;
+                        target.BurnDamage=Mathf.Max(1,Mathf.RoundToInt(secondaryPower));
+                        WriteLog(target.Name+" is burning for "+duration+" turns ("+target.BurnDamage+" damage per tick).");
+                    }
+                    else if(effect==AbilityEffect.Freeze) ApplyPlayerControl(target,true,duration);
+                    else if(effect==AbilityEffect.Stun) ApplyPlayerControl(target,false,duration);
+
+                    if(effect==AbilityEffect.Damage && chainToNextTarget)
+                    {
+                        Combatant chained=enemies.Where(x=>x.Alive && x!=target).OrderBy(x=>x.Hp).FirstOrDefault();
+                        if(chained!=null)
+                        {
+                            int chainDamage=Mathf.Max(1,Mathf.RoundToInt(damage*Mathf.Clamp01(chainPowerRatio)));
+                            DealDamage(caster,chained,chainDamage,"chains "+caster.SkillName+" into");
+                        }
+                    }
+                    return true;
+                }
+                default: return false;
+            }
         }
 
         private bool ApplyCatalogSignatureSkill(Combatant caster, Combatant selected)
@@ -811,10 +904,10 @@ battle = battle.replace(
     "            if (unit.BuffTurns > 0) states.Add(\"BUFF \" + unit.BuffTurns);\n            if (unit.Defending) states.Add(\"GUARD\");", 1)
 battle = battle.replace(
     "            if(active.Cooldown>0)active.Cooldown--;",
-    "            if(active.Cooldown>0)active.Cooldown--;\n            if(active.AbilityState!=null)active.AbilityState.TickTurn();", 1)
+    "            if(active.AbilityState!=null){active.AbilityState.TickTurn();active.Cooldown=active.AbilityState.CooldownRemaining;}else if(active.Cooldown>0)active.Cooldown--;", 1)
 battle = battle.replace(
     "            if(active.Cooldown>0)active.Cooldown--;\n            if(active.AbilityState!=null)active.AbilityState.TickTurn();",
-    "            if(active.Cooldown>0)active.Cooldown--;\n            if(active.AbilityState!=null)active.AbilityState.TickTurn();\n            if(active.BuffTurns>0 && --active.BuffTurns==0){active.Attack=Mathf.Max(1,active.Attack-active.BuffAttackBonus);active.BuffAttackBonus=0;}", 1)
+    "            if(active.AbilityState!=null){active.AbilityState.TickTurn();active.Cooldown=active.AbilityState.CooldownRemaining;}else if(active.Cooldown>0)active.Cooldown--;\n            if(active.BuffTurns>0 && --active.BuffTurns==0){active.Attack=Mathf.Max(1,active.Attack-active.BuffAttackBonus);active.BuffAttackBonus=0;}", 1)
 battle = battle.replace(
     "        private string SkillName(string guardian)\n        {\n            if (active != null && active.Name == guardian &&\n                active.SignatureSkill != null && !string.IsNullOrEmpty(active.SignatureSkill.DisplayName))\n                return active.SignatureSkill.DisplayName;\n            switch (guardian)",
     "        private string SkillName(string guardian)\n        {\n            if(active!=null && active.Name==guardian && !string.IsNullOrEmpty(active.SkillName)) return active.SkillName;\n            if (active != null && active.Name == guardian && active.SignatureSkill != null && !string.IsNullOrEmpty(active.SignatureSkill.DisplayName)) return active.SignatureSkill.DisplayName;\n            switch (guardian)", 1)
