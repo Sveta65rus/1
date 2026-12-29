@@ -169,10 +169,11 @@ battle = once(
     "debuff attack effect")
 battle = once(
     battle,
-    "if(active.BuffTurns>0 && --active.BuffTurns==0){active.Attack=Mathf.Max(1,active.Attack-active.BuffAttackBonus);active.BuffAttackBonus=0;}",
-    "if(active.BuffTurns>0 && --active.BuffTurns==0){active.Attack=Mathf.Max(1,active.Attack-active.BuffAttackBonus);active.BuffAttackBonus=0;}\n"
+    "if(active.AbilityState!=null){active.AbilityState.TickTurn();active.Cooldown=active.AbilityState.CooldownRemaining;}else if(active.Cooldown>0)active.Cooldown--;",
+    "if(active.AbilityState!=null){active.AbilityState.TickTurn();active.Cooldown=active.AbilityState.CooldownRemaining;}else if(active.Cooldown>0)active.Cooldown--;\n"
+    "            if(active.BuffTurns>0 && --active.BuffTurns==0){active.Attack=Mathf.Max(1,active.Attack-active.BuffAttackBonus);active.BuffAttackBonus=0;}\n"
     "            if(active.DebuffTurns>0 && --active.DebuffTurns==0){active.Attack+=active.DebuffAttackPenalty;active.DebuffAttackPenalty=0;}",
-    "debuff expiry on owner turn")
+    "buff and debuff expiry on owner turn")
 
 # Effects are evaluated relative to the caster's team, not hard-coded to player allies.
 battle = once(battle,
