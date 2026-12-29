@@ -237,6 +237,24 @@ battle = once(
     "            }",
     "passive registration and configured skill label")
 
+# Preserve AfterHeal triggers for legacy enemy and boss regeneration paths.
+battle = once(
+    battle,
+    "                wounded.Hp += amount;\n"
+    "                UpdateHealthBar(wounded);",
+    "                wounded.Hp += amount;\n"
+    "                UpdateHealthBar(wounded);\n"
+    "                PublishPassiveEvent(PassiveTrigger.AfterHeal,enemy,wounded,amount);",
+    "legacy enemy regeneration event")
+battle = once(
+    battle,
+    "                    target.Hp += restored;\n"
+    "                    UpdateHealthBar(target);",
+    "                    target.Hp += restored;\n"
+    "                    UpdateHealthBar(target);\n"
+    "                    PublishPassiveEvent(PassiveTrigger.AfterHeal,boss,target,restored);",
+    "boss regeneration event")
+
 # Context resolves passive target rules against the event owner/team and dispatches through the same battle effect adapter.
 passive_context = r'''        private sealed class BattlePassiveContext : IPassiveExecutionContext
         {
