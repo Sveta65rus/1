@@ -41,3 +41,13 @@ battle adapter maps every effect and target rule and the corresponding tests pas
 Run `python GLIKA-SUMMONERS-PATCHES/validate_ability_system.py`, then the
 existing static validation and Unity C# compile workflow. A successful compile is
 not a substitute for PlayMode or physical-device testing.
+
+## Integration boundary (current increment)
+
+This increment establishes the versioned data contract, the reusable active executor,
+the passive event bus, and a generated v2 catalog in the disposable Unity project.
+It deliberately does **not** claim that the live `BattlePrototype` has switched to
+`AbilityExecutor` or publishes every `PassiveTrigger`. The current battle loop still
+uses its legacy signature-skill dispatch until a battle adapter is added and covered
+by PlayMode tests. Multi-active selection, mana/energy UI and live passive effects
+must remain disabled until that adapter is verified.
