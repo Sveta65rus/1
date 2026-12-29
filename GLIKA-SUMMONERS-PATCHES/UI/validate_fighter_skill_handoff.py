@@ -122,8 +122,9 @@ require("public static int GetHealthPermille(string instanceId)" in collection a
         "public static bool SaveSquadHealth(string[] instanceIds" in collection,
         "CollectionRosterService is missing per-instance health load/save methods")
 require("InstanceId=spec.InstanceId" in generator and
-        "instance.Level, instance.CreatureId, instance.InstanceId" in generator,
-        "The generated battle runtime does not carry collection InstanceId into Combatant")
+        "instance.Level," in generator and
+        "instance.CreatureId, instance.InstanceId, creatureDefinition" in generator,
+        "The generated battle runtime does not carry collection level, CreatureId and InstanceId into Combatant")
 require("SkillDurationTurns" in generator and "SkillSecondaryPower" in generator and
         "SkillChainToNextEnemy" in generator and "SkillChainDamageRatio" in generator,
         "The generated runtime does not transfer duration, secondary damage and chain settings")
@@ -159,12 +160,17 @@ for marker, label in (
     ("SummonService.TryGetCreatureSkillData(instance.CreatureId", "signature skill lookup by stable ID"),
     ("new CreatureSpec(name, element.ToUpperInvariant()", "CreatureSpec construction from catalog data"),
     ("CreatureId=spec.CreatureId", "stable ID transfer into Combatant"),
-    ("instance.Level, instance.CreatureId", "collection level and ID transfer"),
+    ("instance.Level,", "collection level transfer into CreatureSpec"),
+    ("instance.CreatureId, instance.InstanceId, creatureDefinition", "collection stable ID and instance ID transfer"),
     ("ApplyCatalogSignatureSkill", "catalog skill dispatcher"),
     ("public void SelectAlly(int lane)", "ally target selection for support skills"),
     ("battle.SelectAlly(lane)", "ally model click routing"),
     ("target.IsAlly)) target=enemies.FirstOrDefault", "friendly-fire guard when an ally is selected"),
-    ("active.Cooldown=Mathf.Max(1,active.SkillCooldownTurns)", "data-driven cooldown"),
+    ("if(caster.AbilityState==null) caster.AbilityState=new AbilityRuntimeState(definition.Id)",
+     "runtime cooldown state initialization"),
+    ("AbilityExecutor.TryExecute(request,new BattleAbilityContext(this))", "catalog ability execution through AbilityExecutor"),
+    ("if(success) caster.Cooldown=caster.AbilityState.CooldownRemaining",
+     "legacy HUD cooldown synchronization from runtime state"),
     ("CollectionRosterService.GrantSquadExperience", "squad XP award"),
     ("if (saved && firstClear)", "first-clear reward gate"),
 ):
