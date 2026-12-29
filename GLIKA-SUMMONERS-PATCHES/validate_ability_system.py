@@ -86,12 +86,14 @@ for marker in (
 for marker in (
     "AbilityExecutor", "TryExecute", "TryResolveTargets", "TryReserve",
     "CommitReservation", "CancelReservation", "StartCooldown", "MarkActivated",
-    "chainToNextTarget", "chainPowerRatio"
+    "chainToNextTarget", "chainPowerRatio", "RuntimeState.AbilityId",
+    "targets.Count > ability.MaxTargets"
 ):
     require(marker in executor, "Active executor missing " + marker)
 for marker in (
     "PassiveTrigger", "PassiveEventBus", "Register", "Publish",
-    "InternalCooldownTurns", "MaxActivationsPerBattle", "Chance"
+    "InternalCooldownTurns", "MaxActivationsPerBattle", "Chance",
+    "ReferenceEquals(owner, other.owner)", "state.PassiveId, definition.Id"
 ):
     require(marker in contract + passives, "Passive event system missing " + marker)
 require("ApplyAbilitySystem.py" in art, "Ability installer is not called by final art/orchestration step")
