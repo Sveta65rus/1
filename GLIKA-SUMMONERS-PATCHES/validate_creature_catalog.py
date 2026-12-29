@@ -318,7 +318,7 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
         "ExecuteCatalogAbility(active, target)",
         "AbilityState.CooldownRemaining",
         "CreatureId=spec.CreatureId",
-        "instance.Level, instance.CreatureId",
+        "instance.CreatureId, instance.InstanceId, creatureDefinition",
         "string[] partyIds = allies.Select(x => string.IsNullOrEmpty(x.CreatureId) ? x.Name : x.CreatureId).ToArray();",
         "CampaignProgress.GetCreatureHealthPermille(spec.CreatureId ?? spec.Name)",
         "CampaignProgress.GetEquippedEquipment(spec.CreatureId ?? spec.Name)",
