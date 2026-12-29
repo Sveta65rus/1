@@ -47,10 +47,16 @@ not a substitute for PlayMode or physical-device testing.
 
 ## Integration boundary (current increment)
 
-This increment establishes the versioned data contract, the reusable active executor,
-the passive event bus, and a generated v2 catalog in the disposable Unity project.
-It deliberately does **not** claim that the live `BattlePrototype` has switched to
-`AbilityExecutor` or publishes every `PassiveTrigger`. The current battle loop still
-uses its legacy signature-skill dispatch until a battle adapter is added and covered
-by PlayMode tests. Multi-active selection, mana/energy UI and live passive effects
-must remain disabled until that adapter is verified.
+The generated `BattlePrototype` now routes catalog-backed legacy signature skills
+through `AbilityExecutor` using a battle-local adapter. The adapter supports the
+existing single-target rules `EnemySingle`, `AllyLowestHpRatio` and `SelfOrAlly`,
+uses no resource cost (Mana/Energy remain unavailable), and delegates the established
+battle effects to the existing catalog effect handler. Runtime cooldown is ticked
+alongside the battle turn counter. ScriptableObject-only starter skills retain the
+legacy `ExecuteSignatureSkill` fallback.
+
+This is a compatibility bridge, not yet a full multi-ability battle system. Passive
+definitions are not yet registered or published by the battle loop; multi-active
+selection, Mana/Energy UI, area targeting and live passive effects remain disabled.
+Static checks and Unity C# compile must pass before this integration is considered
+verified; PlayMode and physical-device tests are still required.
