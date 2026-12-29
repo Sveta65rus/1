@@ -24,7 +24,7 @@ catalog_source = PATCH / "Data/CreatureCatalog.v1.json"
 catalog_output = PROJECT / "Assets/Resources/GLIKA_AbilityCatalog.v2.json"
 migrated_catalog = migrate_catalog(json.loads(catalog_source.read_text(encoding="utf-8")))
 catalog_output.parent.mkdir(parents=True, exist_ok=True)
-catalog_output.write_text(json.dumps(migrated_catalog, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+catalog_output.write_text(json.dumps(migrated_catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 for name, markers in {
     "AbilityContract.cs": ("FromLegacySignatureSkill", "AbilityDefinition", "PassiveDefinition"),
