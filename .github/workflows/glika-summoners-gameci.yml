@@ -126,7 +126,7 @@ jobs:
         run: python "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
 
   compile-unity:
-    if: ${{ github.ref == 'refs/heads/claude/review-fixes' }}
+    if: ${{ github.ref == 'refs/heads/claude/review-fixes' || github.ref == 'refs/heads/fix/battle-abilities-passives' }}
     name: Unity C# compile — no player build
     runs-on: ubuntu-latest
     timeout-minutes: 60
