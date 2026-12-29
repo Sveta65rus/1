@@ -96,6 +96,11 @@ for marker in (
     "ReferenceEquals(owner, other.owner)", "state.PassiveId, definition.Id"
 ):
     require(marker in contract + passives, "Passive event system missing " + marker)
+require("BattleAbilityContext" in read(ROOT / "ApplySummoningSystem.py"), "Battle adapter is not generated")
+require("ExecuteCatalogAbility(active, target)" in read(ROOT / "ApplySummoningSystem.py"), "Catalog skills are not dispatched through AbilityExecutor")
+require("AbilityState.TickTurn()" in read(ROOT / "ApplySummoningSystem.py"), "Ability runtime cooldown is not ticked with battle turns")
+require('effect=="cleanse"' in read(ROOT / "ApplySummoningSystem.py"), "Catalog adapter does not support Cleanse")
+require("ApplyCatalogSignatureSkill(caster,target)" in read(ROOT / "ApplySummoningSystem.py"), "Battle adapter effect bridge is missing")
 require("ApplyAbilitySystem.py" in art, "Ability installer is not called by final art/orchestration step")
 require("validate_ability_system.py" in workflow, "Ability validator is not wired into CI")
 require("ApplyAbilitySystem.py" in workflow, "Ability runtime installer is not represented in CI workflow")
