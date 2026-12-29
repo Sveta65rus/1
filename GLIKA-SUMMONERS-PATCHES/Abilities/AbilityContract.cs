@@ -56,6 +56,47 @@ namespace Glika.Summoners
         public bool ChainToNextTarget => chainToNextTarget;
         public float ChainPowerRatio => chainPowerRatio;
 
+        public static AbilityDefinition FromLegacySignatureSkill(string legacyId, string legacyName,
+            string legacyEffect, float legacyPower, int legacyCooldown, string legacyTargetRule,
+            int legacyDuration, int legacySecondaryPower, bool legacyChain, float legacyChainRatio)
+        {
+            var result = new AbilityDefinition
+            {
+                id = legacyId,
+                displayName = legacyName,
+                kind = AbilityKind.Active,
+                power = legacyPower,
+                cooldownTurns = legacyCooldown,
+                durationTurns = legacyDuration,
+                secondaryPower = legacySecondaryPower,
+                chainToNextTarget = legacyChain,
+                chainPowerRatio = legacyChainRatio,
+                resource = AbilityResource.None,
+                resourceCost = 0,
+                maxTargets = legacyChain ? 2 : 1
+            };
+            switch ((legacyEffect ?? string.Empty).Trim())
+            {
+                case "Damage": result.effect = AbilityEffect.Damage; break;
+                case "Heal": result.effect = AbilityEffect.Heal; break;
+                case "Shield": result.effect = AbilityEffect.Shield; break;
+                case "Buff": result.effect = AbilityEffect.BuffAttack; break;
+                case "ApplyBurn": result.effect = AbilityEffect.ApplyBurn; break;
+                case "Freeze": result.effect = AbilityEffect.Freeze; break;
+                case "Stun": result.effect = AbilityEffect.Stun; break;
+                case "Cleanse": result.effect = AbilityEffect.Cleanse; break;
+                default: result.id = string.Empty; break;
+            }
+            switch ((legacyTargetRule ?? string.Empty).Trim())
+            {
+                case "EnemySingle": result.targetRule = AbilityTargetRule.EnemySingle; break;
+                case "AllyLowestHpRatio": result.targetRule = AbilityTargetRule.AllyLowestHpRatio; break;
+                case "SelfOrAlly": result.targetRule = AbilityTargetRule.SelfOrAlly; break;
+                default: result.id = string.Empty; break;
+            }
+            return result;
+        }
+
         public bool IsValid(out string error)
         {
             if (string.IsNullOrWhiteSpace(id)) { error = "Ability ID is empty."; return false; }
