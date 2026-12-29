@@ -265,14 +265,13 @@ battle = once(
     "                    target.Hp+=restored;\n                    UpdateHealthBar(target);\n                    PublishPassiveEvent(PassiveTrigger.AfterHeal,caster,target,restored);",
     "after heal passive event")
 
-# Reset battle-scoped passive state for each new stage.
-battle = once(
-    battle,
-    "            round = 0; battleOver = false; battleStarted = true; active = null;\n            BuildCombatants();",
-    "            round = 0; battleOver = false; battleStarted = true; active = null;\n"
-    "            passiveBattleStartPublished=false; passiveEventBus.Clear();\n"
-    "            BuildCombatants();",
-    "passive reset on new battle")
+# Reset registrations whenever a fresh combatant roster is built.
+if "passiveBattleStartPublished=false; passiveEventBus.Clear();" not in battle:
+    build_start = battle.find("private void BuildCombatants()")
+    build_brace = battle.find("{", build_start)
+    if build_start < 0 or build_brace < 0:
+        raise SystemExit("BattleAbilityPassive: BuildCombatants reset anchor is missing")
+    battle = battle[:build_brace + 1] + "\n            passiveBattleStartPublished=false; passiveEventBus.Clear();" + battle[build_brace + 1:]
 
 write(BATTLE, battle)
 
