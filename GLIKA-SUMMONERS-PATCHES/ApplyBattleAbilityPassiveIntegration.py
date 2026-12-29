@@ -221,11 +221,17 @@ battle = once(
     "battle start passive event")
 battle = once(
     battle,
-    "            active=turnQueue[0];ClearTargetSelection();",
+    "            active=turnQueue[0];",
     "            active=turnQueue[0];ClearTargetSelection();\n"
     "            foreach(var state in active.PassiveStates.Values) state.TickTurn();\n"
     "            PublishPassiveEvent(PassiveTrigger.TurnStart,active,active);",
     "turn start passive event")
+battle = once(
+    battle,
+    "        private void EndTurn(){ClearTargetSelection();if(turnQueue.Count>0)turnQueue.RemoveAt(0);AdvanceTurn();}",
+    "        private void EndTurn(){if(active!=null)PublishPassiveEvent(PassiveTrigger.TurnEnd,active,active);ClearTargetSelection();if(turnQueue.Count>0)turnQueue.RemoveAt(0);AdvanceTurn();}",
+    "turn end passive event")
+
 battle = once(
     battle,
     "        private void EndTurn(){ClearTargetSelection();if(turnQueue.Count>0)turnQueue.RemoveAt(0);AdvanceTurn();}",
