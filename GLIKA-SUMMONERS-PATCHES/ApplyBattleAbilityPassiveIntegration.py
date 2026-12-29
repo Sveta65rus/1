@@ -158,6 +158,27 @@ passive_context = r'''        private sealed class BattlePassiveContext : IPassi
         {
             private readonly BattlePrototype owner;
             public BattlePassiveContext(BattlePrototype battle) { owner=battle; }
+            public bool IsRelevant(PassiveTrigger trigger, object passiveOwner, object sourceObject, object targetObject)
+            {
+                var unit=passiveOwner as Combatant;
+                var source=sourceObject as Combatant;
+                var target=targetObject as Combatant;
+                if(unit==null || !unit.Alive) return false;
+                switch(trigger)
+                {
+                    case PassiveTrigger.BattleStart: return true;
+                    case PassiveTrigger.TurnStart:
+                    case PassiveTrigger.TurnEnd:
+                    case PassiveTrigger.BeforeAttack:
+                    case PassiveTrigger.AfterAttack: return ReferenceEquals(unit,source);
+                    case PassiveTrigger.BeforeDamage:
+                    case PassiveTrigger.AfterDamage: return ReferenceEquals(unit,target);
+                    case PassiveTrigger.AfterHeal: return ReferenceEquals(unit,source) || ReferenceEquals(unit,target);
+                    case PassiveTrigger.AllyDeath: return target!=null && unit.IsAlly==target.IsAlly;
+                    case PassiveTrigger.EnemyDeath: return target!=null && unit.IsAlly!=target.IsAlly;
+                    default: return false;
+                }
+            }
             public bool TryApply(PassiveDefinition passive, object ownerObject, object eventTargetObject, float magnitude)
             {
                 var caster=ownerObject as Combatant;
@@ -215,7 +236,7 @@ battle = once(
     "            if(!passiveBattleStartPublished)\n"
     "            {\n"
     "                passiveBattleStartPublished=true;\n"
-    "                foreach(var unit in allies.Concat(enemies).Where(x=>x.Alive).ToArray()) PublishPassiveEvent(PassiveTrigger.BattleStart,unit,unit);\n"
+    "                PublishPassiveEvent(PassiveTrigger.BattleStart,null,null);\n"
     "            }\n"
     "            round++;AdvanceTurn();",
     "battle start passive event")
@@ -226,12 +247,6 @@ battle = once(
     "            foreach(var state in active.PassiveStates.Values) state.TickTurn();\n"
     "            PublishPassiveEvent(PassiveTrigger.TurnStart,active,active);",
     "turn start passive event")
-battle = once(
-    battle,
-    "        private void EndTurn(){ClearTargetSelection();if(turnQueue.Count>0)turnQueue.RemoveAt(0);AdvanceTurn();}",
-    "        private void EndTurn(){if(active!=null)PublishPassiveEvent(PassiveTrigger.TurnEnd,active,active);ClearTargetSelection();if(turnQueue.Count>0)turnQueue.RemoveAt(0);AdvanceTurn();}",
-    "turn end passive event")
-
 battle = once(
     battle,
     "        private void EndTurn(){ClearTargetSelection();if(turnQueue.Count>0)turnQueue.RemoveAt(0);AdvanceTurn();}",
@@ -251,8 +266,11 @@ battle = once(
     "before attack/damage events")
 battle = once(
     battle,
-    "            WriteLog(source.Name+\" \"+verb+\" \"+target.Name+\": \"+hpDamage+\" урона\"+(absorbed>0?\" (щит поглотил \"+absorbed+\").\":\".\")+affinity);",
-    "            WriteLog(source.Name+\" \"+action+\" \"+target.Name+\" for \"+hpDamage+\" damage\"+(absorbed>0?\" (\"+absorbed+\" shield absorbed).\":\".\" )+affinity);\n"
+    "            WriteLog(source.Name+\" \"+verb+\" \"+target.Name+\": \"+hpDamage+\" урона\"+(absorbed>0?\" (щит поглотил \"+absorbed+\").\":\".\")+affinity);\n"
+    "            PublishPassiveEvent(PassiveTrigger.AfterAttack,source,target,hpDamage);\n"
+    "            PublishPassiveEvent(PassiveTrigger.AfterDamage,source,target,hpDamage);\n"
+    "            if(wasAlive && !target.Alive) PublishPassiveEvent(target.IsAlly?PassiveTrigger.AllyDeath:PassiveTrigger.EnemyDeath,source,target,hpDamage);",
+    "            WriteLog(source.Name+\" \"+verb+\" \"+target.Name+\": \"+hpDamage+\" урона\"+(absorbed>0?\" (щит поглотил \"+absorbed+\").\":\".\")+affinity);\n"
     "            PublishPassiveEvent(PassiveTrigger.AfterAttack,source,target,hpDamage);\n"
     "            PublishPassiveEvent(PassiveTrigger.AfterDamage,source,target,hpDamage);\n"
     "            if(wasAlive && !target.Alive) PublishPassiveEvent(target.IsAlly?PassiveTrigger.AllyDeath:PassiveTrigger.EnemyDeath,source,target,hpDamage);",
