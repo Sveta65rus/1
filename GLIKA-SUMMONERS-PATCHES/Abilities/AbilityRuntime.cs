@@ -52,6 +52,11 @@ namespace Glika.Summoners
                 context.Log(validationError ?? "Only valid active abilities can be manually executed.");
                 return false;
             }
+            if (!string.Equals(request.RuntimeState.AbilityId, ability.Id, StringComparison.Ordinal))
+            {
+                context.Log("Ability runtime state does not match " + ability.Id + ".");
+                return false;
+            }
             if (request.RuntimeState.CooldownRemaining > 0)
             {
                 context.Log(ability.DisplayName + ": cooldown " + request.RuntimeState.CooldownRemaining + ".");
@@ -59,7 +64,7 @@ namespace Glika.Summoners
             }
             if (!context.TryResolveTargets(ability.TargetRule, request.Caster, request.SelectedTarget,
                     request.Allies, request.Enemies, ability.MaxTargets, out IList<object> targets) ||
-                targets == null || targets.Count == 0)
+                targets == null || targets.Count == 0 || targets.Count > ability.MaxTargets)
             {
                 context.Log(ability.DisplayName + ": no valid target.");
                 return false;
