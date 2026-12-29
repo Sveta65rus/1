@@ -361,9 +361,17 @@ battle = once(
     "        private void DealDamage(Combatant source,Combatant target,int power,string action)\n        {\n            float multiplier = ElementMultiplier(source.Element, target.Element);",
     "        private void DealDamage(Combatant source,Combatant target,int power,string action)\n        {\n"
     "            if(source==null || target==null || !source.Alive || !target.Alive) return;\n"
+    "            bool sourceWasAlive=source.Alive, wasAlive=target.Alive;\n"
+    "            int attackBeforePassives=source.Attack;\n"
     "            PublishPassiveEvent(PassiveTrigger.BeforeAttack,source,target,power);\n"
     "            PublishPassiveEvent(PassiveTrigger.BeforeDamage,source,target,power);\n"
-    "            bool wasAlive=target.Alive;\n"
+    "            if(!source.Alive || !target.Alive)\n"
+    "            {\n"
+    "                if(wasAlive && !target.Alive) PublishPassiveEvent(target.IsAlly?PassiveTrigger.AllyDeath:PassiveTrigger.EnemyDeath,source,target,power);\n"
+    "                if(sourceWasAlive && !source.Alive) PublishPassiveEvent(source.IsAlly?PassiveTrigger.AllyDeath:PassiveTrigger.EnemyDeath,target,source,power);\n"
+    "                return;\n"
+    "            }\n"
+    "            power=Mathf.Max(1,power+source.Attack-attackBeforePassives);\n"
     "            float multiplier = ElementMultiplier(source.Element, target.Element);",
     "before attack/damage events")
 damage_hook = (
