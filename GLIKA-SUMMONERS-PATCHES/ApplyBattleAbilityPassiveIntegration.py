@@ -1,0 +1,296 @@
+#!/usr/bin/env python3
+"""Integrate configured active abilities and passive events into the generated battle runtime.
+
+Runs only against the disposable Unity copy, after ApplyCreatureArt.py has installed
+AbilityContract/AbilityRuntime/PassiveEventBus and generated BattlePrototype.
+"""
+from pathlib import Path
+
+PROJECT = Path("GLIKA-SUMMONERS-UNITY")
+CREATURE = PROJECT / "Assets/_Project/Scripts/Creatures/CreatureDefinition.cs"
+BATTLE = PROJECT / "Assets/_Project/Scripts/Battle/BattlePrototype.cs"
+
+def read(path):
+    if not path.is_file():
+        raise SystemExit("BattleAbilityPassive: required generated file missing: " + str(path))
+    return path.read_text(encoding="utf-8")
+
+def write(path, content):
+    path.write_text(content, encoding="utf-8")
+
+def once(source, old, new, label):
+    count = source.count(old)
+    if count == 0 and new in source:
+        return source
+    if count != 1:
+        raise SystemExit("BattleAbilityPassive: expected one anchor for " + label + ", found " + str(count))
+    return source.replace(old, new, 1)
+
+creature = read(CREATURE)
+creature = once(creature, "using UnityEngine;", "using System;\nusing UnityEngine;", "CreatureDefinition using")
+creature = once(
+    creature,
+    "        [SerializeField] private SkillDefinition signatureSkill;",
+    "        [SerializeField] private SkillDefinition signatureSkill;\n"
+    "        [SerializeField] private AbilityDefinition[] abilities = new AbilityDefinition[0];\n"
+    "        [SerializeField] private PassiveDefinition[] passives = new PassiveDefinition[0];",
+    "serialized ability/passive fields")
+creature = once(
+    creature,
+    "        public SkillDefinition SignatureSkill => signatureSkill;",
+    "        public SkillDefinition SignatureSkill => signatureSkill;\n"
+    "        public AbilityDefinition[] Abilities => abilities ?? Array.Empty<AbilityDefinition>();\n"
+    "        public PassiveDefinition[] Passives => passives ?? Array.Empty<PassiveDefinition>();",
+    "ability/passive accessors")
+write(CREATURE, creature)
+
+battle = read(BATTLE)
+battle = once(
+    battle,
+    "            public AbilityRuntimeState AbilityState;",
+    "            public AbilityRuntimeState AbilityState;\n"
+    "            public readonly Dictionary<string, PassiveRuntimeState> PassiveStates = new Dictionary<string, PassiveRuntimeState>(StringComparer.Ordinal);",
+    "combatant passive runtime state")
+battle = once(
+    battle,
+    "        private bool battleStarted;",
+    "        private bool battleStarted;\n"
+    "        private readonly PassiveEventBus passiveEventBus = new PassiveEventBus();\n"
+    "        private bool passiveBattleStartPublished;\n"
+    "        private bool dispatchingPassiveEffects;",
+    "battle passive event state")
+
+# Use the first configured active ability when present; preserve legacy signature-skill fallback.
+battle = once(
+    battle,
+    "            AbilityDefinition definition=AbilityDefinition.FromLegacySignatureSkill(\n"
+    "                abilityId,caster.SkillName,caster.SkillEffect,caster.SkillPower,caster.SkillCooldownTurns,\n"
+    "                caster.SkillTargetRule,caster.SkillDurationTurns,caster.SkillSecondaryPower,\n"
+    "                caster.SkillChainToNextEnemy,caster.SkillChainDamageRatio);",
+    "            AbilityDefinition definition=caster.Definition != null\n"
+    "                ? caster.Definition.Abilities.FirstOrDefault(x=>x!=null && x.Kind==AbilityKind.Active)\n"
+    "                : null;\n"
+    "            if(definition==null)\n"
+    "                definition=AbilityDefinition.FromLegacySignatureSkill(\n"
+    "                    abilityId,caster.SkillName,caster.SkillEffect,caster.SkillPower,caster.SkillCooldownTurns,\n"
+    "                    caster.SkillTargetRule,caster.SkillDurationTurns,caster.SkillSecondaryPower,\n"
+    "                    caster.SkillChainToNextEnemy,caster.SkillChainDamageRatio);",
+    "configured active ability selection")
+battle = once(
+    battle,
+    "            if(caster.AbilityState==null) caster.AbilityState=new AbilityRuntimeState(definition.Id);",
+    "            if(caster.AbilityState==null || !string.Equals(caster.AbilityState.AbilityId,definition.Id,StringComparison.Ordinal))\n"
+    "                caster.AbilityState=new AbilityRuntimeState(definition.Id);",
+    "ability state keyed to selected ability")
+
+# Expand target resolution to the full contract while keeping maxTargets authoritative.
+battle = once(
+    battle,
+    "                Combatant resolved=null;\n"
+    "                switch(rule)\n"
+    "                {\n"
+    "                    case AbilityTargetRule.EnemySingle:\n"
+    "                        resolved=selected!=null && selected.Alive && !selected.IsAlly ? selected : owner.enemies.FirstOrDefault(x=>x.Alive);\n"
+    "                        break;\n"
+    "                    case AbilityTargetRule.AllyLowestHpRatio:\n"
+    "                        resolved=owner.allies.Where(x=>x.Alive && x.Hp<x.MaxHp).OrderBy(x=>(float)x.Hp/x.MaxHp).FirstOrDefault();\n"
+    "                        break;\n"
+    "                    case AbilityTargetRule.SelfOrAlly:\n"
+    "                        resolved=selected!=null && selected.Alive && selected.IsAlly ? selected : caster;\n"
+    "                        break;\n"
+    "                    default: return false;\n"
+    "                }\n"
+    "                if(resolved==null) return false;\n"
+    "                targets.Add(resolved);\n"
+    "                return true;",
+    "                var friendly=caster.IsAlly ? owner.allies : owner.enemies;\n"
+    "                var opponents=caster.IsAlly ? owner.enemies : owner.allies;\n"
+    "                IEnumerable<Combatant> resolved;\n"
+    "                switch(rule)\n"
+    "                {\n"
+    "                    case AbilityTargetRule.Self:\n"
+    "                        resolved=new[]{caster}; break;\n"
+    "                    case AbilityTargetRule.EnemySingle:\n"
+    "                        resolved=new[]{selected!=null && selected.Alive && selected.IsAlly!=caster.IsAlly ? selected : opponents.FirstOrDefault(x=>x.Alive)}; break;\n"
+    "                    case AbilityTargetRule.EnemyAll:\n"
+    "                    case AbilityTargetRule.AllEnemies:\n"
+    "                        resolved=opponents.Where(x=>x.Alive); break;\n"
+    "                    case AbilityTargetRule.AllySingle:\n"
+    "                        resolved=new[]{selected!=null && selected.Alive && selected.IsAlly==caster.IsAlly ? selected : caster}; break;\n"
+    "                    case AbilityTargetRule.AllyLowestHpRatio:\n"
+    "                        resolved=new[]{friendly.Where(x=>x.Alive && x.Hp<x.MaxHp).OrderBy(x=>(float)x.Hp/x.MaxHp).FirstOrDefault()}; break;\n"
+    "                    case AbilityTargetRule.AllyAll:\n"
+    "                    case AbilityTargetRule.AllAllies:\n"
+    "                        resolved=friendly.Where(x=>x.Alive); break;\n"
+    "                    case AbilityTargetRule.SelfOrAlly:\n"
+    "                        resolved=new[]{selected!=null && selected.Alive && selected.IsAlly==caster.IsAlly ? selected : caster}; break;\n"
+    "                    case AbilityTargetRule.AnySingle:\n"
+    "                        resolved=new[]{selected!=null && selected.Alive ? selected : opponents.FirstOrDefault(x=>x.Alive) ?? friendly.FirstOrDefault(x=>x.Alive)}; break;\n"
+    "                    default: return false;\n"
+    "                }\n"
+    "                foreach(var item in resolved.Where(x=>x!=null && x.Alive).Take(maxTargets)) targets.Add(item);\n"
+    "                return targets.Count>0;",
+    "active target rule resolution")
+
+# Register valid passive definitions as each combatant is created.
+battle = once(
+    battle,
+    "            if (ally)\n"
+    "                unit.Hp = Mathf.Clamp(Mathf.RoundToInt(maxHp * CampaignProgress.GetCreatureHealthPermille(spec.CreatureId ?? spec.Name) / 1000f), 1, maxHp);",
+    "            if (spec.Definition != null)\n"
+    "            {\n"
+    "                foreach (var passive in spec.Definition.Passives)\n"
+    "                {\n"
+    "                    if (passive == null) continue;\n"
+    "                    string passiveError=null;\n"
+    "                    if (!passive.IsValid(out passiveError)) { Debug.LogWarning(\"[GLIKA] Passive rejected for \" + spec.Name + \": \" + passiveError); continue; }\n"
+    "                    var state=new PassiveRuntimeState(passive.Id);\n"
+    "                    unit.PassiveStates[passive.Id]=state;\n"
+    "                    passiveEventBus.Register(unit,passive,state);\n"
+    "                }\n"
+    "                var configured=spec.Definition.Abilities.FirstOrDefault(x=>x!=null && x.Kind==AbilityKind.Active);\n"
+    "                if(configured!=null) unit.SkillName=configured.DisplayName;\n"
+    "            }\n"
+    "            if (ally)\n"
+    "                unit.Hp = Mathf.Clamp(Mathf.RoundToInt(maxHp * CampaignProgress.GetCreatureHealthPermille(spec.CreatureId ?? spec.Name) / 1000f), 1, maxHp);",
+    "passive registration and configured skill label")
+
+# Context resolves passive target rules against the event owner/team and dispatches through the same battle effect adapter.
+passive_context = r'''        private sealed class BattlePassiveContext : IPassiveExecutionContext
+        {
+            private readonly BattlePrototype owner;
+            public BattlePassiveContext(BattlePrototype battle) { owner=battle; }
+            public bool TryApply(PassiveDefinition passive, object ownerObject, object eventTargetObject, float magnitude)
+            {
+                var caster=ownerObject as Combatant;
+                var eventTarget=eventTargetObject as Combatant;
+                if(passive==null || caster==null || !caster.Alive) return false;
+                var friendly=caster.IsAlly ? owner.allies : owner.enemies;
+                var opponents=caster.IsAlly ? owner.enemies : owner.allies;
+                IEnumerable<Combatant> targets;
+                switch(passive.TargetRule)
+                {
+                    case AbilityTargetRule.Self: targets=new[]{caster}; break;
+                    case AbilityTargetRule.EnemySingle:
+                        targets=new[]{eventTarget!=null && eventTarget.Alive && eventTarget.IsAlly!=caster.IsAlly ? eventTarget : opponents.FirstOrDefault(x=>x.Alive)}; break;
+                    case AbilityTargetRule.EnemyAll:
+                    case AbilityTargetRule.AllEnemies: targets=opponents.Where(x=>x.Alive); break;
+                    case AbilityTargetRule.AllySingle:
+                        targets=new[]{eventTarget!=null && eventTarget.Alive && eventTarget.IsAlly==caster.IsAlly ? eventTarget : caster}; break;
+                    case AbilityTargetRule.AllyLowestHpRatio:
+                        targets=new[]{friendly.Where(x=>x.Alive).OrderBy(x=>(float)x.Hp/x.MaxHp).FirstOrDefault()}; break;
+                    case AbilityTargetRule.AllyAll:
+                    case AbilityTargetRule.AllAllies: targets=friendly.Where(x=>x.Alive); break;
+                    case AbilityTargetRule.SelfOrAlly:
+                        targets=new[]{eventTarget!=null && eventTarget.Alive && eventTarget.IsAlly==caster.IsAlly ? eventTarget : caster}; break;
+                    case AbilityTargetRule.AnySingle:
+                        targets=new[]{eventTarget!=null && eventTarget.Alive ? eventTarget : opponents.FirstOrDefault(x=>x.Alive) ?? friendly.FirstOrDefault(x=>x.Alive)}; break;
+                    default: return false;
+                }
+                bool applied=false;
+                foreach(var target in targets.Where(x=>x!=null && x.Alive).Take(8))
+                    applied |= owner.ApplyAbilityEffect(caster,target,passive.Effect,passive.Power,0f,passive.DurationTurns,false,0f);
+                return applied;
+            }
+            public void Log(string message) { owner.WriteLog(message); }
+        }
+
+        private void PublishPassiveEvent(PassiveTrigger trigger, Combatant source, Combatant target, float magnitude=1f)
+        {
+            if(dispatchingPassiveEffects || passiveEventBus==null) return;
+            dispatchingPassiveEffects=true;
+            try { passiveEventBus.Publish(new PassiveEvent { Trigger=trigger, Source=source, Target=target, Magnitude=magnitude },new BattlePassiveContext(this)); }
+            finally { dispatchingPassiveEffects=false; }
+        }
+
+'''
+battle = once(
+    battle,
+    "        private sealed class BattleAbilityContext : IAbilityExecutionContext",
+    passive_context + "        private sealed class BattleAbilityContext : IAbilityExecutionContext",
+    "passive execution context")
+
+# Publish battle and turn lifecycle events. Runtime cooldowns tick only on the owning unit's turn.
+battle = once(
+    battle,
+    "            foreach(var unit in turnQueue)unit.Defending=false;\n            round++;AdvanceTurn();",
+    "            foreach(var unit in turnQueue)unit.Defending=false;\n"
+    "            if(!passiveBattleStartPublished)\n"
+    "            {\n"
+    "                passiveBattleStartPublished=true;\n"
+    "                foreach(var unit in allies.Concat(enemies).Where(x=>x.Alive).ToArray()) PublishPassiveEvent(PassiveTrigger.BattleStart,unit,unit);\n"
+    "            }\n"
+    "            round++;AdvanceTurn();",
+    "battle start passive event")
+battle = once(
+    battle,
+    "            active=turnQueue[0];ClearTargetSelection();",
+    "            active=turnQueue[0];ClearTargetSelection();\n"
+    "            foreach(var state in active.PassiveStates.Values) state.TickTurn();\n"
+    "            PublishPassiveEvent(PassiveTrigger.TurnStart,active,active);",
+    "turn start passive event")
+battle = once(
+    battle,
+    "        private void EndTurn(){ClearTargetSelection();if(turnQueue.Count>0)turnQueue.RemoveAt(0);AdvanceTurn();}",
+    "        private void EndTurn(){if(active!=null)PublishPassiveEvent(PassiveTrigger.TurnEnd,active,active);ClearTargetSelection();if(turnQueue.Count>0)turnQueue.RemoveAt(0);AdvanceTurn();}",
+    "turn end passive event")
+
+# Publish attack/damage/death events around the existing damage calculation.
+battle = once(
+    battle,
+    "        private void DealDamage(Combatant source,Combatant target,int power,string action)\n        {\n            float multiplier = ElementMultiplier(source.Element, target.Element);",
+    "        private void DealDamage(Combatant source,Combatant target,int power,string action)\n        {\n"
+    "            if(source==null || target==null || !source.Alive || !target.Alive) return;\n"
+    "            PublishPassiveEvent(PassiveTrigger.BeforeAttack,source,target,power);\n"
+    "            PublishPassiveEvent(PassiveTrigger.BeforeDamage,source,target,power);\n"
+    "            bool wasAlive=target.Alive;\n"
+    "            float multiplier = ElementMultiplier(source.Element, target.Element);",
+    "before attack/damage events")
+battle = once(
+    battle,
+    "            WriteLog(source.Name+\" \"+action+\" \"+target.Name+\" for \"+hpDamage+\" damage\"+(absorbed>0?\" (\"+absorbed+\" shield absorbed).\":\".\" )+affinity);",
+    "            WriteLog(source.Name+\" \"+action+\" \"+target.Name+\" for \"+hpDamage+\" damage\"+(absorbed>0?\" (\"+absorbed+\" shield absorbed).\":\".\" )+affinity);\n"
+    "            PublishPassiveEvent(PassiveTrigger.AfterAttack,source,target,hpDamage);\n"
+    "            PublishPassiveEvent(PassiveTrigger.AfterDamage,source,target,hpDamage);\n"
+    "            if(wasAlive && !target.Alive) PublishPassiveEvent(target.IsAlly?PassiveTrigger.AllyDeath:PassiveTrigger.EnemyDeath,source,target,hpDamage);",
+    "after damage/death events")
+
+# Publish successful heal events from the common ability effect dispatcher.
+battle = once(
+    battle,
+    "                    target.Hp+=restored;\n                    UpdateHealthBar(target);",
+    "                    target.Hp+=restored;\n                    UpdateHealthBar(target);\n                    PublishPassiveEvent(PassiveTrigger.AfterHeal,caster,target,restored);",
+    "after heal passive event")
+
+# Reset battle-scoped passive state for each new stage.
+battle = once(
+    battle,
+    "            round = 0; battleOver = false; battleStarted = true; active = null;\n            BuildCombatants();",
+    "            round = 0; battleOver = false; battleStarted = true; active = null;\n"
+    "            passiveBattleStartPublished=false; passiveEventBus.Clear();\n"
+    "            BuildCombatants();",
+    "passive reset on new battle")
+
+write(BATTLE, battle)
+
+# Fail closed on unsupported passive effects instead of silently consuming activations.
+read_back = read(BATTLE)
+for marker in (
+    "public AbilityDefinition[] Abilities",
+    "public PassiveDefinition[] Passives",
+    "passiveEventBus.Register(unit,passive,state)",
+    "PublishPassiveEvent(PassiveTrigger.BattleStart",
+    "PublishPassiveEvent(PassiveTrigger.TurnStart",
+    "PublishPassiveEvent(PassiveTrigger.BeforeAttack",
+    "PublishPassiveEvent(PassiveTrigger.AfterAttack",
+    "PublishPassiveEvent(PassiveTrigger.BeforeDamage",
+    "PublishPassiveEvent(PassiveTrigger.AfterDamage",
+    "PublishPassiveEvent(PassiveTrigger.AfterHeal",
+    "PublishPassiveEvent(PassiveTrigger.AllyDeath",
+    "PublishPassiveEvent(PassiveTrigger.TurnEnd",
+    "BattlePassiveContext",
+):
+    if marker not in (read(CREATURE) + read_back):
+        raise SystemExit("BattleAbilityPassive: postcondition missing " + marker)
+
+print("Integrated configured active abilities and passive event dispatch into disposable battle runtime.")
