@@ -50,9 +50,11 @@ not a substitute for PlayMode or physical-device testing.
 The generated `BattlePrototype` now routes catalog-backed legacy signature skills
 through `AbilityExecutor` using a battle-local adapter. The adapter supports the
 existing single-target rules `EnemySingle`, `AllyLowestHpRatio` and `SelfOrAlly`,
-uses no resource cost (Mana/Energy remain unavailable), and delegates the established
-battle effects to the existing catalog effect handler. Runtime cooldown is ticked
-alongside the battle turn counter. ScriptableObject-only starter skills retain the
+uses no resource cost (Mana/Energy remain unavailable), and dispatches the effect,
+power, secondary power, duration and chain parameters directly to the battle adapter.
+The adapter applies supported effects without calling the legacy catalog effect handler.
+`AbilityRuntimeState` is the sole cooldown counter for catalog abilities; the legacy
+integer cooldown remains only for the ScriptableObject fallback. ScriptableObject-only starter skills retain the
 legacy `ExecuteSignatureSkill` fallback.
 
 This is a compatibility bridge, not yet a full multi-ability battle system. Passive
