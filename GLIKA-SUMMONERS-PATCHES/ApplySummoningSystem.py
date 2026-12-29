@@ -1200,6 +1200,19 @@ campaign = replace_once(campaign,
     "catalog creature health IDs")
 
 campaign = replace_once(campaign, "        private static int SaturatingAdd(int currentValue, int increment)", collection_api + "        private static int SaturatingAdd(int currentValue, int increment)", "collection API")
+
+# Keep dynamically catalogued GLK-* creatures when normalizing campaign save data.
+campaign = replace_once(campaign,
+    "            string[] roster = { \\"IGNIS\\", \\"SHIP\\", \\"BRUM\\", \\"FROST\\", \\"VOLT\\" };\\n            var validCreatures = new System.Collections.Generic.HashSet<string>(roster);",
+    "",
+    "remove starter-only creature whitelist")
+creature_whitelist_check = "!validCreatures.Contains(entry.CreatureId)"
+if campaign.count(creature_whitelist_check) != 3:
+    raise SystemExit("CampaignProgress creature normalization checks changed; expected exactly three whitelist checks")
+campaign = campaign.replace(creature_whitelist_check, "!IsKnownCreature(entry.CreatureId)")
+if creature_whitelist_check in campaign:
+    raise SystemExit("CampaignProgress still contains starter-only creature filtering")
+
 campaign_path.write_text(campaign, encoding="utf-8")
 
 target = RUNTIME_DIR / "SummonService.cs"
