@@ -925,6 +925,7 @@ battle = battle.replace(
 
 
 # Do not silently substitute the legacy five-fighter roster when the player's assigned squad exists but is invalid.
+battle = battle.replace("        private bool battleStarted;", "        private bool battleStarted;\n        private string squadBuildError;", 1)
 battle = battle.replace(
     "        private void StartRound()\n        {",
     """        private void StartRound()
@@ -938,7 +939,7 @@ battle = battle.replace(
                 if (collectionButton != null) collectionButton.gameObject.SetActive(true);
                 ShowStageSelection();
                 WriteLog(allies.Count == 0
-                    ? "ОТРЯД НЕ ГОТОВ: проверьте назначенных бойцов и их навыки в коллекции."
+                    ? (string.IsNullOrEmpty(squadBuildError) ? "ОТРЯД НЕ ГОТОВ: проверьте назначенных бойцов и их навыки в коллекции." : squadBuildError)
                     : "НЕ УДАЛОСЬ СОЗДАТЬ ПРОТИВНИКОВ ДЛЯ ЭТОГО ЭТАПА.");
                 return;
             }""",
@@ -970,12 +971,26 @@ new_build_combatants = """        private void BuildCombatants()
             var squadSlots = SquadRosterService.GetSlots();
             bool hasAssignedSquad = squadSlots.Any(x => !string.IsNullOrEmpty(x));
             int allyIndex = 0;
+            int assignedCount = 0;
+            int invalidCount = 0;
+            squadBuildError = null;
             foreach (string instanceId in squadSlots)
             {
                 if (string.IsNullOrEmpty(instanceId)) continue;
+                assignedCount++;
                 var instance = owned.FirstOrDefault(x => x.InstanceId == instanceId);
-                if (instance == null) continue;
-                if (!SummonService.TryGetCreatureStats(instance.CreatureId, out int hp, out int attack, out int defense, out int speed, out string element)) continue;
+                if (instance == null)
+                {
+                    invalidCount++;
+                    if (string.IsNullOrEmpty(squadBuildError)) squadBuildError = "ОТРЯД НЕ ГОТОВ: один из назначенных бойцов отсутствует в коллекции. Проверьте состав.";
+                    continue;
+                }
+                if (!SummonService.TryGetCreatureStats(instance.CreatureId, out int hp, out int attack, out int defense, out int speed, out string element))
+                {
+                    invalidCount++;
+                    if (string.IsNullOrEmpty(squadBuildError)) squadBuildError = "ОТРЯД НЕ ГОТОВ: для одного из бойцов нет корректных характеристик в каталоге.";
+                    continue;
+                }
                 float starMultiplier = CollectionRosterService.GetStarStatMultiplier(instanceId);
                 hp = Mathf.Max(1, Mathf.RoundToInt(hp * starMultiplier));
                 attack = Mathf.Max(1, Mathf.RoundToInt(attack * starMultiplier));
@@ -983,7 +998,9 @@ new_build_combatants = """        private void BuildCombatants()
                 string name = SummonService.GetCreatureName(instance.CreatureId);
                 if (!SummonService.TryGetCreatureSkillData(instance.CreatureId, out string skillName, out string skillEffect, out float skillPower, out int skillCooldown, out string skillTarget, out int skillDuration, out int skillSecondaryPower, out bool skillChain, out float skillChainRatio))
                 {
-                    Debug.LogError("[GLIKA] Missing or invalid signature skill for creature " + instance.CreatureId + ". Fighter was not added to battle.");
+                    invalidCount++;
+                    if (string.IsNullOrEmpty(squadBuildError)) squadBuildError = "ОТРЯД НЕ ГОТОВ: у одного из бойцов отсутствует корректный навык. Проверьте каталог существ.";
+                    Debug.LogError("[GLIKA] Missing or invalid signature skill for creature " + instance.CreatureId + ". Assigned squad was rejected.");
                     continue;
                 }
                 definitionById.TryGetValue(instance.CreatureId, out var creatureDefinition);
@@ -994,6 +1011,11 @@ new_build_combatants = """        private void BuildCombatants()
                     skillDuration, skillSecondaryPower, skillChain, skillChainRatio, instance.Level,
                     instance.CreatureId, instance.InstanceId, creatureDefinition);
                 allies.Add(CreateCombatant(spec, true, allyIndex++));
+            }
+            if (assignedCount > 0 && (invalidCount > 0 || allies.Count != assignedCount))
+            {
+                allies.Clear();
+                if (string.IsNullOrEmpty(squadBuildError)) squadBuildError = "ОТРЯД НЕ ГОТОВ: не удалось проверить всех назначенных бойцов. Проверьте состав и повторите попытку.";
             }
             // If no collection squad is assigned, use the authored ScriptableObject starter roster.
             if (allyIndex == 0 && !hasAssignedSquad)
