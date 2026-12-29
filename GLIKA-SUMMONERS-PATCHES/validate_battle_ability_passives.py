@@ -8,6 +8,7 @@ CREATURE = ROOT / "Creatures/CreatureDefinition.cs"
 BATTLE = ROOT / "Battle/BattlePrototype.cs"
 PATCH = Path("GLIKA-SUMMONERS-PATCHES/ApplyBattleAbilityPassiveIntegration.py")
 CONTRACT = Path("GLIKA-SUMMONERS-PATCHES/Abilities/AbilityContract.cs")
+RUNTIME = Path("GLIKA-SUMMONERS-PATCHES/Abilities/AbilityRuntime.cs")
 MIGRATION = Path("GLIKA-SUMMONERS-PATCHES/migrate_ability_catalog.py")
 ART = Path("GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py")
 errors = []
@@ -16,7 +17,7 @@ def require(ok, message):
     if not ok:
         errors.append(message)
 
-for path in (CREATURE, BATTLE, PATCH, ART, CONTRACT, MIGRATION):
+for path in (CREATURE, BATTLE, PATCH, ART, CONTRACT, MIGRATION, RUNTIME):
     require(path.is_file(), "Missing required integration file: " + str(path))
 
 creature = CREATURE.read_text(encoding="utf-8") if CREATURE.is_file() else ""
@@ -25,6 +26,7 @@ patch = PATCH.read_text(encoding="utf-8") if PATCH.is_file() else ""
 art = ART.read_text(encoding="utf-8") if ART.is_file() else ""
 contract = CONTRACT.read_text(encoding="utf-8") if CONTRACT.is_file() else ""
 migration = MIGRATION.read_text(encoding="utf-8") if MIGRATION.is_file() else ""
+runtime = RUNTIME.read_text(encoding="utf-8") if RUNTIME.is_file() else ""
 
 for marker in ("AbilityDefinition[] abilities", "PassiveDefinition[] passives",
                "AbilityDefinition[] Abilities", "PassiveDefinition[] Passives"):
@@ -65,6 +67,8 @@ require("DebuffAttackPenalty" in battle and "AbilityEffect.DebuffAttack" in batt
         "Temporary attack debuff effect or expiry is missing")
 require("effect != AbilityEffect.ApplyBurn" in contract and "effect != AbilityEffect.Freeze" in contract and "effect != AbilityEffect.Stun" in contract,
         "Legacy chain effects are not all supported by the active ability contract")
+require("int targetLimit = ability.TargetRule == AbilityTargetRule.EnemyAll" in runtime and "targets.Count > targetLimit" in runtime,
+        "AbilityExecutor rejects valid all-target resolutions")
 require('"maxTargets": 1' in migration,
         "Migrated chained abilities must use one primary target")
 require("Summon effect is not implemented" in contract,
