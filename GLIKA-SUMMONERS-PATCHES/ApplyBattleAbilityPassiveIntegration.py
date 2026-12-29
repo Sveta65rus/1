@@ -136,20 +136,20 @@ battle = once(
 battle = once(
     battle,
     "Definition=spec.Definition,IsAlly=ally,IsBoss=isBoss,Lane=lane};",
-    "Definition=spec.Definition,IsAlly=ally,IsBoss=isBoss,Lane=lane};\\n"
-    "            if (spec.Definition != null)\\n"
-    "            {\\n"
-    "                foreach (var passive in spec.Definition.Passives)\\n"
-    "                {\\n"
-    "                    if (passive == null) continue;\\n"
-    "                    string passiveError=null;\\n"
-    "                    if (!passive.IsValid(out passiveError)) { Debug.LogWarning(\\\"[GLIKA] Passive rejected for \\\" + spec.Name + \\\": \\\" + passiveError); continue; }\\n"
-    "                    var state=new PassiveRuntimeState(passive.Id);\\n"
-    "                    unit.PassiveStates[passive.Id]=state;\\n"
-    "                    passiveEventBus.Register(unit,passive,state);\\n"
-    "                }\\n"
-    "                var configured=spec.Definition.Abilities.FirstOrDefault(x=>x!=null && x.Kind==AbilityKind.Active);\\n"
-    "                if(configured!=null) unit.SkillName=configured.DisplayName;\\n"
+    "Definition=spec.Definition,IsAlly=ally,IsBoss=isBoss,Lane=lane};\n"
+    "            if (spec.Definition != null)\n"
+    "            {\n"
+    "                foreach (var passive in spec.Definition.Passives)\n"
+    "                {\n"
+    "                    if (passive == null) continue;\n"
+    "                    string passiveError=null;\n"
+    "                    if (!passive.IsValid(out passiveError)) { Debug.LogWarning(\"[GLIKA] Passive rejected for \" + spec.Name + \": \" + passiveError); continue; }\n"
+    "                    var state=new PassiveRuntimeState(passive.Id);\n"
+    "                    unit.PassiveStates[passive.Id]=state;\n"
+    "                    passiveEventBus.Register(unit,passive,state);\n"
+    "                }\n"
+    "                var configured=spec.Definition.Abilities.FirstOrDefault(x=>x!=null && x.Kind==AbilityKind.Active);\n"
+    "                if(configured!=null) unit.SkillName=configured.DisplayName;\n"
     "            }",
     "passive registration and configured skill label")
 
