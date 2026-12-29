@@ -130,7 +130,7 @@ require('allies.Clear();' in battle_patch and 'squadBuildError' in battle_patch,
 require('if (allyIndex == 0 && !hasAssignedSquad)' in battle_patch, "Starter fallback must only be used when no collection squad is assigned")
 
 
-require("AbilityRuntimeState is the sole cooldown counter" in read(ROOT / "Abilities/README.md"), "Ability cooldown ownership is undocumented")
+require("is the sole cooldown counter for catalog abilities" in read(ROOT / "Abilities/README.md"), "Ability cooldown ownership is undocumented")
 require("ApplyAbilitySystem.py" in art, "Ability installer is not called by final art/orchestration step")
 require("validate_ability_system.py" in workflow, "Ability validator is not wired into CI")
 require("ApplyAbilitySystem.py" in workflow, "Ability runtime installer is not represented in CI workflow")
