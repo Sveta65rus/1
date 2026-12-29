@@ -132,6 +132,18 @@ battle = once(
     "                return targets.Count>0;",
     "active target rule resolution")
 
+# Configured active abilities must not depend on the legacy SkillEffect string.
+battle = once(
+    battle,
+    'else if(action=="skill" && !string.IsNullOrEmpty(active.SkillEffect))',
+    'else if(action=="skill" && (active.Definition != null && active.Definition.Abilities.Any(x=>x!=null && x.Kind==AbilityKind.Active) || !string.IsNullOrEmpty(active.SkillEffect)))',
+    "configured ability action dispatch")
+battle = once(
+    battle,
+    "if(caster==null || string.IsNullOrEmpty(caster.SkillEffect)) return false;",
+    "if(caster==null) return false;",
+    "configured ability execution guard")
+
 # Register valid passive definitions as each combatant is created.
 battle = once(
     battle,
