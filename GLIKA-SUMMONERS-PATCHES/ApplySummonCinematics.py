@@ -10,10 +10,23 @@ OUT = ROOT / "Assets/_Project/Scripts/Summoning/GlikaSummonCinematicOverlay.cs"
 panel = PANEL_SOURCE.read_text(encoding="utf-8")
 call = "            GlikaSummonCinematicOverlay.Play(root, result);"
 if call not in panel:
-    needle = "            selectedInstanceId = null;"
-    if panel.count(needle) != 2:
-        raise SystemExit("Expected exactly two successful summon result handlers; refusing ambiguous UI patch.")
-    panel = panel.replace(needle, call + "\n" + needle)
+    # Patch each success path by method, not by a global occurrence count.
+    # This remains stable if unrelated code later adds/removes selectedInstanceId resets.
+    handlers = (
+        ("private void SummonBasic()", "private void SummonRare()"),
+        ("private void SummonWithScroll(string scrollId)", "private void UpgradeSelected()"),
+    )
+    for start_marker, end_marker in handlers:
+        start = panel.find(start_marker)
+        end = panel.find(end_marker, start + len(start_marker))
+        if start < 0 or end < 0:
+            raise SystemExit(f"Summon cinematic patch: handler boundary missing: {start_marker}")
+        body = panel[start:end]
+        needle = "            selectedInstanceId = null;"
+        if body.count(needle) != 1:
+            raise SystemExit(f"Summon cinematic patch: expected one success reset inside {start_marker}, found {body.count(needle)}")
+        body = body.replace(needle, call + "\\n" + needle, 1)
+        panel = panel[:start] + body + panel[end:]
     if not PANEL_TARGET.is_file():
         raise SystemExit(f"Runtime collection panel was not installed: {PANEL_TARGET}")
     PANEL_TARGET.write_text(panel, encoding="utf-8")
