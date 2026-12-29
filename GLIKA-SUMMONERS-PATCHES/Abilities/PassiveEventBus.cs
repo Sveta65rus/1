@@ -52,8 +52,9 @@ namespace Glika.Summoners
 
         public void Register(object owner, PassiveDefinition definition, PassiveRuntimeState state)
         {
+            string error = null;
             if (owner == null || definition == null || state == null ||
-                !definition.IsValid(out string error))
+                definition == null || !definition.IsValid(out error))
                 throw new ArgumentException(error ?? "Invalid passive registration.");
             string key = owner.GetHashCode() + ":" + definition.Id;
             if (!registrationKeys.Add(key)) return;
