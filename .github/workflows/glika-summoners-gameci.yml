@@ -1,0 +1,578 @@
+name: GLIKA SUMMONERS — GameCI
+
+on:
+  push:
+    branches-ignore:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: glika-summoners-gameci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UNITY_PROJECT_PATH: GLIKA-SUMMONERS-UNITY
+  UNITY_BUILDER_IMAGE: unityci/editor:ubuntu-6000.3.0f1-android-3
+
+jobs:
+  validate:
+    name: Static project validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate runtime patch script syntax
+        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
+
+      - name: Install C# syntax parser
+        run: python -m pip install tree-sitter tree-sitter-c-sharp
+
+      - name: Validate generated runtime patch without building Android
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          SOURCE="НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY"
+          DEST="$GITHUB_WORKSPACE/GLIKA-SUMMONERS-UNITY"
+          printf '\n/GLIKA-SUMMONERS-UNITY\n' >> .git/info/exclude
+          mkdir -p "$DEST"
+          cp -a "$SOURCE/." "$DEST/"
+          python GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py
+          python GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py
+          python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
+          python - <<'PY'
+          from pathlib import Path
+          from tree_sitter import Language, Parser
+          import tree_sitter_c_sharp
+          root = Path("GLIKA-SUMMONERS-UNITY")
+          parser = Parser(Language(tree_sitter_c_sharp.language()))
+          cs_files = list(root.rglob("*.cs"))
+          failures = []
+          for path in cs_files:
+              if parser.parse(path.read_bytes()).root_node.has_error:
+                  failures.append(str(path))
+          if failures:
+              raise SystemExit("C# syntax errors: " + ", ".join(failures))
+          battle = (root / "Assets/_Project/Scripts/Battle/BattlePrototype.cs").read_text(encoding="utf-8")
+          factory = (root / "Assets/_Project/Scripts/Battle/GuardianVisualFactory.cs").read_text(encoding="utf-8")
+          localizer = (root / "Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs").read_text(encoding="utf-8")
+          build = (root / "Assets/Editor/GlikaAndroidBuild.cs").read_text(encoding="utf-8")
+          for label, source in (("BattlePrototype", battle), ("GuardianVisualFactory", factory)):
+              for forbidden in ("Shader.Find(", "new Material(", ".material"):
+                  if forbidden in source:
+                      raise SystemExit(f"{label} still contains {forbidden}")
+          rig_path = root / "Assets/_Project/Scripts/Battle/GuardianProceduralAnimator.cs"
+          if not rig_path.is_file():
+              raise SystemExit("Procedural guardian animation rig is missing")
+          rig = rig_path.read_text(encoding="utf-8")
+          if "GameObject.CreatePrimitive" in factory or "PrimitiveType." in factory:
+              raise SystemExit("GuardianVisualFactory still builds primitive placeholder models")
+          for required in ("MeshFilter", "BuildEllipsoid", "BuildCone", "Resources.Load<Material>", "MaterialPropertyBlock"):
+              if required not in factory:
+                  raise SystemExit("Procedural mesh factory is missing " + required)
+          for required in ("TriggerAttack", "TriggerHit", "TriggerSummon", "Arm_L", "Leg_0"):
+              if required not in rig:
+                  raise SystemExit("Procedural animation rig is missing " + required)
+          if "attackerRig.TriggerAttack()" not in battle or "targetRig.TriggerHit()" not in battle:
+              raise SystemExit("Battle strike/hit actions are not connected to the creature rig")
+          health = battle.split("private void UpdateHealthBar", 1)[1].split("private string BuildStageInfo", 1)[0]
+          if "MaterialPropertyBlock" not in health:
+              raise SystemExit("Health bar does not use MaterialPropertyBlock")
+          if "GlikaRuntimeShaderSetup.EnsureAssets();" not in build or "ValidateRuntimeMaterials();" not in build:
+              raise SystemExit("Android build preflight is missing")
+          if build.index("GlikaRuntimeShaderSetup.EnsureAssets();") > build.index("BuildPipeline.BuildPlayer(options)"):
+              raise SystemExit("Runtime materials are not ensured before BuildPipeline")
+          if "Regex" in localizer or "ScanInterval" in localizer:
+              raise SystemExit("Localization still uses regex or polling interval")
+          if "LateUpdate" in localizer or "GlikaLocalizedText" in localizer:
+              raise SystemExit("Localization still polls text components every frame")
+          if "GlikaRussianLocalization.Translate(" not in battle or "SceneManager.sceneLoaded" not in localizer:
+              raise SystemExit("Localized text components are not attached to runtime text and scene UI")
+          if "GraphicsDeviceType.OpenGLES3" not in build or "SetUseDefaultGraphicsAPIs" not in build:
+              raise SystemExit("Android shader compilation is not restricted to GLES3")
+          if not (root / "Assets/Editor/GlikaRuntimeShaderSetup.cs").is_file():
+              raise SystemExit("URP material setup script is missing")
+          print(f"PASS: {len(cs_files)} C# files parsed; URP, health bars, preflight and localization checks passed.")
+          PY
+      - name: Validate Unity project
+        working-directory: НЕ ТРОГАТЬ
+        run: python GLIKA-SUMMONERS-UNITY/ci/validate_unity_project.py
+
+      - name: Validate summon catalog and probability configuration
+        run: python GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py
+
+      - name: Validate fighter-to-battle handoff
+        run: python "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
+
+  compile-unity:
+    if: ${{ github.ref == 'refs/heads/claude/review-fixes' }}
+    name: Unity C# compile — no player build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    needs: validate
+    env:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Prepare disposable Unity project copy
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          SOURCE="НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY"
+          DEST="$GITHUB_WORKSPACE/GLIKA-SUMMONERS-UNITY"
+          test -d "$SOURCE"
+          test ! -e "$DEST"
+          printf '\n/GLIKA-SUMMONERS-UNITY\n' >> .git/info/exclude
+          mkdir -p "$DEST"
+          cp -a "$SOURCE/." "$DEST/"
+          test -f "$DEST/ProjectSettings/ProjectVersion.txt"
+
+      - name: Apply runtime patches to disposable copy
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py
+          python GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py
+          python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: GLIKA-SUMMONERS-UNITY/Library
+          key: Library-Compile-${{ hashFiles('НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY/Assets/**', 'НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY/Packages/**', 'НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY/ProjectSettings/**') }}
+          restore-keys: |
+            Library-Compile-
+            Library-Android-
+
+      - name: Verify Unity license secrets
+        shell: bash
+        run: |
+          if [[ ( -z "$UNITY_LICENSE" && -z "$UNITY_SERIAL" ) || -z "$UNITY_EMAIL" || -z "$UNITY_PASSWORD" ]]; then
+            echo "::error::Unity activation requires UNITY_EMAIL and UNITY_PASSWORD plus either UNITY_LICENSE (.ulf) or UNITY_SERIAL (professional serial / supported CI serial)."
+            exit 1
+          fi
+          if [[ -n "$UNITY_SERIAL" ]]; then
+            echo "Unity activation mode: UNITY_SERIAL."
+          else
+            echo "Unity activation mode: UNITY_LICENSE file. Note: Unity 6 headless containers may require a Build Server entitlement; a Personal license may not activate in this environment."
+          fi
+
+      - name: Compile C# scripts in Unity Editor (no APK/player build)
+        id: unity-compile
+        shell: bash
+        timeout-minutes: 45
+        run: |
+          set -Eeuo pipefail
+          set +e
+          docker run --rm \
+            -e UNITY_LICENSE -e UNITY_SERIAL -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -v "$GITHUB_WORKSPACE/GLIKA-SUMMONERS-UNITY:/project" \
+            "$UNITY_BUILDER_IMAGE" \
+            bash -lc 'unity-editor -batchmode -nographics -quit -projectPath /project -logFile /project/UnityCompile.log'
+          unity_exit=$?
+          set -e
+          if [[ -f GLIKA-SUMMONERS-UNITY/UnityCompile.log ]]; then
+            tail -n 160 GLIKA-SUMMONERS-UNITY/UnityCompile.log
+          else
+            echo "::error::Unity did not produce UnityCompile.log."
+            exit 1
+          fi
+          if [[ "$unity_exit" -ne 0 ]] || grep -E 'error CS[0-9]+|Scripts have compiler errors' GLIKA-SUMMONERS-UNITY/UnityCompile.log; then
+            echo "::error::Unity C# compilation reported errors. Full log will be uploaded."
+            exit 1
+          fi
+          echo "PASS: Unity Editor imported the project and compiled scripts. No player or APK was built."
+
+      - name: Upload Unity compile diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-compile-log-${{ github.run_id }}
+          path: GLIKA-SUMMONERS-UNITY/UnityCompile.log
+          if-no-files-found: warn
+          retention-days: 7
+
+  playmode-tests:
+    # Unity Personal in the current Unity 6.3 Linux headless image does not grant com.unity.editor.headless.
+    # Run PlayMode locally in the interactive Editor; set repository variable UNITY_HEADLESS_CI=true only when a CI-capable entitlement is available.
+    if: ${{ github.ref == 'refs/heads/claude/review-fixes' && vars.UNITY_HEADLESS_CI == 'true' }}
+    name: Unity PlayMode — Battle scene smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    needs: compile-unity
+    env:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Prepare disposable Unity project copy
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          SOURCE="НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY"
+          DEST="$GITHUB_WORKSPACE/GLIKA-SUMMONERS-UNITY"
+          test -d "$SOURCE"
+          test ! -e "$DEST"
+          printf '\n/GLIKA-SUMMONERS-UNITY\n' >> .git/info/exclude
+          mkdir -p "$DEST"
+          cp -a "$SOURCE/." "$DEST/"
+
+      - name: Apply runtime patches to disposable copy
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py
+          python GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py
+          python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
+
+      - name: Verify Unity license secrets
+        shell: bash
+        run: |
+          if [[ ( -z "$UNITY_LICENSE" && -z "$UNITY_SERIAL" ) || -z "$UNITY_EMAIL" || -z "$UNITY_PASSWORD" ]]; then
+            echo "::error::Unity activation requires UNITY_EMAIL and UNITY_PASSWORD plus either UNITY_LICENSE (.ulf) or UNITY_SERIAL."
+            exit 1
+          fi
+          if [[ -n "$UNITY_SERIAL" ]]; then
+            echo "Unity PlayMode activation mode: UNITY_SERIAL."
+          else
+            echo "Unity PlayMode activation mode: UNITY_LICENSE file. Unity 6 headless containers may reject Personal licenses because they lack the headless Editor entitlement."
+          fi
+
+      - name: Run Unity PlayMode tests
+        shell: bash
+        timeout-minutes: 55
+        run: |
+          set -Eeuo pipefail
+          set +e
+          docker run --rm \
+            -e UNITY_LICENSE -e UNITY_SERIAL -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -v "$GITHUB_WORKSPACE/GLIKA-SUMMONERS-UNITY:/project" \
+            "$UNITY_BUILDER_IMAGE" \
+            bash -lc 'unity-editor -batchmode -nographics -projectPath /project -runTests -testPlatform PlayMode -testResults /project/PlayModeResults.xml -logFile /project/PlayMode.log'
+          unity_exit=$?
+          set -e
+          if [[ -f GLIKA-SUMMONERS-UNITY/PlayMode.log ]]; then
+            tail -n 180 GLIKA-SUMMONERS-UNITY/PlayMode.log
+          fi
+          if [[ "$unity_exit" -ne 0 || ! -f GLIKA-SUMMONERS-UNITY/PlayModeResults.xml ]]; then
+            echo "::error::Unity PlayMode runner failed or did not produce an XML report."
+            exit 1
+          fi
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          root = ET.parse(Path("GLIKA-SUMMONERS-UNITY/PlayModeResults.xml")).getroot()
+          total = int(root.attrib.get("total", "0"))
+          failed = int(root.attrib.get("failed", "0"))
+          result = root.attrib.get("result", "")
+          print(f"PlayMode result={result}; total={total}; failed={failed}")
+          if total < 1 or failed != 0 or result.lower() != "passed":
+              raise SystemExit("PlayMode tests did not pass or no tests were discovered.")
+          PY
+
+      - name: Upload PlayMode diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GLIKA-SUMMONERS-PlayMode-Diagnostics
+          path: |
+            GLIKA-SUMMONERS-UNITY/PlayMode.log
+            GLIKA-SUMMONERS-UNITY/PlayModeResults.xml
+          if-no-files-found: warn
+          retention-days: 14
+
+  build-android:
+    # The APK build does not depend on PlayMode: it needs only validation and the Unity compile check.
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]') }}
+    name: Android ARM64 APK — Unity 6.3
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    needs: [validate, compile-unity]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Prepare physical ASCII-only Unity project copy
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          SOURCE="НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY"
+          DEST="$GITHUB_WORKSPACE/GLIKA-SUMMONERS-UNITY"
+          test -d "$SOURCE"
+          test ! -e "$DEST"
+          # Unity canonicalizes symlinks back to the Unicode source path.
+          # Make a real runner-local copy; keep all tracked source files intact.
+          printf '\n/GLIKA-SUMMONERS-UNITY\n' >> .git/info/exclude
+          mkdir -p "$DEST"
+          cp -a "$SOURCE/." "$DEST/"
+          test -f "$DEST/Assets/Editor/GlikaAndroidBuild.cs"
+          test -f "$DEST/ProjectSettings/ProjectVersion.txt"
+          case "$DEST" in
+            *[!A-Za-z0-9_./-]*)
+              echo "::error::Unity project copy path contains non-ASCII characters."
+              exit 1
+              ;;
+          esac
+          echo "Unity project path: $DEST"
+          echo "Source project preserved at: $SOURCE"
+          git status --short
+          if [[ -n "$(git status --porcelain)" ]]; then
+            echo "::error::Git worktree is not clean before Unity build."
+            exit 1
+          fi
+
+      - name: Apply runtime fixes to disposable Unity copy
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py
+          python GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py
+          python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
+          test -f "$UNITY_PROJECT_PATH/Assets/Editor/GlikaRuntimeShaderSetup.cs"
+          test -f "$UNITY_PROJECT_PATH/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
+          echo "Build-only fixes applied. Protected source folder remains unchanged."
+
+      - name: Record runner resources before Unity
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          echo "=== UTC time ==="
+          date -u
+          echo "=== Disk space ==="
+          df -h
+          echo "=== Memory ==="
+          free -h
+          echo "=== Docker version ==="
+          docker version
+          echo "=== Docker disk usage ==="
+          docker system df
+          echo "=== Workspace ==="
+          du -sh "$GITHUB_WORKSPACE" 2>/dev/null || true
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.UNITY_PROJECT_PATH }}/Library
+          key: Library-Android-${{ hashFiles('НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY/Assets/**', 'НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY/Packages/**', 'НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY/ProjectSettings/**') }}
+          restore-keys: |
+            Library-Android-
+
+      - name: Verify Unity Personal license
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        shell: bash
+        run: |
+          if [[ -z "$UNITY_LICENSE" && -z "$UNITY_SERIAL" ]]; then
+            echo "::error::Set UNITY_SERIAL for a professional/CI serial, or UNITY_LICENSE to the contents of the Unity .ulf file."
+            exit 1
+          fi
+          if [[ -z "$UNITY_EMAIL" || -z "$UNITY_PASSWORD" ]]; then
+            echo "::error::Missing UNITY_EMAIL or UNITY_PASSWORD."
+            exit 1
+          fi
+          if [[ -n "$UNITY_SERIAL" ]]; then
+            echo "Unity activation configured with UNITY_SERIAL. Secret values are hidden."
+          else
+            echo "Unity activation configured with UNITY_LICENSE. Secret values are hidden; Personal licenses may not provide the headless entitlement required by Unity 6 containers."
+          fi
+
+      - name: Free runner disk space for Unity Android image
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          set -Eeuo pipefail
+          echo "=== Disk before cleanup ==="
+          df -h /
+          echo "=== Largest preinstalled directories ==="
+          sudo du -xhd1 /usr /opt 2>/dev/null | sort -h | tail -n 25 || true
+
+          # The Android SDK is supplied by the Unity builder container.
+          # The host SDK/emulators are not used by this Docker-based build.
+          if [[ -d /usr/local/lib/android/sdk ]]; then
+            sudo rm -rf /usr/local/lib/android/sdk
+          fi
+
+          # Remove large host toolchains not used by this Linux Docker build.
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/share/powershell
+          sudo rm -rf /usr/share/swift
+          sudo rm -rf /opt/hostedtoolcache/CodeQL
+          sudo rm -rf /usr/local/.ghcup
+
+          # This runner is ephemeral; no Docker images, stopped containers,
+          # build cache, or volumes from earlier jobs need to be preserved.
+          docker system prune --all --force --volumes
+          docker builder prune --all --force
+
+          echo "=== Disk after cleanup ==="
+          df -h /
+          echo "=== Docker usage after cleanup ==="
+          docker system df
+
+          AVAILABLE_KB=$(df -Pk / | awk 'NR==2 {print $4}')
+          AVAILABLE_GB=$((AVAILABLE_KB / 1024 / 1024))
+          echo "Available root filesystem space: ${AVAILABLE_GB} GB"
+          if (( AVAILABLE_GB < 20 )); then
+            echo "::error::Less than 20 GB is available after cleanup; refusing to start the large Unity Android image pull."
+            exit 1
+          fi
+
+      - name: Pre-pull Unity Android builder image
+        shell: bash
+        timeout-minutes: 45
+        run: |
+          set -o pipefail
+          echo "Preparing Unity builder image: $UNITY_BUILDER_IMAGE"
+          docker pull "$UNITY_BUILDER_IMAGE" 2>&1 | tee "$RUNNER_TEMP/glika-unity-image-pull.log"
+          echo "=== Disk after image pull ==="
+          df -h
+          echo "=== Docker image details ==="
+          docker image inspect "$UNITY_BUILDER_IMAGE" --format 'ID={{.Id}} SIZE={{.Size}}'
+
+      - name: Add temporary swap for Unity shader compilation
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -Eeuo pipefail
+          AVAILABLE_KB=$(df -Pk / | awk 'NR==2 {print $4}')
+          AVAILABLE_GB=$((AVAILABLE_KB / 1024 / 1024))
+          echo "Available disk before swap: ${AVAILABLE_GB} GB"
+          if (( AVAILABLE_GB < 12 )); then
+            echo "::error::Less than 12 GB remains for temporary swap; refusing to risk filling the runner disk."
+            exit 1
+          fi
+          sudo fallocate -l 8G /swapfile-glika
+          sudo chmod 600 /swapfile-glika
+          sudo mkswap /swapfile-glika
+          sudo swapon /swapfile-glika
+          echo "=== Memory and swap available to the Unity runner ==="
+          free -h
+          swapon --show
+
+      - name: Build Android APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ${{ env.UNITY_PROJECT_PATH }}
+          unityVersion: auto
+          targetPlatform: Android
+          buildMethod: Glika.Summoners.Editor.GlikaAndroidBuild.BuildAndroidApk
+          customParameters: -job-worker-count 2
+
+      - name: Collect Android build diagnostics
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          DIAG="$RUNNER_TEMP/glika-android-diagnostics"
+          mkdir -p "$DIAG"
+          {
+            echo "=== UTC time ==="
+            date -u
+            echo "=== Disk ==="
+            df -h
+            echo "=== Memory ==="
+            free -h
+            echo "=== Docker ==="
+            docker version
+            docker system df
+            echo "=== Unity image ==="
+            docker image ls "$UNITY_BUILDER_IMAGE"
+            echo "=== Recent containers ==="
+            docker ps -a --no-trunc
+            echo "=== Recent container logs ==="
+            for cid in $(docker ps -aq); do
+              docker logs "$cid" 2>&1 | tail -n 300
+            done
+          } > "$DIAG/runner-docker-diagnostics.txt" 2>&1
+          if [[ -f "$RUNNER_TEMP/glika-unity-image-pull.log" ]]; then
+            cp "$RUNNER_TEMP/glika-unity-image-pull.log" "$DIAG/"
+          fi
+          while IFS= read -r -d '' logfile; do
+            suffix=$(printf '%s' "$logfile" | sha256sum | cut -c1-10)
+            cp "$logfile" "$DIAG/$(basename "$logfile").$suffix"
+          done < <(find "$HOME" "$GITHUB_WORKSPACE" -path "$DIAG" -prune -o -type f \( -name 'Editor.log' -o -name '*.log' \) -mmin -240 -print0 2>/dev/null || true)
+          echo "Collected diagnostic files:"
+          find "$DIAG" -type f -print
+
+      - name: Upload Android build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GLIKA-SUMMONERS-Android-Diagnostics
+          path: ${{ runner.temp }}/glika-android-diagnostics/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload Android APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GLIKA-SUMMONERS-Android-APK
+          path: Builds/Android/GLIKA-SUMMONERS.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  build-windows:
+    name: Windows x64 player — temporarily disabled
+    if: false
+    runs-on: ubuntu-latest
+    needs: validate
+    steps:
+      - name: Windows build is paused
+        run: echo "Windows build is intentionally paused while Android APK is the only target."

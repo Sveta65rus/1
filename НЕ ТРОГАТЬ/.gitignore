@@ -1,0 +1,5 @@
+# Generated Android release outputs and logs
+Builds/Android/*.apk
+Builds/Android/*.aab
+Builds/Android/*.log
+Builds/Android/*.symbols.zip

@@ -1,0 +1,162 @@
+# GLIKA: SUMMONERS — WORKLOG
+
+## Branch
+GitHub: `claude/review-fixes`
+
+## Safety and workflow
+- Unity 6.3 (6000.3.0f1).
+- Do not modify `main`.
+- Do not edit `НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY` directly. Apply scripts only to disposable CI copies.
+- A successful static validation is not a Unity Editor compile, play-mode test, or APK.
+- Never mark an APK complete without a verified artifact.
+
+## 2026-12-28 — summon presentation stage
+- Added `GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py`.
+- It patches the disposable Unity copy to install `Assets/_Project/Scripts/Summoning/GlikaSummonCinematicOverlay.cs`.
+- Overlay is invoked only after the summon reward service reports a successful claim; it creates a rarity-colored rotating portal reveal and a synthesized portal tone.
+- Added the patch to both static validation and Android build patch sequences in `.github/workflows/glika-summoners-gameci.yml`.
+- Fixed collection UI's basic summon button field mismatch.
+- Wired BASIC / RARE / LEGEND buttons to actual buttons and inventory quantities; previous code declared rare/legend buttons but did not instantiate or update them.
+
+## CI runs
+- 52230498921 (run 592): failed at catalog validator; stale validator expected explicit rare inventory key literals in generic-scroll UI.
+- 52230555817 (run 593): failed at catalog validator; it then exposed a second UI mismatch (rare button interactable token).
+- 52230625401 (run 594): failed at catalog validator; it exposed missing rare/legend button construction and inventory state wiring.
+- 52230701415 (run 595): queued after UI wiring fix; pending at last check.
+- Earlier static-only success 52230207985 (run 590) was on feature/summoners-parallel-2, not this branch.
+- No Unity Editor compile/play-mode result and no verified APK yet.
+
+## Visual asset status
+- Character asset folder currently contains only `.gitkeep`; no imported production character meshes/rigs/animations are present.
+- `GuardianVisualFactory.cs` still constructs temporary characters from Unity primitives. The character-model replacement is NOT complete.
+- Next: run and inspect run 595; add explicit cinematic checks; then design/import or generate real mesh/rigged creature assets and connect idle/move/attack/hit/cast/summon/death animation states.
+
+## 2026-12-28 — procedural creature mesh and animation stage
+- Added `GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py`.
+- It replaces the primitive-based `GuardianVisualFactory.cs` in the disposable Unity copy with low-poly mesh geometry (ellipsoid body parts and tapered crystal/horn meshes), retaining compatibility names such as `Torso`, `Chest`, `Head`, `Shoulder_L`, `Shoulder_R` used by existing combat code.
+- Added `GuardianProceduralAnimator.cs`: articulated arm/leg/head/tail idle motion, summon scale-in, attack and hit reactions.
+- Hooks `TriggerAttack` and `TriggerHit` into the already patched `AnimateStrike` implementation from `ApplyRuntimeFixes.py`.
+- Uses the preflight-created `Resources/GLIKA_RuntimeLit.mat` and `MaterialPropertyBlock` (no per-part material instances or runtime Shader.Find).
+- Fixed mesh triangle winding and preserved enemy-facing rotation during hit animation.
+- First integration attempt run 599 failed because the patch expected an older AnimateStrike anchor; corrected to match ApplyRuntimeFixes' current startRotation implementation.
+- Run 600 was cancelled by the subsequent commit. Run 601 (52231072885) validates the corrected patch; status pending at log update.
+- This is procedural low-poly mesh geometry and transform-rig animation, not imported artist-authored skinned meshes or motion-capture clips. Do not describe it as such.
+- Next: inspect run 601 logs; fix every failing check; then run Unity Editor batch compile/play-mode or Android build only when explicitly authorized. Inspect runtime scale, mesh winding, material color property behavior, enemy facing, hit areas and mobile performance.
+
+- Run 601 (52231072885): failed because the strike-hook patch anchor did not match the upstream `ApplyRuntimeFixes.py` version; changed the insertion to a unique `Vector3 start = attacker.localPosition;` anchor.
+- Run 602 (52231105754): repeated the same failure because the earlier journal commit started against the old patch revision; superseded by run 603.
+- Run 603 (52231136943), commit `3a599e658133c4ec04a17a8a744e637cd0d0dd90`: **success**. Runtime patch sequence, generated C# syntax parse, Unity project validation, summon/catalog validation and fighter-to-battle handoff all passed. APK job was skipped because this commit did not carry the `[build-apk]` trigger.
+- Procedural mesh replacement is now statically validated; Unity Editor compilation and device rendering remain unverified. Next check is an actual Unity Android build to catch compiler/import/material/runtime integration issues.
+
+
+## 2026-12-28 — battle skill validation and six-branch synchronization
+- User explicitly authorized necessary Unity source changes and the next APK build; do not request or merge into `main`. Keep six working branches active.
+- GitHub `claude/review-fixes`: run 604 (52231196513) passed static validation but Android build stopped before Unity compilation because GameCI semantic versioning detected a dirty worktree. Root cause: `ApplySummonCinematics.py` wrote its insertion into the tracked patch UI file instead of the disposable Unity copy. Corrected the patch to modify only `GLIKA-SUMMONERS-UNITY/Assets/_Project/Scripts/Summoning/CollectionRosterPanel.cs`.
+- Run 605 (52232871997) exposed that the runtime panel is installed under `Scripts/Summoning`, not `Scripts/UI`; corrected the target path.
+- Run 606 (52232944291): static validation success, but Android job skipped because this commit did not include `[build-apk]`. No APK produced.
+- Added catalog skill target-rule enforcement in `ApplySummoningSystem.py`: Heal must use `AllyLowestHpRatio`; Shield/Buff must use `SelfOrAlly`; Damage/ApplyBurn/Freeze/Stun must use `EnemySingle`. Unsupported combinations now fail visibly instead of silently selecting an arbitrary target. Added floating feedback and impact visuals for Shield and Buff.
+- Run 607 (52233431268): all static project, generated C# syntax, Unity project, summon catalog and fighter handoff checks passed; Android job skipped (no `[build-apk]` marker). No APK produced.
+- Synced the focused skill target-rule changes to GitHub `feature/summoners-parallel-1`, `feature/summoners-parallel-2` and GitLab `feature/summoners-ui`, `feature/summoners-battle`, `feature/summoners-progression` without replacing their branch-specific modules.
+- GitLab validation pipelines created: UI 3254312935, battle 3254312990, progression 3254313064; statuses were created/queued at journal update, poll before claiming results.
+- Next: verify all three GitLab pipeline results; continue battle execution tests (damage, healing, shield, buff, burn, freeze, stun, cooldown, invalid target and turn handoff); audit InstanceId squad-to-combatant transfer and per-instance stats/health; only then trigger a new Android ARM64 build with `[build-apk]` and preserve the verified APK artifact.
+- Unity source and protected source folder remain untouched so far; current Unity changes are applied to disposable CI copies. User has now explicitly allowed direct Unity changes if needed, but `main` remains prohibited.
+
+- Run 607 (52233431268): all static checks passed after catalog target-rule enforcement; APK job skipped because no build marker.
+- Run 613 failed at Python syntax validation because the new StartRound safety-guard comment was accidentally written with a C# comment marker in a Python script; corrected.
+- Run 616 passed Python syntax but generated-C# validation found the StartRound insertion anchor used a literal backslash-n rather than a newline; corrected.
+- Run 619 passed patch application, C# syntax parse and Unity project validation (170 checks); catalog validator then flagged its outdated expectation that fallback must be unconditional. Updated the assertion to require fallback only when no assigned squad exists.
+- Run 622 (52233995043): static validation success after validator update; Android job skipped because no build marker.
+- Invalid assigned squad handling: BuildCombatants now distinguishes an empty squad from an assigned-but-invalid squad. Legacy starter fallback is permitted only when no custom squad slots are assigned. StartRound now aborts safely and returns to stage selection if either side has zero combatants, instead of incorrectly resolving an empty team as defeat/victory.
+- Synced squad fallback guard and StartRound safety injection to GitHub parallel-1/parallel-2 and GitLab UI/battle/progression. Synced the matching generic-scroll validator to GitHub parallel branches.
+- GitLab pipelines 3254312935/3254312990/3254313064 passed before the latest safety guard. Fresh post-guard pipelines 3254324496/3254324557/3254324635 are pending at the time of this entry.
+- Next APK candidate is now authorized: run full Unity 6.3 Android ARM64 build. Do not mark complete unless APK artifact upload and download/verification succeed.
+
+
+## 2026-12-28 — Android build #627 diagnosis and correction
+- Unity license validation succeeded; the failure was C# compilation, not licensing or runner capacity.
+- Root cause: `GlikaSummonCinematicOverlay.cs` referenced `UnityEngine.AudioModule` types (`AudioSource`, `AudioClip`) while the project does not enable the built-in Audio module.
+- Corrected `GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py`: removed optional synthesized portal audio and retained the visual rarity-aware summon reveal, avoiding a new package/module dependency.
+- Synchronized the corrected cinematic patch into all six active branches: `claude/review-fixes`, `feature/summoners-parallel-1`, `feature/summoners-parallel-2`, `feature/summoners-ui`, `feature/summoners-battle`, `feature/summoners-progression`.
+- Run #627 (`52234135705`) failed during Unity script compilation; no APK artifact was produced. Diagnostic artifact `GLIKA-SUMMONERS-Android-Diagnostics` was uploaded (artifact ID `18024319688`).
+- Next: rerun static validation and Unity Android build with this correction; then continue whole-squad validity guard and combat skill tests.
+
+
+## 2026-12-28 — signature skill validation and cooldown enforcement
+- `TryGetCreatureSkillData` now rejects unknown effect/target pairs, invalid power/cooldown/duration/secondary damage, invalid chain ratio, and missing burn/control duration data.
+- Generated combat skill dispatch blocks use while cooldown remains and reports remaining turns; cooldown comes from the creature's catalog skill after a successful cast.
+- Per-instance star stat multiplier is present in this branch's combat roster generation and scales HP/Attack/Defense; verified source uses `instanceId` as its lookup key.
+- Static source review only. Unity compilation, in-game HUD rendering, runtime skill behavior, Android build, and device testing are not confirmed. No APK built; `main` untouched.
+
+
+## 2026-12-28 — signature skill validation and cooldown guard
+- Signature skill catalog parsing now rejects unsupported effect/target combinations and invalid numeric values (non-finite power/chain ratio, invalid cooldown/duration/secondary power); duration-based control effects require a positive duration.
+- Generated combat dispatch now blocks reuse while the active combatant cooldown is positive and logs remaining turns.
+- Per-instance star multiplier is already present in this branch's roster handoff and scales HP, Attack, and Defense before CreatureSpec creation.
+- Static source checks only. Unity C# compilation, in-editor UI, combat runtime, Android build, and device testing remain unverified. No APK built; main untouched.
+
+
+## 2026-12-28 — AbilityDefinition integration audit
+- Inspected the battle generator, draft creature catalog, collection service, collection UI, and existing skill-effect audit.
+- Confirmed the current collection combat handoff passes catalog Signature Skill scalar fields; it does not pass CreatureDefinition.Abilities or CreatureDefinition.Passive into the generated combatant.
+- Confirmed the mirrored 30-creature catalog is explicitly marked prototype-data-draft-not-integrated and has signatureSkill data but no abilities[] / EffectEntry[] data.
+- The current mirror does not contain the protected Unity source files required to implement and compile the generic AbilityDefinition executor. Added Battle/ABILITY_DEFINITION_HANDOFF.md to document the exact blocker and safe implementation sequence.
+- No speculative C# executor was added. Unity compilation, effect runtime tests, passive triggers, UI cooldown display, Android build and device tests remain unverified. No APK built; main untouched.
+
+
+## 2026-12-28 — AbilityDefinition increment 1
+- Reviewed the user-supplied Scripts.rar Unity source archive and identified the exact handoff gap: RosterController omitted CreatureDefinition when constructing CreatureSpec.
+- Prepared GLIKA_SUMMONERS_AbilityDefinition_Increment1.zip with CreatureDefinition propagation, Active AbilityDefinition execution for Damage/Heal/Shield/Buff/Debuff/Cleanse, explicit target resolution, ally target selection, cooldown label, timed stat modifiers, static audit and implementation notes.
+- Static audit passed 17/17; C# delimiter scan passed. No Unity compiler/runtime tests were available, so compile/gameplay status remains unverified.
+- PassiveDefinition is carried but not executed (no trigger contract); Summon and nonzero mana cost fail closed; only first Active ability selected; legacy skill path remains fallback.
+- Patch archive is not yet applied to the protected Unity project or committed as Unity source into the remote branches. No APK; main untouched.
+
+
+## 2026-12-28 — continuation audit after chat handoff
+- Re-opened the live repository source at this branch HEAD before continuing. The tracked Unity `CreatureDefinition.cs` currently exposes `SignatureSkill` but does not declare `Abilities` or `Passive`; tracked `BattlePrototype.cs` still dispatches the legacy `SignatureSkill` path. Therefore the separately prepared AbilityDefinition increment is not present in this repository source and must not be described as integrated.
+- The previous 17/17 audit belongs to the extracted standalone Scripts archive, not this tracked Unity project. It is not evidence of compilation or runtime behavior here.
+- Latest run #660 (commit `3a8779c80ce194888cfae7513b55d68d0ded30d7`) completed successfully for static validation. It did not run the Android job; no APK artifact was produced and no Unity Editor/gameplay test is established by this run.
+- GitLab repository discovery found `glika-group/glikavpn` archived with only `glika-foundation`, and `glika-group/glikavpn1` with `main`, `feature/glika-summoners`, and `feature/glika-summoners-unity`. The expected GitLab branches `feature/summoners-ui`, `feature/summoners-battle`, and `feature/summoners-progression` are not present in either accessible project; no GitLab branch was modified.
+- Next safe implementation step: reconcile the actual standalone Unity Scripts source/AbilityDefinition increment with the tracked disposable-copy patch pipeline, then add integration and compile-level checks. Do not copy unverified code into the protected source tree. No APK; `main` untouched.
+
+
+## 2026-12-28 — signature-skill correctness increment
+- Added `SkillEffect.Cleanse` to the tracked `SkillDefinition` enum and wired it into `BattlePrototype.ExecuteSignatureSkill`.
+- Cleanse selects the currently selected living ally when one is selected; otherwise it cleanses the caster. It removes Burn, Stun, and Freeze, but does not remove Shield or positive state. If there is nothing to cleanse, the skill returns false and does not spend the cooldown or turn.
+- Corrected control-effect combat log text: Freeze/Stun now report the configured applied duration (singular/plural), rather than always claiming one turn.
+- Changes committed to this branch's tracked Unity source. Latest push CI for the resulting head commit passed static validation; Windows Player and Android APK jobs remain skipped by workflow configuration. No Unity Editor compile or live battle test has been performed. No APK; main untouched.
+
+
+## 2026-12-28 — Unity compiler-error audit and patch correction
+- Inspected failed Android run 639 (52241230259) logs. Unity Personal licensing succeeded; the failure was C# compilation, not licensing or runner capacity.
+- Exact compiler errors: missing HashSet import in SquadRosterService.cs; unresolved IsSupportedSummonScroll in generated SummonService.cs; cinematic call used SummonCinematicOverlay while the generated class is GlikaSummonCinematicOverlay; and two GameObject visual variables were accessed as if they were Transform (shard.position/localScale/rotation and crystal.position/rotation/localScale).
+- Corrected the source patch scripts: added using System.Collections.Generic, added the supported-scroll guard to the generated SummonService, aligned the cinematic type name, and routed GameObject transform operations through .transform.
+- Run 639 static validation succeeded but Android Unity compilation failed; no APK artifact exists. The diagnostics artifact was uploaded (ID 18029280568).
+- Next: sync these fixes to both GitHub parallel branches, rerun static validation only (no APK), then use a compile-only Unity check if available. main untouched.
+
+
+## 2026-12-28 — Unity compile-only verification
+- Fixed the remaining CS0177 definite-assignment error in generated SummonService by splitting empty-scroll validation from EnsureLoaded(out error).
+- Unity 6.3 Editor compile-only job passed on claude/review-fixes: Assembly-CSharp.dll and Assembly-CSharp-Editor.dll compiled; 0 C# errors. The log contains 20 CS0618 warning occurrences (five distinct obsolete Unity API calls), no compiler errors.
+- The compile-only workflow built no player and no APK. Android ARM64 APK job was skipped.
+- Static project validation passed on claude/review-fixes, feature/summoners-parallel-1 and feature/summoners-parallel-2. The core patch scripts, SquadRosterService source and workflow file were checked and are identical across all three branches.
+- This compile result validates the synced source-patch set on the integration branch; the parallel branches were statically validated, not independently Unity-compiled. PlayMode tests remain outstanding. main untouched.
+
+
+## 2026-12-28 — owner creature pictures (Claude)
+- The other assistant was stopped by the owner; `claude/review-fixes` is the working branch. Other branches were left as they are.
+- Added `GLIKA-SUMMONERS-PATCHES/Art/` (43 pictures cut from the owner's sheets) and `ApplyCreatureArt.py`, run last in every job.
+- Battle: each creature, enemy and boss stands as a framed card facing the camera. Bestiary: picture in preview and list, dimmed when locked. The 3D preview inside the UI canvas is replaced.
+- Local static checks passed. Unity compile and APK come from CI; not tested on a device.
+- Replaced 20 of the 43 pictures with the owner's new 512×512 art: 3 bosses, 5 enemies, 5 starter guardians, 7 rare collection creatures. Triggered a new APK build.
+- Fixed invisible creatures: `AnimateIdle` captured the 2 % summon scale and held it every frame. Lanes now zigzag so the cards do not overlap. Checked from a screen recording and a projection mock-up, not yet in a running build.
+- Creatures are now cut-out sprites (background removed with rembg) instead of framed square cards; enemies are mirrored. 13 battle pictures cut cleanly; the small old sheet crops and two golems have soft round edges.
+- Summoning was unreachable (scrolls never granted). Added ApplySummonAccess.py: starter and stage-clear scrolls, menu button, larger Russian summon buttons.
+- Added ApplyMenuArt.py + MenuArt/: temple backdrop in menu and battle, shop as five picture cards, battle log moved to the top left, Russian starter message. IGNIS and FROST recut with soft edges. Checked statically only.
+- Fixed the empty summon screen: CollectionRosterPanel kept the Transform destroyed by AddComponent<RectTransform>(), so its controls were created outside the canvas. Captions in Russian, overlapping controls moved apart. Checked statically only.
+- Five painted arenas (by region and boss) replace the flat floor; camera 34->31; new cut-outs for Brann, Iven, Alden, Varka, Elowen. Checked statically only.
+- Russian names for skills, rarities, classes, factions, the creature card and battle messages. The published APK is re-signed with a permanent key kept outside the repository.
+- After the phone video: bigger fighters and closer camera, rune pads hidden, log/hint readable and clear of the fighters, summon list rows had zero height (fixed), larger fonts, hero picture in the summon reveal, a few English messages. Checked statically only.
+- New menu, battle bar, shop (guardian tabs, price buttons) and hero screen in GLIKA-SUMMONERS-PATCHES/Redesign (ApplyUiRedesign.py), following mock-ups the owner approved. Removed sort/new/duplicates/favourite filters. Not yet compiled by Unity at commit time.
+- From phone screenshots: shop can equip every owned hero (scrollable strip), leftover CLOSE CODEX button hidden, battle log stays in its box, hint moved up, health bars in front of the sprites, names raised.
+- Hit and skill effects rebuilt from soft glowing sprites (FxArt/, Redesign/GlikaFx.cs, BattlePrototype.Fx.cs); old sphere/cube effects removed, target marker is a glow ring. Not yet seen on a device.
+- Hero and enemy names are shown in Russian (menu title, hero cards, detail panel, shop tabs, battle turn and summon reveal); internal ids unchanged. Static checks passed (171).
