@@ -114,7 +114,9 @@ for marker in (
     "chainToNextTarget", "chainPowerRatio"
 ):
     require(marker in read(ROOT / "ApplySummoningSystem.py"), "Battle effect dispatcher missing " + marker)
-require("if(effect==AbilityEffect.Damage && chainToNextTarget)" in read(ROOT / "ApplySummoningSystem.py"), "Damage chain dispatch is missing")
+require("if(chainToNextTarget && (effect==AbilityEffect.Damage || effect==AbilityEffect.Stun || effect==AbilityEffect.Freeze || effect==AbilityEffect.ApplyBurn))" in read(ROOT / "ApplySummoningSystem.py"), "Damage/status chain dispatch is missing")
+require("SpawnImpact(visuals[target].transform.position,new Color(.3f,1f,.48f))" in read(ROOT / "ApplySummoningSystem.py"), "Heal impact feedback is missing")
+require("ApplyPlayerControl(chained,false,duration)" in read(ROOT / "ApplySummoningSystem.py"), "Chained stun is missing")
 
 require("AbilityRuntimeState is the sole cooldown counter" in read(ROOT / "Abilities/README.md"), "Ability cooldown ownership is undocumented")
 require("ApplyAbilitySystem.py" in art, "Ability installer is not called by final art/orchestration step")
