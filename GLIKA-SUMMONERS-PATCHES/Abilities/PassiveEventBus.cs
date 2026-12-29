@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Glika.Summoners
@@ -47,16 +48,34 @@ namespace Glika.Summoners
             public PassiveRuntimeState State;
         }
 
+        private sealed class RegistrationKey : IEquatable<RegistrationKey>
+        {
+            private readonly object owner;
+            private readonly string passiveId;
+            public RegistrationKey(object owner, string passiveId) { this.owner = owner; this.passiveId = passiveId; }
+            public bool Equals(RegistrationKey other)
+            {
+                return other != null && ReferenceEquals(owner, other.owner) &&
+                    string.Equals(passiveId, other.passiveId, StringComparison.Ordinal);
+            }
+            public override bool Equals(object obj) { return Equals(obj as RegistrationKey); }
+            public override int GetHashCode()
+            {
+                unchecked { return (RuntimeHelpers.GetHashCode(owner) * 397) ^ StringComparer.Ordinal.GetHashCode(passiveId); }
+            }
+        }
+
         private readonly List<Registration> registrations = new List<Registration>();
-        private readonly HashSet<string> registrationKeys = new HashSet<string>();
+        private readonly HashSet<RegistrationKey> registrationKeys = new HashSet<RegistrationKey>();
 
         public void Register(object owner, PassiveDefinition definition, PassiveRuntimeState state)
         {
             string error = null;
-            if (owner == null || definition == null || state == null ||
-                definition == null || !definition.IsValid(out error))
+            if (owner == null || definition == null || state == null || !definition.IsValid(out error))
                 throw new ArgumentException(error ?? "Invalid passive registration.");
-            string key = owner.GetHashCode() + ":" + definition.Id;
+            if (!string.Equals(state.PassiveId, definition.Id, StringComparison.Ordinal))
+                throw new ArgumentException("Passive runtime state does not match " + definition.Id + ".");
+            var key = new RegistrationKey(owner, definition.Id);
             if (!registrationKeys.Add(key)) return;
             registrations.Add(new Registration { Owner = owner, Definition = definition, State = state });
         }
