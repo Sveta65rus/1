@@ -117,6 +117,11 @@ for marker in (
 require("if(chainToNextTarget && (effect==AbilityEffect.Damage || effect==AbilityEffect.Stun || effect==AbilityEffect.Freeze || effect==AbilityEffect.ApplyBurn))" in read(ROOT / "ApplySummoningSystem.py"), "Damage/status chain dispatch is missing")
 require("SpawnImpact(visuals[target].transform.position,new Color(.3f,1f,.48f))" in read(ROOT / "ApplySummoningSystem.py"), "Heal impact feedback is missing")
 require("ApplyPlayerControl(chained,false,duration)" in read(ROOT / "ApplySummoningSystem.py"), "Chained stun is missing")
+campaign_patch = read(ROOT / "ApplySummoningSystem.py")
+require('creature_whitelist_check = "!validCreatures.Contains(entry.CreatureId)"' in campaign_patch, "Campaign save normalization patch is missing")
+require('campaign = campaign.replace(creature_whitelist_check, "!IsKnownCreature(entry.CreatureId)")' in campaign_patch, "Campaign save normalization does not validate dynamic creature IDs")
+require('campaign.count(creature_whitelist_check) != 3' in campaign_patch, "Campaign save normalization does not guard the expected three ID filters")
+
 
 require("AbilityRuntimeState is the sole cooldown counter" in read(ROOT / "Abilities/README.md"), "Ability cooldown ownership is undocumented")
 require("ApplyAbilitySystem.py" in art, "Ability installer is not called by final art/orchestration step")
