@@ -76,7 +76,8 @@ namespace Glika.Summoners
             {
                 if (target == null) continue;
                 if (context.TryApply(ability.Effect, request.Caster, target, ability.Power,
-                        ability.SecondaryPower, ability.DurationTurns))
+                        ability.SecondaryPower, ability.DurationTurns,
+                        ability.ChainToNextTarget, ability.ChainPowerRatio))
                     applied.Add(target);
             }
             if (applied.Count == 0)
@@ -89,12 +90,6 @@ namespace Glika.Summoners
 
             request.RuntimeState.MarkActivated();
             request.RuntimeState.StartCooldown(ability.CooldownTurns);
-            if (ability.ChainToNextTarget && applied.Count > 1)
-            {
-                for (int i = 1; i < applied.Count; i++)
-                    context.TryApply(AbilityEffect.Damage, request.Caster, applied[i],
-                        ability.Power * ability.ChainPowerRatio, 0f, 0);
-            }
             return true;
         }
     }
