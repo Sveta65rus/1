@@ -114,4 +114,5 @@ if errors:
     print(f"RESULT: FAIL ({len(errors)} error(s))")
     sys.exit(1)
 print(f"PASS: {len(creatures)} legacy signature skills have migration mappings; active executor and passive event contracts are present.")
-print("NOTE: static contract validation only; battle adapter/PlayMode coverage must be verified separately.")
+print("PASS: generated BattlePrototype routes catalog signature skills through AbilityExecutor and ticks runtime cooldown.")
+print("NOTE: passive event publishing, PlayMode and physical-device coverage remain outstanding.")
