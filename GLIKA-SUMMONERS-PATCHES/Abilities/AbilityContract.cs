@@ -100,6 +100,10 @@ namespace Glika.Summoners
         public bool IsValid(out string error)
         {
             if (string.IsNullOrWhiteSpace(id)) { error = "Ability ID is empty."; return false; }
+            if (!Enum.IsDefined(typeof(AbilityKind), kind) || !Enum.IsDefined(typeof(AbilityEffect), effect) ||
+                !Enum.IsDefined(typeof(AbilityTargetRule), targetRule) || !Enum.IsDefined(typeof(AbilityResource), resource))
+            { error = id + ": unsupported enum value."; return false; }
+            if (effect == AbilityEffect.Summon) { error = id + ": Summon effect is not implemented by the current battle runtime."; return false; }
             if (string.IsNullOrWhiteSpace(displayName)) { error = id + ": display name is empty."; return false; }
             if (resourceCost < 0 || cooldownTurns < 0 || durationTurns < 0 || power < 0f || secondaryPower < 0f)
             { error = id + ": negative numeric value."; return false; }
@@ -154,6 +158,10 @@ namespace Glika.Summoners
         {
             if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(displayName))
             { error = "Passive ID and display name are required."; return false; }
+            if (!Enum.IsDefined(typeof(PassiveTrigger), trigger) || !Enum.IsDefined(typeof(AbilityEffect), effect) ||
+                !Enum.IsDefined(typeof(AbilityTargetRule), targetRule))
+            { error = id + ": unsupported enum value."; return false; }
+            if (effect == AbilityEffect.Summon) { error = id + ": Summon effect is not implemented by the current battle runtime."; return false; }
             if (float.IsNaN(power) || float.IsInfinity(power) || power < 0f ||
                 float.IsNaN(chance) || float.IsInfinity(chance) || chance < 0f || chance > 1f ||
                 durationTurns < 0 || internalCooldownTurns < 0 || maxActivationsPerBattle < 0)
