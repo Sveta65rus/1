@@ -377,7 +377,8 @@ battle = once(
 damage_hook = (
     "            PublishPassiveEvent(PassiveTrigger.AfterAttack,source,target,hpDamage);\n"
     "            PublishPassiveEvent(PassiveTrigger.AfterDamage,source,target,hpDamage);\n"
-    "            if(wasAlive && !target.Alive) PublishPassiveEvent(target.IsAlly?PassiveTrigger.AllyDeath:PassiveTrigger.EnemyDeath,source,target,hpDamage);"
+    "            if(wasAlive && !target.Alive) PublishPassiveEvent(target.IsAlly?PassiveTrigger.AllyDeath:PassiveTrigger.EnemyDeath,source,target,hpDamage);\n"
+    "            if(sourceWasAlive && !source.Alive) PublishPassiveEvent(source.IsAlly?PassiveTrigger.AllyDeath:PassiveTrigger.EnemyDeath,target,source,hpDamage);"
 )
 localized_log = "            WriteLog(source.Name+\" \"+verb+\" \"+target.Name+\": \"+hpDamage+\" урона\"+(absorbed>0?\" (щит поглотил \"+absorbed+\").\":\".\")+affinity);"
 legacy_log = "            WriteLog(source.Name+\" \"+action+\" \"+target.Name+\" for \"+hpDamage+\" damage\"+(absorbed>0?\" (\"+absorbed+\" shield absorbed).\":\".\" )+affinity);"
