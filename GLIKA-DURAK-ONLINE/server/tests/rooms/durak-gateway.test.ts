@@ -57,7 +57,7 @@ function makeCoordinator() {
   return { coordinator: coordinator as unknown as DurakRoomCoordinator, calls };
 }
 
-async function startGateway() {
+async function startGateway(guestSessionSecret?: string) {
   const { coordinator, calls } = makeCoordinator();
   const gateway = createDurakGateway({
     coordinator,
@@ -67,6 +67,7 @@ async function startGateway() {
     getRoomPolicy: async (roomId) => roomId === "room-1" ? policy : null,
     verifyPassword: () => false,
     allowedOrigins: ["https://game.glika.example"],
+    ...(guestSessionSecret ? { guestSessionSecret } : {}),
   });
   gateway.server.listen(0, "127.0.0.1");
   await once(gateway.server, "listening");
@@ -133,6 +134,43 @@ describe("Durak WebSocket gateway", () => {
     expect(entry.calls.some((call) => call.method === "submitAction" && call.args[0] === "user-1")).toBe(true);
     socket.close();
     await once(socket, "close");
+  });
+
+  it("issues rate-limited guest sessions and accepts their signed WebSocket identity", async () => {
+    const secret = "test-guest-secret-that-is-long-enough-32";
+    const entry = await startGateway(secret);
+    gateways.push(entry);
+    const address = entry.gateway.server.address();
+    if (!address || typeof address === "string") throw new Error("Missing test server address");
+    const issued = await fetch(`http://127.0.0.1:${address.port}/auth/guest`, {
+      method: "POST",
+      headers: { origin: "https://game.glika.example" },
+    });
+    expect(issued.status).toBe(201);
+    const session = await issued.json() as { token: string; userId: string; expiresAt: number };
+    expect(session.userId).toMatch(/^guest_[0-9a-f-]{36}$/i);
+    const socket = new WebSocket(`${entry.url}?token=${encodeURIComponent(session.token)}`, {
+      origin: "https://game.glika.example",
+    });
+    await once(socket, "open");
+    socket.send(JSON.stringify({ type: "join", roomId: "room-1" }));
+    const joined = await nextJson(socket);
+    expect(joined.type).toBe("room.joined");
+    expect((joined.view as PlayerView).you.id).toBe(session.userId);
+    socket.close();
+    await once(socket, "close");
+  });
+
+  it("rejects guest session issuance from an unapproved origin", async () => {
+    const entry = await startGateway("test-guest-secret-that-is-long-enough-32");
+    gateways.push(entry);
+    const address = entry.gateway.server.address();
+    if (!address || typeof address === "string") throw new Error("Missing test server address");
+    const response = await fetch(`http://127.0.0.1:${address.port}/auth/guest`, {
+      method: "POST",
+      headers: { origin: "https://attacker.example" },
+    });
+    expect(response.status).toBe(403);
   });
 
   it("rejects a WebSocket handshake without a valid authenticated session", async () => {
