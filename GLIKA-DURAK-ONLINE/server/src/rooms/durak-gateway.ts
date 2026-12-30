@@ -1,0 +1,360 @@
+import { createServer, type IncomingMessage, type Server } from "node:http";
+import { randomUUID } from "node:crypto";
+import { WebSocket, WebSocketServer } from "ws";
+import type { GameAction, GameEvent } from "../game/engine/state.js";
+import {
+  canJoinRoom,
+  type PasswordVerifier,
+  type RoomAccessPolicy,
+  type VpnEntitlement,
+} from "./access.js";
+import type { DurakRoomCoordinator } from "./durak-room-coordinator.js";
+
+export interface AuthenticatedDurakPrincipal {
+  /** Stable subject from a verified server-side session or access token. */
+  readonly userId: string;
+  /** Must be verified by the trusted authentication/VPN adapter. */
+  readonly vpnEntitlement?: VpnEntitlement;
+}
+
+export interface DurakGatewayOptions {
+  readonly coordinator: DurakRoomCoordinator;
+  readonly authenticate: (request: IncomingMessage) => Promise<AuthenticatedDurakPrincipal | null>;
+  readonly getRoomPolicy: (roomId: string) => Promise<RoomAccessPolicy | null>;
+  readonly verifyPassword: PasswordVerifier;
+  /** Exact browser origins allowed to open WebSocket connections. */
+  readonly allowedOrigins: readonly string[];
+  readonly now?: () => number;
+  readonly maxMessagesPerWindow?: number;
+  readonly messageWindowMs?: number;
+  readonly createCommandId?: () => string;
+}
+
+interface SocketSession {
+  readonly principal: AuthenticatedDurakPrincipal;
+  readonly rooms: Set<string>;
+  windowStartedAt: number;
+  messagesInWindow: number;
+}
+
+type ClientMessage =
+  | { readonly type: "join"; readonly roomId: string; readonly numericCode?: string }
+  | { readonly type: "action"; readonly roomId: string; readonly commandId: string; readonly expectedVersion: number; readonly action: GameAction }
+  | { readonly type: "ping" };
+
+function send(socket: WebSocket, payload: unknown): void {
+  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
+}
+
+function parseClientMessage(raw: string): ClientMessage | null {
+  let value: unknown;
+  try { value = JSON.parse(raw); } catch { return null; }
+  if (!value || typeof value !== "object") return null;
+  const message = value as Record<string, unknown>;
+  if (message.type === "ping") return { type: "ping" };
+  if (message.type === "join") {
+    if (typeof message.roomId !== "string" || message.roomId.length < 1 || message.roomId.length > 80) return null;
+    if (message.numericCode !== undefined && typeof message.numericCode !== "string") return null;
+    return {
+      type: "join",
+      roomId: message.roomId,
+      ...(typeof message.numericCode === "string" ? { numericCode: message.numericCode } : {}),
+    };
+  }
+  if (message.type === "action") {
+    if (
+      typeof message.roomId !== "string" || message.roomId.length < 1 || message.roomId.length > 80
+      || typeof message.commandId !== "string" || message.commandId.length < 1 || message.commandId.length > 128
+      || !Number.isSafeInteger(message.expectedVersion) || (message.expectedVersion as number) < 0
+      || !isGameAction(message.action)
+    ) return null;
+    return {
+      type: "action",
+      roomId: message.roomId,
+      commandId: message.commandId,
+      expectedVersion: message.expectedVersion as number,
+      action: message.action,
+    };
+  }
+  return null;
+}
+
+function isGameAction(value: unknown): value is GameAction {
+  if (!value || typeof value !== "object") return false;
+  const action = value as Record<string, unknown>;
+  switch (action.type) {
+    case "attack":
+    case "throw-in":
+    case "transfer":
+      return typeof action.cardId === "string" && action.cardId.length > 0 && action.cardId.length <= 80;
+    case "defend":
+      return typeof action.cardId === "string" && action.cardId.length > 0
+        && Number.isSafeInteger(action.pairIndex) && (action.pairIndex as number) >= 0;
+    case "take":
+    case "finish-attack":
+      return Object.keys(action).every((key) => key === "type");
+    default:
+      return false;
+  }
+}
+
+/** Strip private drawn card identities before broadcasting events to a whole room. */
+function publicEvents(events: readonly GameEvent[]): readonly unknown[] {
+  return events.map((event) => event.type === "cards-drawn"
+    ? { type: event.type, playerId: event.playerId, count: event.cards.length }
+    : event);
+}
+
+function writeHttp(response: import("node:http").ServerResponse, status: number, body: unknown): void {
+  response.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+  });
+  response.end(JSON.stringify(body));
+}
+
+/**
+ * Authenticated WebSocket gateway. The host injects its real session/JWT
+ * verifier and room-policy lookup; browser-supplied user IDs are never trusted.
+ * This module intentionally does not invent a GLIKA VPN API or token format.
+ */
+export function createDurakGateway(options: DurakGatewayOptions): {
+  readonly server: Server;
+  readonly webSockets: WebSocketServer;
+  close(): Promise<void>;
+} {
+  if (options.allowedOrigins.length === 0) {
+    throw new Error("At least one explicit WebSocket browser origin must be configured");
+  }
+  const now = options.now ?? Date.now;
+  const createCommandId = options.createCommandId ?? randomUUID;
+  const maxMessages = options.maxMessagesPerWindow ?? 60;
+  const windowMs = options.messageWindowMs ?? 10_000;
+  if (!Number.isSafeInteger(maxMessages) || maxMessages < 1 || !Number.isSafeInteger(windowMs) || windowMs < 1_000) {
+    throw new RangeError("Invalid WebSocket message rate limit");
+  }
+
+  const sessions = new WeakMap<WebSocket, SocketSession>();
+  const roomSockets = new Map<string, Set<WebSocket>>();
+
+  const server = createServer((request, response) => {
+    if (request.method === "GET" && request.url === "/health") {
+      writeHttp(response, 200, { status: "ok", service: "glika-durak" });
+      return;
+    }
+    writeHttp(response, 404, { error: "NOT_FOUND" });
+  });
+  const webSockets = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024, perMessageDeflate: false });
+
+  const removeFromRoom = (socket: WebSocket, roomId: string): void => {
+    const sockets = roomSockets.get(roomId);
+    if (!sockets) return;
+    sockets.delete(socket);
+    if (sockets.size === 0) roomSockets.delete(roomId);
+  };
+
+  const broadcastSnapshots = async (roomId: string, events: readonly GameEvent[] = []): Promise<void> => {
+    const sockets = [...(roomSockets.get(roomId) ?? [])];
+    await Promise.all(sockets.map(async (socket) => {
+      const session = sessions.get(socket);
+      if (!session || socket.readyState !== WebSocket.OPEN) return;
+      try {
+        const snapshot = await options.coordinator.getPlayerSnapshot(roomId, session.principal.userId);
+        if (!snapshot) return;
+        send(socket, {
+          type: "room.state",
+          roomId,
+          version: snapshot.room.version,
+          view: snapshot.view,
+          events: publicEvents(events),
+          deadline: snapshot.deadline ? {
+            playerId: snapshot.deadline.playerId,
+            deadlineAt: snapshot.deadline.deadlineAt,
+          } : null,
+        });
+      } catch {
+        send(socket, { type: "error", code: "ROOM_ACCESS_DENIED" });
+        socket.close(1008, "Room access denied");
+      }
+    }));
+  };
+
+  const handleJoin = async (
+    socket: WebSocket,
+    session: SocketSession,
+    message: Extract<ClientMessage, { type: "join" }>,
+  ): Promise<void> => {
+    const policy = await options.getRoomPolicy(message.roomId);
+    if (!policy) {
+      send(socket, { type: "error", code: "ROOM_NOT_FOUND" });
+      return;
+    }
+    const decision = canJoinRoom(policy, {
+      userId: session.principal.userId,
+      now: now(),
+      ...(message.numericCode ? { numericCode: message.numericCode } : {}),
+      ...(session.principal.vpnEntitlement ? { vpnEntitlement: session.principal.vpnEntitlement } : {}),
+    }, options.verifyPassword);
+    if (!decision.allowed) {
+      send(socket, { type: "error", code: decision.reason });
+      return;
+    }
+
+    const reconnect = await options.coordinator.reconnect(
+      message.roomId,
+      session.principal.userId,
+      createCommandId(),
+    );
+    if (reconnect.status === "version-conflict" || !reconnect.view) {
+      send(socket, { type: "error", code: "ROOM_MEMBERSHIP_REQUIRED" });
+      return;
+    }
+
+    session.rooms.add(message.roomId);
+    const sockets = roomSockets.get(message.roomId) ?? new Set<WebSocket>();
+    sockets.add(socket);
+    roomSockets.set(message.roomId, sockets);
+    send(socket, {
+      type: "room.joined",
+      roomId: message.roomId,
+      version: reconnect.roomVersion,
+      view: reconnect.view,
+      deadline: reconnect.deadline ? {
+        playerId: reconnect.deadline.playerId,
+        deadlineAt: reconnect.deadline.deadlineAt,
+      } : null,
+    });
+    await broadcastSnapshots(message.roomId);
+  };
+
+  const handleAction = async (
+    socket: WebSocket,
+    session: SocketSession,
+    message: Extract<ClientMessage, { type: "action" }>,
+  ): Promise<void> => {
+    if (!session.rooms.has(message.roomId)) {
+      send(socket, { type: "error", code: "JOIN_REQUIRED" });
+      return;
+    }
+    const result = await options.coordinator.submitAction({
+      roomId: message.roomId,
+      playerId: session.principal.userId,
+      commandId: message.commandId,
+      expectedVersion: message.expectedVersion,
+      action: message.action,
+    });
+    if (result.status === "not-found") {
+      send(socket, { type: "error", code: "ROOM_NOT_FOUND" });
+      return;
+    }
+    if (result.status === "version-conflict") {
+      send(socket, {
+        type: "room.conflict",
+        roomId: message.roomId,
+        version: result.roomVersion,
+        view: result.view,
+      });
+      return;
+    }
+    await broadcastSnapshots(message.roomId, result.events);
+  };
+
+  server.on("upgrade", (request, socket, head) => {
+    const url = new URL(request.url ?? "/", "http://localhost");
+    if (url.pathname !== "/ws") {
+      socket.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+    const origin = request.headers.origin;
+    if (origin && !options.allowedOrigins.includes(origin)) {
+      socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+    void options.authenticate(request).then((principal) => {
+      if (!principal?.userId || principal.userId.length > 128) {
+        socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
+        socket.destroy();
+        return;
+      }
+      webSockets.handleUpgrade(request, socket, head, (webSocket) => {
+        webSockets.emit("connection", webSocket, request, principal);
+      });
+    }).catch(() => {
+      socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
+      socket.destroy();
+    });
+  });
+
+  webSockets.on("connection", (socket, request, principal: AuthenticatedDurakPrincipal) => {
+    void request;
+    const session: SocketSession = {
+      principal,
+      rooms: new Set(),
+      windowStartedAt: now(),
+      messagesInWindow: 0,
+    };
+    sessions.set(socket, session);
+
+    socket.on("message", (data, isBinary) => {
+      if (isBinary) {
+        send(socket, { type: "error", code: "TEXT_MESSAGES_ONLY" });
+        socket.close(1003, "Text messages only");
+        return;
+      }
+      const currentTime = now();
+      if (currentTime - session.windowStartedAt >= windowMs) {
+        session.windowStartedAt = currentTime;
+        session.messagesInWindow = 0;
+      }
+      session.messagesInWindow += 1;
+      if (session.messagesInWindow > maxMessages) {
+        send(socket, { type: "error", code: "RATE_LIMITED" });
+        socket.close(1008, "Rate limit exceeded");
+        return;
+      }
+
+      const message = parseClientMessage(data.toString());
+      if (!message) {
+        send(socket, { type: "error", code: "INVALID_MESSAGE" });
+        return;
+      }
+      if (message.type === "ping") {
+        send(socket, { type: "pong", at: currentTime });
+        return;
+      }
+      const task = message.type === "join"
+        ? handleJoin(socket, session, message)
+        : handleAction(socket, session, message);
+      void task.catch(() => send(socket, { type: "error", code: "REQUEST_FAILED" }));
+    });
+
+    socket.on("close", () => {
+      for (const roomId of session.rooms) {
+        removeFromRoom(socket, roomId);
+        if (!roomSockets.has(roomId)) {
+          void options.coordinator.setPlayerConnected(
+            roomId, session.principal.userId, false, createCommandId(),
+          ).catch(() => undefined);
+        }
+      }
+    });
+  });
+
+  return {
+    server,
+    webSockets,
+    close: async () => {
+      for (const socket of webSockets.clients) socket.close(1001, "Server shutting down");
+      await new Promise<void>((resolve, reject) => {
+        webSockets.close((error) => error ? reject(error) : resolve());
+      });
+      await new Promise<void>((resolve, reject) => {
+        if (!server.listening) return resolve();
+        server.close((error) => error ? reject(error) : resolve());
+      });
+    },
+  };
+}
