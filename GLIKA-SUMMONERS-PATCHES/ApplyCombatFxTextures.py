@@ -47,30 +47,47 @@ helper = r'''        private void SpawnTextureFx(Vector3 position, string textur
             if (Camera.main != null)
                 go.transform.rotation = Camera.main.transform.rotation;
             var spriteRenderer = go.AddComponent<SpriteRenderer>();
-            spriteRenderer.sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
-                new Vector2(.5f, .5f), 256f);
+            spriteRenderer.sprite = GetCombatFxSprite(texture);
             var spriteMaterial = Resources.Load<Material>("GLIKA_Sprite");
             if (spriteMaterial != null) spriteRenderer.sharedMaterial = spriteMaterial;
             spriteRenderer.sortingOrder = sortingOrder;
             spriteRenderer.color = new Color(tint.r, tint.g, tint.b, 0f);
             go.transform.localScale = Vector3.one * size;
-            StartCoroutine(AnimateTextureFx(go.transform, spriteRenderer, duration, tint));
+            StartCoroutine(AnimateTextureFx(go.transform, spriteRenderer, duration, tint, size));
         }
 
-        private IEnumerator AnimateTextureFx(Transform fx, SpriteRenderer renderer, float duration, Color tint)
+        private static readonly Dictionary<Texture2D, Sprite> CombatFxSprites = new Dictionary<Texture2D, Sprite>();
+
+        private static Sprite GetCombatFxSprite(Texture2D texture)
+        {
+            if (texture == null) return null;
+            if (CombatFxSprites.TryGetValue(texture, out var cached) && cached != null) return cached;
+            var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
+                new Vector2(.5f, .5f), 256f);
+            CombatFxSprites[texture] = sprite;
+            return sprite;
+        }
+
+        private IEnumerator AnimateTextureFx(Transform fx, SpriteRenderer renderer, float duration, Color tint, float baseSize)
         {
             float elapsed = 0f;
-            while (elapsed < duration && fx != null && renderer != null)
+            float safeDuration = Mathf.Max(.08f, duration);
+            float rotation = UnityEngine.Random.Range(-85f, 85f);
+            while (elapsed < safeDuration && fx != null && renderer != null)
             {
-                elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / duration);
-                float fadeIn = Mathf.Clamp01(t * 7f);
-                float fadeOut = 1f - t;
-                renderer.color = new Color(tint.r, tint.g, tint.b, Mathf.Min(fadeIn, fadeOut));
-                float pulse = 1f + Mathf.Sin(t * Mathf.PI) * .22f;
-                fx.localScale = Vector3.one * pulse;
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / safeDuration);
+                float fadeIn = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / .16f));
+                float fadeOut = 1f - Mathf.SmoothStep(.58f, 1f, t);
+                float alpha = Mathf.Clamp01(fadeIn * fadeOut);
+                renderer.color = new Color(tint.r, tint.g, tint.b, alpha);
+                float expansion = Mathf.Lerp(.72f, 1.18f, t);
+                float pulse = 1f + Mathf.Sin(t * Mathf.PI * 3f) * .055f;
+                fx.localScale = Vector3.one * (baseSize * expansion * pulse);
+                fx.Rotate(0f, 0f, rotation * Time.unscaledDeltaTime, Space.Self);
                 yield return null;
             }
+            if (renderer != null) renderer.color = new Color(tint.r, tint.g, tint.b, 0f);
             if (fx != null) Destroy(fx.gameObject);
         }
 
