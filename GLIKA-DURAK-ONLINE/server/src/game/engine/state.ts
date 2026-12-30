@@ -153,6 +153,7 @@ export function applyAction(state: GameState, actorId: string, action: GameActio
 
   if (action.type === "throw-in") {
     if (state.phase !== "defense") throw new Error("Throw-ins are only allowed during defense");
+    if (actorId === state.defenderId) throw new Error("The defender cannot add attack cards");
     if (actorId !== state.attackerId && !state.rules.allowOtherPlayersThrowIn) {
       throw new Error("This room allows throw-ins from the attacker only");
     }
