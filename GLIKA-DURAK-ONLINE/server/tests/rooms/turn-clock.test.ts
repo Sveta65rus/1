@@ -69,6 +69,23 @@ describe("TurnClock", () => {
     clock.stop();
   });
 
+  it("reclaims a timeout lease left behind by a crashed process", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(5_000);
+    const repository = new MemoryDeadlineRepository();
+    await repository.save(makeDeadline({ leaseUntil: 6_000 }));
+    const handler = vi.fn(async () => undefined);
+    const clock = new TurnClock(repository, handler, Date.now);
+
+    await clock.restore();
+    await vi.advanceTimersByTimeAsync(999);
+    expect(handler).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(repository.pending.size).toBe(0);
+    clock.stop();
+  });
+
   it("does not let a stale cancellation remove a newer deadline", async () => {
     const repository = new MemoryDeadlineRepository();
     const clock = new TurnClock(repository, async () => undefined);
