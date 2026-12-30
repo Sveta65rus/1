@@ -57,7 +57,11 @@ function makeCoordinator() {
   return { coordinator: coordinator as unknown as DurakRoomCoordinator, calls };
 }
 
-async function startGateway(guestSessionSecret?: string) {
+async function startGateway(guestSessionSecret?: string, lobbyStore?: {
+  createRoom: (input: { ownerUserId: string; visibility: "public" | "invite"; capacity: number }) => Promise<unknown>;
+  listPublicRooms: () => Promise<readonly unknown[]>;
+  joinByCode: (userId: string, code: string) => Promise<unknown | null>;
+}) {
   const { coordinator, calls } = makeCoordinator();
   const gateway = createDurakGateway({
     coordinator,
@@ -68,6 +72,7 @@ async function startGateway(guestSessionSecret?: string) {
     verifyPassword: () => false,
     allowedOrigins: ["https://game.glika.example"],
     ...(guestSessionSecret ? { guestSessionSecret } : {}),
+    ...(lobbyStore ? { lobbyStore: lobbyStore as never } : {}),
   });
   gateway.server.listen(0, "127.0.0.1");
   await once(gateway.server, "listening");
@@ -187,6 +192,64 @@ describe("Durak WebSocket gateway", () => {
       headers: { origin: "https://attacker.example" },
     });
     expect(response.status).toBe(403);
+  });
+
+  it("serves authenticated lobby create/list/join endpoints without trusting client user IDs", async () => {
+    const calls: unknown[] = [];
+    const lobbyStore = {
+      createRoom: vi.fn(async (input: { ownerUserId: string; visibility: "public" | "invite"; capacity: number }) => {
+        calls.push(input);
+        return {
+          roomId: "room-created", joinCode: "ABC234", ownerUserId: input.ownerUserId,
+          visibility: input.visibility, capacity: input.capacity, playerCount: 1,
+          status: "waiting", createdAt: 1, expiresAt: 999_999,
+        };
+      }),
+      listPublicRooms: vi.fn(async () => [{
+        roomId: "room-listed", joinCode: "DEF567", ownerUserId: "hidden-owner",
+        visibility: "public", capacity: 4, playerCount: 1, status: "waiting",
+        createdAt: 1, expiresAt: 999_999,
+      }]),
+      joinByCode: vi.fn(async (userId: string, code: string) => {
+        calls.push({ userId, code });
+        return {
+          roomId: "room-listed", joinCode: code, ownerUserId: "hidden-owner",
+          visibility: "public", capacity: 4, playerCount: 2, status: "waiting",
+          createdAt: 1, expiresAt: 999_999,
+        };
+      }),
+    };
+    const entry = await startGateway(undefined, lobbyStore);
+    gateways.push(entry);
+    const address = entry.gateway.server.address();
+    if (!address || typeof address === "string") throw new Error("Missing test server address");
+    const base = `http://127.0.0.1:${address.port}`;
+    const headers = { origin: "https://game.glika.example", authorization: "Bearer valid", "content-type": "application/json" };
+
+    const created = await fetch(`${base}/lobby/rooms`, {
+      method: "POST", headers,
+      body: JSON.stringify({ visibility: "public", capacity: 4, ownerUserId: "spoofed-user" }),
+    });
+    expect(created.status).toBe(201);
+    expect(calls[0]).toEqual({ ownerUserId: "user-1", visibility: "public", capacity: 4 });
+    expect(await created.json()).toMatchObject({ room: { roomId: "room-created" } });
+
+    const listed = await fetch(`${base}/lobby/rooms`, { headers: { origin: headers.origin } });
+    expect(listed.status).toBe(200);
+    const listBody = await listed.json() as { rooms: Array<Record<string, unknown>> };
+    expect(listBody.rooms[0]).not.toHaveProperty("ownerUserId");
+
+    const joined = await fetch(`${base}/lobby/join`, {
+      method: "POST", headers, body: JSON.stringify({ joinCode: "DEF567" }),
+    });
+    expect(joined.status).toBe(200);
+    expect(calls[1]).toEqual({ userId: "user-1", code: "DEF567" });
+
+    const unauthorized = await fetch(`${base}/lobby/rooms`, {
+      method: "POST", headers: { origin: headers.origin, "content-type": "application/json" },
+      body: JSON.stringify({ visibility: "public", capacity: 2 }),
+    });
+    expect(unauthorized.status).toBe(401);
   });
 
   it("rejects a WebSocket handshake without a valid authenticated session", async () => {
