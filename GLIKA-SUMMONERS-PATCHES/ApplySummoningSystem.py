@@ -1532,6 +1532,16 @@ namespace Glika.Summoners
     }
 }
 '''
+# Protect an unreadable collection save from being replaced by an empty collection.
+collection_source = collection_source.replace("        private static CollectionSaveData data;", "        private static CollectionSaveData data;\\n        private static bool saveBlocked;", 1)
+collection_source = collection_source.replace("            CollectionSaveData loaded = Read(path) ?? Read(path + \".bak\");", "            CollectionSaveData loaded = Read(path);\\n            bool restoredFromBackup = false;\\n            if (loaded == null) { loaded = Read(path + \".bak\"); restoredFromBackup = loaded != null; }", 1)
+old_invalid_load = "            if (loaded == null || (loaded.SaveVersion != 1 && loaded.SaveVersion != 2)) { EnsureSquadSize(); ImportLegacyCampaignCollection(); return; }"
+new_invalid_load = "            if (loaded == null || (loaded.SaveVersion != 1 && loaded.SaveVersion != 2)) {\\n                data = new CollectionSaveData();\\n                EnsureSquadSize();\\n                if (File.Exists(path) || File.Exists(path + \".bak\")) { saveBlocked = true; Debug.LogError(\"GLIKA collection save and backup are unreadable or unsupported. Existing files were preserved; no empty collection will be written.\"); return; }\\n                ImportLegacyCampaignCollection(); return;\\n            }"
+if old_invalid_load not in collection_source: raise SystemExit("Collection save recovery patch point missing")
+collection_source = collection_source.replace(old_invalid_load, new_invalid_load, 1)
+collection_source = collection_source.replace("            data = loaded;\\n            data.SaveVersion = 2;", "            data = loaded;\\n            if (restoredFromBackup) { try { File.Copy(path + \".bak\", path, true); } catch (Exception e) { Debug.LogWarning(\"GLIKA collection backup recovered in memory but primary save could not be restored: \" + e.Message); } }\\n            data.SaveVersion = 2;", 1)
+collection_source = collection_source.replace("        private static bool Save()\\n        {\\n            try", "        private static bool Save()\\n        {\\n            if (saveBlocked) { Debug.LogError(\"GLIKA collection save is unreadable; writes are blocked to protect existing data.\"); return false; }\\n            try", 1)
+collection_source = collection_source.replace("            try { return File.Exists(path) ? JsonUtility.FromJson<CollectionSaveData>(File.ReadAllText(path)) : null; }", "            try { if (!File.Exists(path)) return null; string json = File.ReadAllText(path); if (string.IsNullOrWhiteSpace(json) || !json.TrimStart().StartsWith(\"{\", StringComparison.Ordinal) || json.IndexOf(\\"\\\"SaveVersion\\\"\\", StringComparison.Ordinal) < 0) return null; return JsonUtility.FromJson<CollectionSaveData>(json); }", 1)
 collection_target = RUNTIME_DIR / "CollectionRosterService.cs"
 collection_target.write_text(collection_source, encoding="utf-8")
 
