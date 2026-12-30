@@ -157,13 +157,22 @@ export function createDurakGateway(options: DurakGatewayOptions): {
       }
       const address = request.socket.remoteAddress ?? "unknown";
       const currentTime = now();
+      // Expire old buckets before allocating a new one. Keep the map bounded:
+      // do not insert an entry and then leave the map permanently over capacity.
+      for (const [key, bucket] of guestIssueWindows) {
+        if (currentTime - bucket.startedAt >= 60_000) guestIssueWindows.delete(key);
+      }
       let window = guestIssueWindows.get(address);
-      if (!window || currentTime - window.startedAt >= 60_000) {
+      if (!window) {
+        if (guestIssueWindows.size >= 4096) {
+          writeHttp(response, 429, { error: "RATE_LIMITED" });
+          return;
+        }
         window = { startedAt: currentTime, count: 0 };
         guestIssueWindows.set(address, window);
       }
       window.count += 1;
-      if (window.count > 10 || guestIssueWindows.size > 4096) {
+      if (window.count > 10) {
         writeHttp(response, 429, { error: "RATE_LIMITED" });
         return;
       }
