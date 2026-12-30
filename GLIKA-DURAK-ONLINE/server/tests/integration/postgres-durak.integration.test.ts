@@ -58,7 +58,11 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
   }, 30_000);
 
   afterAll(async () => {
-    for (const id of lobbyRoomIds) await pool.query("DELETE FROM durak_lobby_rooms WHERE room_id = $1", [id]);
+    for (const id of lobbyRoomIds) {
+      await pool.query("DELETE FROM durak_turn_deadlines WHERE room_id = $1", [id]);
+      await pool.query("DELETE FROM durak_rooms WHERE room_id = $1", [id]);
+      await pool.query("DELETE FROM durak_lobby_rooms WHERE room_id = $1", [id]);
+    }
     for (const id of roomIds) {
       await pool.query("DELETE FROM durak_turn_deadlines WHERE room_id = $1", [id]);
       await pool.query("DELETE FROM durak_rooms WHERE room_id = $1", [id]);
