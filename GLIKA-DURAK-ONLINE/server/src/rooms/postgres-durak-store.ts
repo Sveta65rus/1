@@ -97,16 +97,37 @@ function mapDeadline(row: DeadlineRow): TurnDeadline {
 export class PostgresDurakStore implements TurnDeadlineRepository {
   constructor(private readonly pool: PgPool) {}
 
-  async createRoom(roomId: string, state: GameState): Promise<DurableRoom> {
-    const result = await this.pool.query<RoomRow>(
-      `INSERT INTO durak_rooms (room_id, version, state, status)
-       VALUES ($1, 0, $2::jsonb, $3)
-       RETURNING room_id, version, state, updated_at`,
-      [roomId, JSON.stringify(state), state.phase === "finished" ? "finished" : "active"],
-    );
-    const row = result.rows[0];
-    if (!row) throw new Error("Room insert returned no row");
-    return mapRoom(row);
+  async createRoom(roomId: string, state: GameState, deadline: TurnDeadline | null = null): Promise<DurableRoom> {
+    if (deadline && (deadline.roomId !== roomId || deadline.stateVersion !== 0)) {
+      throw new Error("Initial deadline must match room ID and version 0");
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await client.query<RoomRow>(
+        `INSERT INTO durak_rooms (room_id, version, state, status)
+         VALUES ($1, 0, $2::jsonb, $3)
+         RETURNING room_id, version, state, updated_at`,
+        [roomId, JSON.stringify(state), state.phase === "finished" ? "finished" : "active"],
+      );
+      const row = result.rows[0];
+      if (!row) throw new Error("Room insert returned no row");
+      if (deadline) {
+        await client.query(
+          `INSERT INTO durak_turn_deadlines
+             (room_id, player_id, state_version, timeout_id, deadline_at, claimed_until)
+           VALUES ($1, $2, $3, $4, to_timestamp($5 / 1000.0), NULL)`,
+          [deadline.roomId, deadline.playerId, deadline.stateVersion, deadline.timeoutId, deadline.deadlineAt],
+        );
+      }
+      await client.query("COMMIT");
+      return mapRoom(row);
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async loadRoom(roomId: string): Promise<DurableRoom | null> {
@@ -246,6 +267,16 @@ export class PostgresDurakStore implements TurnDeadlineRepository {
   }
 
   /** Connection status is durable and versioned, but does not reset a turn deadline. */
+  async getDeadline(roomId: string): Promise<TurnDeadline | null> {
+    const result = await this.pool.query<DeadlineRow>(
+      `SELECT room_id, player_id, state_version, timeout_id,
+              deadline_at, claimed_until
+       FROM durak_turn_deadlines WHERE room_id = $1`,
+      [roomId],
+    );
+    return result.rows[0] ? mapDeadline(result.rows[0]) : null;
+  }
+
   async setPlayerConnected(
     roomId: string,
     playerId: string,
@@ -257,6 +288,7 @@ export class PostgresDurakStore implements TurnDeadlineRepository {
     if (!room.state.players.some((player) => player.id === playerId)) {
       throw new Error("Player is not a member of this room");
     }
+    const currentDeadline = await this.getDeadline(roomId);
     const nextState: GameState = {
       ...room.state,
       players: room.state.players.map((player) => player.id === playerId
@@ -269,6 +301,9 @@ export class PostgresDurakStore implements TurnDeadlineRepository {
       expectedVersion: room.version,
       nextState,
       events: [],
+      deadline: currentDeadline
+        ? { ...currentDeadline, stateVersion: room.version + 1, leaseUntil: null }
+        : null,
     });
   }
 
