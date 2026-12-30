@@ -239,7 +239,8 @@ export function createDurakGateway(options: DurakGatewayOptions): {
       if (!options.lobbyStore) {
         respond(503, { error: "LOBBY_UNAVAILABLE" });
         return;
-      }      const address = request.socket.remoteAddress ?? "unknown";
+      }
+      const address = request.socket.remoteAddress ?? "unknown";
       const currentTime = now();
       for (const [key, bucket] of lobbyApiWindows) {
         if (currentTime - bucket.startedAt >= 60_000) lobbyApiWindows.delete(key);
@@ -364,13 +365,8 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         response.end();
         return;
       }
-      const respond = (status: number, body: unknown) => respond( status, body, origin);
+      const respond = (status: number, body: unknown) => writeHttp(response, status, body, origin);
       request.resume();
-      const origin = request.headers.origin;
-      if (!origin || !options.allowedOrigins.includes(origin)) {
-        respond( 403, { error: "ORIGIN_NOT_ALLOWED" });
-        return;
-      }
       const address = request.socket.remoteAddress ?? "unknown";
       const currentTime = now();
       // Expire old buckets before allocating a new one. Keep the map bounded:
