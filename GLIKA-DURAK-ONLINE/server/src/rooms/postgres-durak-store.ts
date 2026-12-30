@@ -310,7 +310,10 @@ export class PostgresDurakStore implements TurnDeadlineRepository {
          state_version = EXCLUDED.state_version,
          timeout_id = EXCLUDED.timeout_id,
          deadline_at = EXCLUDED.deadline_at,
-         claimed_until = NULL
+         claimed_until = CASE
+           WHEN EXCLUDED.state_version > durak_turn_deadlines.state_version THEN NULL
+           ELSE durak_turn_deadlines.claimed_until
+         END
        WHERE EXCLUDED.state_version > durak_turn_deadlines.state_version
           OR (EXCLUDED.state_version = durak_turn_deadlines.state_version
               AND EXCLUDED.timeout_id = durak_turn_deadlines.timeout_id)`,
