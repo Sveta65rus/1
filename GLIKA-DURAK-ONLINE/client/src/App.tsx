@@ -4,8 +4,6 @@ type Suit = "♠" | "♥" | "♦" | "♣";
 type Card = { id: string; rank: string; suit: Suit; red: boolean };
 type Mode = "throw-in" | "transfer";
 
-const suits: Suit[] = ["♠", "♥", "♦", "♣"];
-const ranks = ["6", "7", "8", "9", "10", "В", "Д", "К", "Т"];
 const makeCard = (rank: string, suit: Suit, id: string): Card => ({
   id, rank, suit, red: suit === "♥" || suit === "♦",
 });
