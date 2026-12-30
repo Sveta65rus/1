@@ -8,6 +8,7 @@ const wsBase = `ws://127.0.0.1:${port}/ws`;
 const child = spawn("npm", ["run", "dev:local"], {
   env: { ...process.env, DURAK_PORT: String(port) },
   stdio: ["ignore", "pipe", "pipe"],
+  detached: process.platform !== "win32",
 });
 let output = "";
 child.stdout.on("data", (chunk) => { output += chunk.toString(); });
@@ -107,5 +108,28 @@ try {
 } finally {
   player1?.socket.close();
   player2?.socket.close();
-  child.kill("SIGTERM");
+
+  const signalProcessTree = (signal) => {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    try {
+      if (process.platform === "win32") child.kill(signal);
+      else process.kill(-child.pid, signal);
+    } catch (error) {
+      if (error.code !== "ESRCH") throw error;
+    }
+  };
+
+  const exited = new Promise((resolve) => {
+    if (child.exitCode !== null || child.signalCode !== null) return resolve();
+    child.once("exit", resolve);
+  });
+  signalProcessTree("SIGTERM");
+  const stopped = await Promise.race([
+    exited.then(() => true),
+    delay(5000).then(() => false),
+  ]);
+  if (!stopped) {
+    signalProcessTree("SIGKILL");
+    await Promise.race([exited, delay(1000)]);
+  }
 }
