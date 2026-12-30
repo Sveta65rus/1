@@ -1324,34 +1324,22 @@ campaign = campaign.replace(creature_whitelist_check, "!IsKnownCreature(entry.Cr
 if creature_whitelist_check in campaign:
     raise SystemExit("CampaignProgress still contains starter-only creature filtering")
 
-old_equipment_normalization = """            var equipped = new System.Collections.Generic.List<EquippedItemData>();
-            var usedCreatures = new System.Collections.Generic.HashSet<string>();
-            var usedItems = new System.Collections.Generic.HashSet<string>();
-            foreach (var entry in data.EquippedItems ?? Array.Empty<EquippedItemData>())
-            {
-                if (entry == null || string.IsNullOrEmpty(entry.CreatureId) ||
-                    string.IsNullOrEmpty(entry.ItemId) ||
-                    !IsKnownCreature(entry.CreatureId) || !validItems.Contains(entry.ItemId) ||
-                    usedCreatures.Contains(entry.CreatureId) || usedItems.Contains(entry.ItemId)) continue;
-                usedCreatures.Add(entry.CreatureId);
-                usedItems.Add(entry.ItemId);
-                equipped.Add(entry);
-            }"""
-new_equipment_normalization = """            var equipped = new System.Collections.Generic.List<EquippedItemData>();
-            var usedOwners = new System.Collections.Generic.HashSet<string>();
-            var usedItems = new System.Collections.Generic.HashSet<string>();
-            foreach (var entry in data.EquippedItems ?? Array.Empty<EquippedItemData>())
-            {
-                if (entry == null || string.IsNullOrEmpty(entry.CreatureId) ||
-                    string.IsNullOrEmpty(entry.ItemId) ||
-                    !IsKnownCreature(entry.CreatureId) || !validItems.Contains(entry.ItemId) ||
-                    (!string.IsNullOrEmpty(entry.InstanceId) && entry.InstanceId.Length > 64) ||
-                    !usedOwners.Add(string.IsNullOrEmpty(entry.InstanceId) ? "CREATURE:" + entry.CreatureId : "INSTANCE:" + entry.InstanceId) ||
-                    !usedItems.Add(entry.ItemId)) continue;
-                equipped.Add(entry);
-            }"""
-campaign = replace_once(campaign, old_equipment_normalization, new_equipment_normalization,
-    "instance-aware equipment normalization")
+campaign = replace_once(campaign,
+    "            var usedCreatures = new System.Collections.Generic.HashSet<string>();",
+    "            var usedOwners = new System.Collections.Generic.HashSet<string>();",
+    "equipment owner uniqueness set")
+campaign = replace_once(campaign,
+    "            foreach (var entry in data.EquippedItems ?? Array.Empty<EquippedItemData>())\\n            {",
+    "            foreach (var entry in data.EquippedItems ?? Array.Empty<EquippedItemData>())\\n            {\\n                string ownerKey = string.IsNullOrEmpty(entry == null ? null : entry.InstanceId) ? \\"CREATURE:\\" + (entry == null ? string.Empty : entry.CreatureId) : \\"INSTANCE:\\" + entry.InstanceId;",
+    "equipment owner key")
+campaign = replace_once(campaign,
+    "usedCreatures.Contains(entry.CreatureId) || usedItems.Contains(entry.ItemId)",
+    "usedOwners.Contains(ownerKey) || usedItems.Contains(entry.ItemId)",
+    "equipment owner uniqueness check")
+campaign = replace_once(campaign,
+    "                usedCreatures.Add(entry.CreatureId);",
+    "                usedOwners.Add(ownerKey);",
+    "record equipment owner")
 
 # Refuse to overwrite an unreadable campaign save with a fresh empty state.
 campaign = replace_once(campaign,
