@@ -6,7 +6,7 @@ const card = (id: string, suit: Card["suit"], rank: Card["rank"]): Card => ({ id
 const deal: InitialDeal = {
   players: [
     { playerId: "a", hand: [card("a6", "hearts", 6), card("a7", "clubs", 7)] },
-    { playerId: "b", hand: [card("b7", "hearts", 7), card("b8", "spades", 8)] },
+    { playerId: "b", hand: [card("b7", "hearts", 7), card("b8", "clubs", 8)] },
     { playerId: "c", hand: [card("c6", "diamonds", 6)] },
   ],
   drawPile: [card("draw", "clubs", 10)],
