@@ -169,6 +169,42 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
     });
   });
 
+  it("recovers a lobby interrupted after claiming start but before game creation", async () => {
+    const owner = "recover-owner-" + randomUUID();
+    const guest = "recover-guest-" + randomUUID();
+    const room = await lobbyStore.createRoom({ ownerUserId: owner, visibility: "public", capacity: 2 });
+    lobbyRoomIds.push(room.roomId);
+    const joined = await lobbyStore.joinByCode(guest, room.joinCode);
+    expect(joined?.playerCount).toBe(2);
+    expect(await lobbyStore.claimStart(room.roomId)).toEqual([owner, guest]);
+
+    // Simulate process death at the dangerous boundary: lobby status is
+    // "starting", but no durable engine room has been inserted yet.
+    expect(await store.loadRoom(room.roomId)).toBeNull();
+
+    const runtime = await createDurakRuntime({
+      databaseUrl: connectionString!,
+      turnTimeoutMs: 60_000,
+      gateway: {
+        authenticate: async () => null,
+        getRoomPolicy: async () => null,
+        verifyPassword: () => false,
+        allowedOrigins: ["https://game.glika.example"],
+      },
+    });
+    try {
+      expect((await store.loadRoom(room.roomId))?.state.players.map((player) => player.id)).toEqual([owner, guest]);
+      expect(await lobbyStore.getRoomMembership(room.roomId, owner)).toBe(true);
+      expect(await lobbyStore.getRoomMembership(room.roomId, guest)).toBe(true);
+      expect(await lobbyStore.getActiveRoomPolicy(room.roomId)).toEqual({
+        visibility: "public", mode: "throw-in", capacity: 2,
+      });
+      expect(await store.getDeadline(room.roomId)).not.toBeNull();
+    } finally {
+      await runtime.close();
+    }
+  });
+
   it("atomically grants a due timeout lease to only one worker", async () => {
     const id = roomId();
     const due: TurnDeadline = { ...deadline(id), deadlineAt: Date.now() - 1_000 };
