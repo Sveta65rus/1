@@ -6,15 +6,20 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:integration": "vitest run tests/integration",
+    "db:migrate": "tsx src/database/migrate-cli.ts"
   },
   "devDependencies": {
     "typescript": "^5.7.3",
     "vitest": "^2.1.8",
     "@types/node": "^22.10.2",
-    "@types/ws": "^8.5.13"
+    "@types/ws": "^8.5.13",
+    "@types/pg": "^8.11.10",
+    "tsx": "^4.19.2"
   },
   "dependencies": {
-    "ws": "^8.18.3"
+    "ws": "^8.18.3",
+    "pg": "^8.13.1"
   }
 }
