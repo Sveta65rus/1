@@ -380,24 +380,39 @@ namespace Glika.Summoners
 
         private static void ImportLegacyCampaignCollection()
         {
-            if (data.LegacyCampaignImported) return;
-            data.LegacyCampaignImported = true;
-            try
+            if (!data.LegacyCampaignImported)
             {
-                data.StarterRewardClaimed = data.StarterRewardClaimed || CampaignProgress.Current.StarterRareRewardClaimed;
-                foreach (string creatureId in CampaignProgress.GetOwnedCreatureIds())
+                string previous = JsonUtility.ToJson(data);
+                data.LegacyCampaignImported = true;
+                try
                 {
-                    if (string.IsNullOrEmpty(creatureId) || data.Creatures.Any(x => x.CreatureId == creatureId)) continue;
-                    string rarity = SummonService.GetCreatureRarity(creatureId);
-                    if (!IsValidRarity(rarity)) continue;
-                    var list = new List<CollectionCreatureInstance>(data.Creatures);
-                    list.Add(new CollectionCreatureInstance { InstanceId = Guid.NewGuid().ToString("N"), CreatureId = creatureId,
-                        Rarity = rarity, AcquiredUtcTicks = DateTime.UtcNow.Ticks, IsNew = false });
-                    data.Creatures = list.ToArray();
+                    data.StarterRewardClaimed = data.StarterRewardClaimed || CampaignProgress.Current.StarterRareRewardClaimed;
+                    foreach (string creatureId in CampaignProgress.GetOwnedCreatureIds())
+                    {
+                        if (string.IsNullOrEmpty(creatureId) || data.Creatures.Any(x => x.CreatureId == creatureId)) continue;
+                        string rarity = SummonService.GetCreatureRarity(creatureId);
+                        if (!IsValidRarity(rarity)) continue;
+                        var list = new List<CollectionCreatureInstance>(data.Creatures);
+                        list.Add(new CollectionCreatureInstance { InstanceId = Guid.NewGuid().ToString("N"), CreatureId = creatureId,
+                            Rarity = rarity, AcquiredUtcTicks = DateTime.UtcNow.Ticks, IsNew = false });
+                        data.Creatures = list.ToArray();
+                    }
+                }
+                catch (Exception e) { Debug.LogWarning("GLIKA legacy collection import failed: " + e.Message); }
+                if (!Save())
+                {
+                    data = JsonUtility.FromJson<CollectionSaveData>(previous) ?? new CollectionSaveData();
+                    return;
                 }
             }
-            catch (Exception e) { Debug.LogWarning("GLIKA legacy collection import failed: " + e.Message); }
-            Save();
+
+            // Map old CreatureId-bound gear to one stable owned copy. Sorting by acquisition
+            // time makes the migration deterministic; duplicates retain independent empty slots.
+            var ordered = data.Creatures.Where(x => x != null)
+                .OrderBy(x => x.AcquiredUtcTicks).ThenBy(x => x.InstanceId, StringComparer.Ordinal).ToArray();
+            CampaignProgress.MigrateLegacyEquipmentToInstances(
+                ordered.Select(x => x.CreatureId).ToArray(),
+                ordered.Select(x => x.InstanceId).ToArray());
         }
 
         private static CollectionSaveData Read(string path)
