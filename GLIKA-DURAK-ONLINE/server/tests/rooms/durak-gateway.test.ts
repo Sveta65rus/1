@@ -68,7 +68,7 @@ async function startGateway(guestSessionSecret?: string, lobbyStore?: {
     coordinator,
     authenticate: async (request) => request.headers.authorization === "Bearer valid"
       ? { userId: "user-1" }
-      : null,
+      : request.headers.authorization === "Bearer outsider" ? { userId: "outsider" } : null,
     getRoomPolicy: async (roomId) => roomId === "room-1" ? policy : null,
     verifyPassword: () => false,
     allowedOrigins: ["https://game.glika.example"],
@@ -294,11 +294,12 @@ describe("Durak WebSocket gateway", () => {
     await once(socket, "close");
 
     const outsider = new WebSocket(entry.url, {
-      headers: { authorization: "Bearer valid", origin: "https://game.glika.example" },
+      headers: { authorization: "Bearer outsider", origin: "https://game.glika.example" },
     });
     await once(outsider, "open");
-    // Authenticated identity is the only identity supplied by this test host.
-    // The store returns false for every non-seated user in the dedicated test below.
+    outsider.send(JSON.stringify({ type: "join", roomId: "full-room" }));
+    const denied = await nextJson(outsider);
+    expect(denied).toEqual({ type: "error", code: "ROOM_MEMBERSHIP_REQUIRED" });
     outsider.close();
     await once(outsider, "close");
   });
