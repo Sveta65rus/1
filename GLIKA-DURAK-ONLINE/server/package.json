@@ -11,7 +11,9 @@
     "db:migrate": "tsx src/database/migrate-cli.ts",
     "test:unit": "vitest run tests/engine tests/rooms",
     "dev:local": "tsx src/dev-server.ts",
-    "smoke:local": "node scripts/smoke-local-demo.mjs"
+    "smoke:local": "node scripts/smoke-local-demo.mjs",
+    "build": "tsc",
+    "start": "node dist/src/production-server.js"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
