@@ -1,7 +1,7 @@
 import { Pool, type PoolConfig } from "pg";
 import { runDurakMigrations } from "./database/migrations.js";
 import { DurakRoomCoordinator, type DurakRoomCoordinatorOptions } from "./rooms/durak-room-coordinator.js";
-import { createDurakGateway, type DurakGatewayOptions } from "./rooms/durak-gateway.js";
+import { createDurakGateway, recoverStartingLobbyRooms, type DurakGatewayOptions } from "./rooms/durak-gateway.js";
 import { PostgresDurakStore, type PgPool } from "./rooms/postgres-durak-store.js";
 import { PostgresDurakLobbyStore } from "./rooms/durak-lobby-store.js";
 
@@ -54,6 +54,7 @@ export async function createDurakRuntime(options: DurakRuntimeOptions): Promise<
       lobbyStore,
     });
 
+    await recoverStartingLobbyRooms(lobbyStore, coordinator);
     await coordinator.start();
 
     let closing: Promise<void> | null = null;
