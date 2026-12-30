@@ -161,6 +161,22 @@ describe("Durak WebSocket gateway", () => {
     await once(socket, "close");
   });
 
+  it("limits guest session issuance to ten requests per minute per source", async () => {
+    const entry = await startGateway("test-guest-secret-that-is-long-enough-32");
+    gateways.push(entry);
+    const address = entry.gateway.server.address();
+    if (!address || typeof address === "string") throw new Error("Missing test server address");
+    const url = `http://127.0.0.1:${address.port}/auth/guest`;
+    const issue = () => fetch(url, {
+      method: "POST",
+      headers: { origin: "https://game.glika.example" },
+    });
+    const responses = [];
+    for (let i = 0; i < 10; i += 1) responses.push(await issue());
+    expect(responses.every((response) => response.status === 201)).toBe(true);
+    expect((await issue()).status).toBe(429);
+  });
+
   it("rejects guest session issuance from an unapproved origin", async () => {
     const entry = await startGateway("test-guest-secret-that-is-long-enough-32");
     gateways.push(entry);
