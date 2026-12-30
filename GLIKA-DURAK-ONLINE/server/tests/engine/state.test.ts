@@ -96,7 +96,8 @@ describe("complete round progression", () => {
     expect(result.state.players.find((player) => player.id === "a")?.hand).toHaveLength(3);
     expect(result.state.trumpCardAvailable).toBe(false);
     expect(result.state.drawPile).toHaveLength(0);
-    expect(result.events).toHaveLength(2);
+    expect(result.events).toHaveLength(1);
+    expect(result.events[0]?.type).toBe("cards-drawn");
   });
 
   it("starts the next attack after the player who took the cards", () => {
