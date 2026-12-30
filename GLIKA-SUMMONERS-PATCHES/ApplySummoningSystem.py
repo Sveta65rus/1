@@ -1080,7 +1080,7 @@ battle = battle.replace(
     "string[] partyIds = allies.Select(x => string.IsNullOrEmpty(x.CreatureId) ? x.Name : x.CreatureId).ToArray();", 1)
 battle = battle.replace(
     "CampaignProgress.GetEquippedEquipment(spec.Name)",
-    "CampaignProgress.GetEquippedEquipment(spec.CreatureId ?? spec.Name)", 1)
+    "(!string.IsNullOrEmpty(spec.InstanceId) ? CampaignProgress.GetEquippedEquipmentForInstance(spec.InstanceId) : CampaignProgress.GetEquippedEquipment(spec.CreatureId ?? spec.Name))", 1)
 battle = battle.replace(
     "CampaignProgress.GetCreatureHealthPermille(spec.Name)",
     "(!string.IsNullOrEmpty(spec.InstanceId) ? CollectionRosterService.GetHealthPermille(spec.InstanceId) : CampaignProgress.GetCreatureHealthPermille(spec.CreatureId ?? spec.Name))", 1)
