@@ -121,6 +121,9 @@ export class DurakRoomCoordinator {
   async ensureRoom(roomId: string, initialState: GameState): Promise<DurableRoom> {
     const existing = await this.store.loadRoom(roomId);
     if (existing) {
+      if (existing.state.players.map((player) => player.id).join("\\0") !== initialState.players.map((player) => player.id).join("\\0")) {
+        throw new Error("Existing durable room membership does not match the lobby seats");
+      }
       this.clock.syncPersisted(roomId, await this.store.getDeadline(roomId));
       return existing;
     }
@@ -129,6 +132,9 @@ export class DurakRoomCoordinator {
     } catch (error) {
       const raced = await this.store.loadRoom(roomId);
       if (!raced) throw error;
+      if (raced.state.players.map((player) => player.id).join("\\0") !== initialState.players.map((player) => player.id).join("\\0")) {
+        throw new Error("Concurrent durable room membership does not match the lobby seats");
+      }
       this.clock.syncPersisted(roomId, await this.store.getDeadline(roomId));
       return raced;
     }
