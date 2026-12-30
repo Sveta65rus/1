@@ -239,6 +239,10 @@ namespace Glika.Summoners
                 heroStats.text = "Стихия: " + T(element).ToLower() + "\nЗдоровье " + Mathf.RoundToInt(hp * stars) +
                     "\nАтака " + Mathf.RoundToInt(attack * stars) + "\nЗащита " + Mathf.RoundToInt(defense * stars) +
                     "\nСкорость " + speed + "\nЗвёзды " + entry.Stars + " из " + CollectionRosterService.MaxStars;
+            var equippedItem = CampaignProgress.GetEquippedEquipmentForInstance(entry.InstanceId);
+            if (equippedItem != null)
+                heroStats.text += "\\nЭкипировка: +" + equippedItem.Health + " HP  +" + equippedItem.Attack +
+                    " ATK  +" + equippedItem.Defense + " DEF  +" + equippedItem.Speed + " SPD";
             if (SummonService.TryGetCreatureSkillData(selectedId, out string skill, out string effect, out float power, out int cooldown,
                     out string target, out int duration, out int secondary, out bool chain, out float ratio))
                 heroSkill.text = "Умение «" + T(skill) + "»: " + T(effect).ToLower() + ", " + T(target);
