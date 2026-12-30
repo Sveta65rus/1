@@ -160,3 +160,13 @@ GitHub: `claude/review-fixes`
 - From phone screenshots: shop can equip every owned hero (scrollable strip), leftover CLOSE CODEX button hidden, battle log stays in its box, hint moved up, health bars in front of the sprites, names raised.
 - Hit and skill effects rebuilt from soft glowing sprites (FxArt/, Redesign/GlikaFx.cs, BattlePrototype.Fx.cs); old sphere/cube effects removed, target marker is a glow ring. Not yet seen on a device.
 - Hero and enemy names are shown in Russian (menu title, hero cards, detail panel, shop tabs, battle turn and summon reveal); internal ids unchanged. Static checks passed (171).
+
+
+## 2026-12-30 — Increment13: activate the approved UI redesign in CI
+- Confirmed the canonical development source from the GitLab workspace README: GitHub `Sveta65rus/1`, integration base `claude/review-fixes`; `main` remains untouched.
+- Created isolated branch `work/ui-responsive-increment13` from `claude/review-fixes`.
+- Found that `ApplyUiRedesign.py` is already invoked at the end of `ApplyMenuArt.py`, which is itself invoked by `ApplyCreatureArt.py`. The CI workflow did not explicitly document or assert the installed UI outputs.
+- Added `ApplyUiRedesign.py` to Python syntax validation and added static checks for the generated shared UI, battle layout, collection panel and FX files plus LayoutUi/UpdateUi methods.
+- Initial workflow run 921 exposed a duplicate invocation: an extra explicit call after `ApplyCreatureArt.py` ran the redesign a second time and failed its one-time class anchor (the first nested invocation had already changed the class to partial). Removed all four duplicate explicit calls; keep the single nested invocation through ApplyMenuArt.
+- Workflow commit `a6242f73c31bca5b595d8a23092b50a70b8ce2ea` failed for that duplicate invocation. Correction commit: `a19e34e17a45135bd8ee35a757bb6f11abe73516`.
+- Next: verify a fresh CI run on the corrected commit; if static validation passes, inspect Unity compile on the integration branch separately. No APK build was triggered. No changes to `main` or protected Unity source.
