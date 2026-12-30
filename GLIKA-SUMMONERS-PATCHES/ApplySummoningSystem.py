@@ -1232,7 +1232,7 @@ collection_api += """
         {
             EnsureLoaded();
             return Array.Exists(current.EquippedItems, x => x != null && x.ItemId == itemId &&
-                !string.IsNullOrEmpty(x.InstanceId) && x.InstanceId != instanceId);
+                x.InstanceId != instanceId);
         }
 
         public static EquipmentDefinition GetEquippedEquipmentForInstance(string instanceId)
@@ -1318,6 +1318,20 @@ collection_api += """
 """
 
 campaign = replace_once(campaign, "        private static int SaturatingAdd(int currentValue, int increment)", collection_api + "        private static int SaturatingAdd(int currentValue, int increment)", "collection API")
+
+# Keep the old starter-roster equipment API isolated from instance-bound summon equipment.
+campaign = replace_once(campaign,
+    "var alreadyEquipped = Array.Find(current.EquippedItems, x => x != null && x.CreatureId == creatureId);",
+    "var alreadyEquipped = Array.Find(current.EquippedItems, x => x != null && string.IsNullOrEmpty(x.InstanceId) && x.CreatureId == creatureId);",
+    "legacy equipment owner lookup")
+campaign = replace_once(campaign,
+    "var otherOwner = Array.Find(current.EquippedItems, x => x != null && x.CreatureId != creatureId && x.ItemId == itemId);",
+    "var otherOwner = Array.Find(current.EquippedItems, x => x != null && x.ItemId == itemId && x != alreadyEquipped);",
+    "legacy equipment unique item guard")
+campaign = replace_once(campaign,
+    "var entry = Array.Find(current.EquippedItems, x => x != null && x.CreatureId == creatureId);",
+    "var entry = Array.Find(current.EquippedItems, x => x != null && string.IsNullOrEmpty(x.InstanceId) && x.CreatureId == creatureId);",
+    "legacy equipment lookup")
 
 # Keep dynamically catalogued GLK-* creatures when normalizing campaign save data.
 campaign = replace_once(campaign,
