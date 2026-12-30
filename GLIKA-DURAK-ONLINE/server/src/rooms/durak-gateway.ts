@@ -375,14 +375,16 @@ export function createDurakGateway(options: DurakGatewayOptions): {
     session: SocketSession,
     message: Extract<ClientMessage, { type: "join" }>,
   ): Promise<void> => {
-    if (options.lobbyStore) {
-      const membership = await options.lobbyStore.getRoomMembership(message.roomId, session.principal.userId);
-      if (membership === false) {
-        send(socket, { type: "error", code: "ROOM_MEMBERSHIP_REQUIRED" });
-        return;
-      }
+    const lobbyMembership = options.lobbyStore
+      ? await options.lobbyStore.getRoomMembership(message.roomId, session.principal.userId)
+      : null;
+    if (lobbyMembership === false) {
+      send(socket, { type: "error", code: "ROOM_MEMBERSHIP_REQUIRED" });
+      return;
     }
-    const policy = await options.getRoomPolicy(message.roomId);
+    const policy = lobbyMembership === true
+      ? await options.lobbyStore!.getActiveRoomPolicy(message.roomId)
+      : await options.getRoomPolicy(message.roomId);
     if (!policy) {
       send(socket, { type: "error", code: "ROOM_NOT_FOUND" });
       return;
