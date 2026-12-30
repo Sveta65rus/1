@@ -175,11 +175,12 @@ async function startFullLobbyRoom(roomId: string, lobbyStore: PostgresDurakLobby
   return true;
 }
 
-function writeHttp(response: import("node:http").ServerResponse, status: number, body: unknown): void {
+function writeHttp(response: import("node:http").ServerResponse, status: number, body: unknown, corsOrigin?: string): void {
   response.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
+    ...(corsOrigin ? { "access-control-allow-origin": corsOrigin, vary: "Origin" } : {}),
   });
   response.end(JSON.stringify(body));
 }
@@ -218,16 +219,27 @@ export function createDurakGateway(options: DurakGatewayOptions): {
       return;
     }
     if (url.pathname.startsWith("/lobby/")) {
-      if (!options.lobbyStore) {
-        writeHttp(response, 503, { error: "LOBBY_UNAVAILABLE" });
-        return;
-      }
       const origin = request.headers.origin;
       if (!origin || !options.allowedOrigins.includes(origin)) {
-        writeHttp(response, 403, { error: "ORIGIN_NOT_ALLOWED" });
+        respond( 403, { error: "ORIGIN_NOT_ALLOWED" });
         return;
       }
-      const address = request.socket.remoteAddress ?? "unknown";
+      const respond = (status: number, body: unknown) => respond( status, body, origin);
+      if (request.method === "OPTIONS") {
+        response.writeHead(204, {
+          "access-control-allow-origin": origin,
+          "access-control-allow-methods": "GET, POST, OPTIONS",
+          "access-control-allow-headers": "authorization, content-type",
+          "access-control-max-age": "600",
+          vary: "Origin",
+        });
+        response.end();
+        return;
+      }
+      if (!options.lobbyStore) {
+        respond(503, { error: "LOBBY_UNAVAILABLE" });
+        return;
+      }      const address = request.socket.remoteAddress ?? "unknown";
       const currentTime = now();
       for (const [key, bucket] of lobbyApiWindows) {
         if (currentTime - bucket.startedAt >= 60_000) lobbyApiWindows.delete(key);
@@ -235,7 +247,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
       let rate = lobbyApiWindows.get(address);
       if (!rate) {
         if (lobbyApiWindows.size >= 4096) {
-          writeHttp(response, 429, { error: "RATE_LIMITED" });
+          respond( 429, { error: "RATE_LIMITED" });
           return;
         }
         rate = { startedAt: currentTime, count: 0 };
@@ -243,13 +255,13 @@ export function createDurakGateway(options: DurakGatewayOptions): {
       }
       rate.count += 1;
       if (rate.count > 60) {
-        writeHttp(response, 429, { error: "RATE_LIMITED" });
+        respond( 429, { error: "RATE_LIMITED" });
         return;
       }
 
       if (request.method === "GET" && url.pathname === "/lobby/rooms") {
         const rooms = await options.lobbyStore.listPublicRooms();
-        writeHttp(response, 200, { rooms: rooms.map(({ ownerUserId: _owner, ...room }) => room) });
+        respond( 200, { rooms: rooms.map(({ ownerUserId: _owner, ...room }) => room) });
         return;
       }
 
@@ -258,7 +270,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         : null;
       const principal = guest ?? await options.authenticate(request);
       if (!principal?.userId || principal.userId.length > 128) {
-        writeHttp(response, 401, { error: "AUTH_REQUIRED" });
+        respond( 401, { error: "AUTH_REQUIRED" });
         return;
       }
 
@@ -266,7 +278,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         const body = await readJsonBody(request);
         if (!body || (body.visibility !== "public" && body.visibility !== "invite")
           || !Number.isInteger(body.capacity) || (body.capacity as number) < 2 || (body.capacity as number) > 6) {
-          writeHttp(response, 400, { error: "INVALID_ROOM_REQUEST" });
+          respond( 400, { error: "INVALID_ROOM_REQUEST" });
           return;
         }
         const room = await options.lobbyStore.createRoom({
@@ -275,22 +287,22 @@ export function createDurakGateway(options: DurakGatewayOptions): {
           capacity: body.capacity as number,
         });
         const { ownerUserId: _owner, ...publicRoom } = room;
-        writeHttp(response, 201, { room: publicRoom });
+        respond( 201, { room: publicRoom });
         return;
       }
 
       if (request.method === "POST" && url.pathname === "/lobby/enter") {
         const body = await readJsonBody(request);
         if (!body || typeof body.roomId !== "string" || body.roomId.length > 80) {
-          writeHttp(response, 400, { error: "INVALID_ROOM_ID" });
+          respond( 400, { error: "INVALID_ROOM_ID" });
           return;
         }
         const membership = await options.lobbyStore.getRoomMembership(body.roomId, principal.userId);
         if (membership !== true) {
-          writeHttp(response, 403, { error: "ROOM_NOT_ACTIVE_OR_NOT_MEMBER" });
+          respond( 403, { error: "ROOM_NOT_ACTIVE_OR_NOT_MEMBER" });
           return;
         }
-        writeHttp(response, 200, { roomId: body.roomId, status: "active" });
+        respond( 200, { roomId: body.roomId, status: "active" });
         return;
       }
 
@@ -305,22 +317,22 @@ export function createDurakGateway(options: DurakGatewayOptions): {
             started = await startFullLobbyRoom(room.roomId, options.lobbyStore, options.coordinator);
           }
           const { ownerUserId: _owner, ...publicRoom } = room;
-          writeHttp(response, 200, { room: { ...publicRoom, status: started ? "active" : room.status } });
+          respond( 200, { room: { ...publicRoom, status: started ? "active" : room.status } });
           return;
         }
-        writeHttp(response, 404, { error: "NO_OPEN_TABLES" });
+        respond( 404, { error: "NO_OPEN_TABLES" });
         return;
       }
 
       if (request.method === "POST" && url.pathname === "/lobby/join") {
         const body = await readJsonBody(request);
         if (!body || typeof body.joinCode !== "string" || body.joinCode.length > 16) {
-          writeHttp(response, 400, { error: "INVALID_JOIN_CODE" });
+          respond( 400, { error: "INVALID_JOIN_CODE" });
           return;
         }
         const room = await options.lobbyStore.joinByCode(principal.userId, body.joinCode);
         if (!room) {
-          writeHttp(response, 404, { error: "ROOM_NOT_FOUND_OR_FULL" });
+          respond( 404, { error: "ROOM_NOT_FOUND_OR_FULL" });
           return;
         }
         let started = false;
@@ -328,18 +340,30 @@ export function createDurakGateway(options: DurakGatewayOptions): {
           started = await startFullLobbyRoom(room.roomId, options.lobbyStore, options.coordinator);
         }
         const { ownerUserId: _owner, ...publicRoom } = room;
-        writeHttp(response, 200, { room: { ...publicRoom, status: started ? "active" : room.status } });
+        respond( 200, { room: { ...publicRoom, status: started ? "active" : room.status } });
         return;
       }
 
-      writeHttp(response, 404, { error: "NOT_FOUND" });
+      respond( 404, { error: "NOT_FOUND" });
       return;
     }
-    if (request.method === "POST" && request.url === "/auth/guest" && options.guestSessionSecret) {
+    if ((request.method === "POST" || request.method === "OPTIONS") && url.pathname === "/auth/guest" && options.guestSessionSecret) {
+      if (request.method === "OPTIONS") {
+        response.writeHead(204, {
+          "access-control-allow-origin": origin,
+          "access-control-allow-methods": "POST, OPTIONS",
+          "access-control-allow-headers": "content-type",
+          "access-control-max-age": "600",
+          vary: "Origin",
+        });
+        response.end();
+        return;
+      }
+      const respond = (status: number, body: unknown) => respond( status, body, origin);
       request.resume();
       const origin = request.headers.origin;
       if (!origin || !options.allowedOrigins.includes(origin)) {
-        writeHttp(response, 403, { error: "ORIGIN_NOT_ALLOWED" });
+        respond( 403, { error: "ORIGIN_NOT_ALLOWED" });
         return;
       }
       const address = request.socket.remoteAddress ?? "unknown";
@@ -352,7 +376,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
       let window = guestIssueWindows.get(address);
       if (!window) {
         if (guestIssueWindows.size >= 4096) {
-          writeHttp(response, 429, { error: "RATE_LIMITED" });
+          respond( 429, { error: "RATE_LIMITED" });
           return;
         }
         window = { startedAt: currentTime, count: 0 };
@@ -360,7 +384,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
       }
       window.count += 1;
       if (window.count > 10) {
-        writeHttp(response, 429, { error: "RATE_LIMITED" });
+        respond( 429, { error: "RATE_LIMITED" });
         return;
       }
       try {
@@ -368,13 +392,13 @@ export function createDurakGateway(options: DurakGatewayOptions): {
           now: currentTime,
           ...(options.guestSessionTtlMs ? { ttlMs: options.guestSessionTtlMs } : {}),
         });
-        writeHttp(response, 201, {
+        respond( 201, {
           token: session.token,
           userId: session.userId,
           expiresAt: session.expiresAt,
         });
       } catch {
-        writeHttp(response, 503, { error: "GUEST_AUTH_UNAVAILABLE" });
+        respond( 503, { error: "GUEST_AUTH_UNAVAILABLE" });
       }
       return;
     }
