@@ -236,3 +236,42 @@ describe("transfer restrictions", () => {
     ).toThrow("An attack cannot be transferred after defense has started");
   });
 });
+
+describe("draw and take edge cases", () => {
+  it("moves every attack and defense card to the defender when the table is taken", () => {
+    const attacked = applyAction(start(), "a", { type: "attack", cardId: "a6" }).state;
+    const thrownIn = applyAction(attacked, "c", { type: "throw-in", cardId: "c6" }).state;
+    const defended = applyAction(thrownIn, "b", {
+      type: "defend",
+      pairIndex: 0,
+      cardId: "b7",
+    }).state;
+
+    const taken = applyAction(defended, "b", { type: "take" });
+    const defenderHand = taken.state.players.find((player) => player.id === "b")!.hand;
+
+    expect(defenderHand.map((entry) => entry.id)).toEqual(["b8", "a6", "b7", "c6"]);
+    expect(taken.events).toEqual([{
+      type: "defender-took",
+      playerId: "b",
+      cards: [card("a6", "hearts", 6), card("b7", "hearts", 7), card("c6", "diamonds", 6)],
+    }]);
+  });
+
+  it("draws the exposed trump only after the draw pile and follows post-take attack order", () => {
+    const attacked = applyAction(start(), "a", { type: "attack", cardId: "a6" }).state;
+    const taken = applyAction(attacked, "b", { type: "take" }).state;
+    const resolved = resolveRound(taken);
+
+    expect(resolved.state.players.find((player) => player.id === "c")?.hand.map((entry) => entry.id))
+      .toContain("draw");
+    expect(resolved.state.players.find((player) => player.id === "a")?.hand.map((entry) => entry.id))
+      .toContain("trump");
+    expect(resolved.state.players.find((player) => player.id === "b")?.hand.map((entry) => entry.id))
+      .not.toContain("trump");
+    expect(resolved.state.drawPile).toHaveLength(0);
+    expect(resolved.state.trumpCardAvailable).toBe(false);
+    expect(resolved.events.map((event) => event.type)).toEqual(["cards-drawn", "cards-drawn"]);
+  });
+});
+
