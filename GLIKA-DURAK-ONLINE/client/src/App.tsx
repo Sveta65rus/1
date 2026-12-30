@@ -138,8 +138,8 @@ export default function App() {
     if (!guest || !roomId) { setMessage("Сначала создайте стол."); return; }
     setLobbyBusy(true);
     try {
-      await enterLobbyRoom(apiUrl, guest.token, autoJoinRoomId);
-      connectToRoomWithToken(autoJoinRoomId);
+      await enterLobbyRoom(apiUrl, guest.token, roomId);
+      connectToRoomWithToken(roomId);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Партия ещё не началась."); }
     finally { setLobbyBusy(false); }
   };
@@ -162,11 +162,11 @@ export default function App() {
       if (checking || autoConnectedRoomRef.current === autoJoinRoomId) return;
       checking = true;
       try {
-        await enterLobbyRoom(apiUrl, guest.token, roomId);
-        if (cancelled || autoConnectedRoomRef.current === roomId) return;
+        await enterLobbyRoom(apiUrl, guest.token, autoJoinRoomId);
+        if (cancelled || autoConnectedRoomRef.current === autoJoinRoomId) return;
         autoConnectedRoomRef.current = autoJoinRoomId;
         setMessage("Все места заняты. Подключаем вас к начавшейся партии…");
-        connectToRoomWithToken(roomId);
+        connectToRoomWithToken(autoJoinRoomId);
       } catch {
         // A waiting room returns 403 until the server has activated the table.
       } finally {
