@@ -32,7 +32,7 @@ Prerequisites: Node.js 22+ and Docker Compose.
    ```
 
 4. Open `http://127.0.0.1:5173`. The form is prefilled for player 1. Connect.
-5. Open a private/incognito browser window. Edit `client/.env.local` temporarily to use `token=demo-player-2`, restart Vite, then connect from that second window. (Alternatively change the WebSocket URL in the form to `ws://127.0.0.1:8787/ws?token=demo-player-2`.)
+5. Open a private/incognito browser window. Edit `client/.env.local` temporarily to use `token=Bearer%20demo-player-2`, restart Vite, then connect from that second window. (Alternatively change the WebSocket URL in the form to `ws://127.0.0.1:8787/ws?token=demo-player-2`.)
 
 Demo identities and tokens are hard-coded, localhost-only test credentials. They are not GLIKA accounts and must never be used on a public or shared server. The demo server binds to loopback and allows only the local Vite origins.
 
