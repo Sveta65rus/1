@@ -51,7 +51,9 @@ export type GameEvent =
   | { readonly type: "card-defended"; readonly playerId: string; readonly pairIndex: number; readonly card: Card }
   | { readonly type: "defender-took"; readonly playerId: string; readonly cards: readonly Card[] }
   | { readonly type: "attack-finished"; readonly attackerId: string; readonly defenderId: string; readonly discardedCount: number }
-  | { readonly type: "cards-drawn"; readonly playerId: string; readonly cards: readonly Card[] };
+  | { readonly type: "cards-drawn"; readonly playerId: string; readonly cards: readonly Card[] }
+  | { readonly type: "turn-timed-out"; readonly playerId: string }
+  | { readonly type: "player-skipped"; readonly playerId: string };
 
 export interface ActionResult {
   readonly state: GameState;
@@ -298,6 +300,62 @@ export function applyAction(state: GameState, actorId: string, action: GameActio
 
   const exhaustive: never = action;
   throw new Error(`Unsupported action: ${String(exhaustive)}`);
+}
+
+/**
+ * Applies a server-detected turn timeout. The room scheduler, not the client,
+ * decides when the authoritative deadline has expired.
+ * A timed-out defender takes the table; an attacker skips the attack; a
+ * non-defender's expired throw-in opportunity is skipped.
+ */
+export function resolveTurnTimeout(state: GameState, playerId: string): ActionResult {
+  requirePlayer(state, playerId);
+  if (state.phase === "finished" || state.phase === "round-resolution") {
+    throw new Error("No timeout can be resolved in this phase");
+  }
+
+  if (state.phase === "defense" && playerId === state.defenderId) {
+    const taken = applyAction(state, playerId, { type: "take" });
+    return {
+      state: taken.state,
+      events: [{ type: "turn-timed-out", playerId }, ...taken.events],
+    };
+  }
+
+  if (state.phase === "attack") {
+    if (playerId !== state.attackerId) {
+      throw new Error("Only the current attacker can time out during the attack phase");
+    }
+    const nextAttackerId = nextPlayerId(state, playerId);
+    const nextDefenderId = nextPlayerId(state, nextAttackerId);
+    return {
+      state: {
+        ...state,
+        attackerId: nextAttackerId,
+        defenderId: nextDefenderId,
+        defenderInitialHandSize: state.players.find((player) => player.id === nextDefenderId)!.hand.length,
+      },
+      events: [
+        { type: "turn-timed-out", playerId },
+        { type: "player-skipped", playerId },
+      ],
+    };
+  }
+
+  if (state.phase === "defense" && playerId !== state.defenderId) {
+    if (playerId !== state.attackerId && !state.rules.allowOtherPlayersThrowIn) {
+      throw new Error("This player has no throw-in opportunity in this room");
+    }
+    return {
+      state,
+      events: [
+        { type: "turn-timed-out", playerId },
+        { type: "player-skipped", playerId },
+      ],
+    };
+  }
+
+  throw new Error("Timeout does not match the current player opportunity");
 }
 
 /**
