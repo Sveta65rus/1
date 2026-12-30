@@ -8,7 +8,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "test:integration": "vitest run tests/integration",
-    "db:migrate": "tsx src/database/migrate-cli.ts"
+    "db:migrate": "tsx src/database/migrate-cli.ts",
+    "test:unit": "vitest run tests/engine tests/rooms"
   },
   "devDependencies": {
     "typescript": "^5.7.3",
