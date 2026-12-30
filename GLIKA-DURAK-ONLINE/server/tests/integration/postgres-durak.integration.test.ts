@@ -10,7 +10,7 @@ import type { TurnDeadline } from "../../src/rooms/turn-clock.js";
 const connectionString = process.env.DATABASE_URL;
 const integration = Boolean(connectionString);
 const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () => {
-  const pool = new Pool({ connectionString, max: 8, connectionTimeoutMillis: 5_000 });
+  const pool = new Pool({ ...(connectionString ? { connectionString } : {}), max: 8, connectionTimeoutMillis: 5_000 });
   const store = new PostgresDurakStore(pool);
   const roomIds: string[] = [];
 
