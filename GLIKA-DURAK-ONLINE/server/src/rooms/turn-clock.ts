@@ -137,7 +137,7 @@ export class TurnClock {
     } catch (error) {
       if (claimed) await this.repository.release(deadline);
       this.arm(deadline);
-      throw error;
+      // The persisted deadline is retried; the room handler should log its own failure.
     }
   }
 }
