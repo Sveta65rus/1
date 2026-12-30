@@ -9,7 +9,8 @@ import {
   type VpnEntitlement,
 } from "./access.js";
 import type { DurakRoomCoordinator } from "./durak-room-coordinator.js";
-import { authenticateGuestRequest, issueGuestSession } from "./guest-session.js";
+import { authenticateGuestBearerRequest, authenticateGuestRequest, issueGuestSession } from "./guest-session.js";
+import type { PostgresDurakLobbyStore } from "./durak-lobby-store.js";
 
 export interface AuthenticatedDurakPrincipal {
   /** Stable subject from a verified server-side session or access token. */
@@ -32,6 +33,8 @@ export interface DurakGatewayOptions {
   /** Enables public guest sessions. Keep the secret only in the server environment. */
   readonly guestSessionSecret?: string;
   readonly guestSessionTtlMs?: number;
+  /** Optional PostgreSQL lobby API; absent in isolated gateway tests/hosts. */
+  readonly lobbyStore?: PostgresDurakLobbyStore;
 }
 
 interface SocketSession {
@@ -109,6 +112,24 @@ function publicEvents(events: readonly GameEvent[]): readonly unknown[] {
     : event);
 }
 
+async function readJsonBody(request: IncomingMessage, maxBytes = 8 * 1024): Promise<Record<string, unknown> | null> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buffer.length;
+    if (size > maxBytes) return null;
+    chunks.push(buffer);
+  }
+  try {
+    const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed as Record<string, unknown> : null;
+  } catch {
+    return null;
+  }
+}
+
 function writeHttp(response: import("node:http").ServerResponse, status: number, body: unknown): void {
   response.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
@@ -143,9 +164,93 @@ export function createDurakGateway(options: DurakGatewayOptions): {
   const roomSockets = new Map<string, Set<WebSocket>>();
 
   const guestIssueWindows = new Map<string, { startedAt: number; count: number }>();
+  const lobbyApiWindows = new Map<string, { startedAt: number; count: number }>();
   const server = createServer((request, response) => {
-    if (request.method === "GET" && request.url === "/health") {
+    void (async () => {
+    const url = new URL(request.url ?? "/", "http://localhost");
+    if (request.method === "GET" && url.pathname === "/health") {
       writeHttp(response, 200, { status: "ok", service: "glika-durak" });
+      return;
+    }
+    if (url.pathname.startsWith("/lobby/")) {
+      if (!options.lobbyStore) {
+        writeHttp(response, 503, { error: "LOBBY_UNAVAILABLE" });
+        return;
+      }
+      const origin = request.headers.origin;
+      if (!origin || !options.allowedOrigins.includes(origin)) {
+        writeHttp(response, 403, { error: "ORIGIN_NOT_ALLOWED" });
+        return;
+      }
+      const address = request.socket.remoteAddress ?? "unknown";
+      const currentTime = now();
+      for (const [key, bucket] of lobbyApiWindows) {
+        if (currentTime - bucket.startedAt >= 60_000) lobbyApiWindows.delete(key);
+      }
+      let rate = lobbyApiWindows.get(address);
+      if (!rate) {
+        if (lobbyApiWindows.size >= 4096) {
+          writeHttp(response, 429, { error: "RATE_LIMITED" });
+          return;
+        }
+        rate = { startedAt: currentTime, count: 0 };
+        lobbyApiWindows.set(address, rate);
+      }
+      rate.count += 1;
+      if (rate.count > 60) {
+        writeHttp(response, 429, { error: "RATE_LIMITED" });
+        return;
+      }
+
+      if (request.method === "GET" && url.pathname === "/lobby/rooms") {
+        const rooms = await options.lobbyStore.listPublicRooms();
+        writeHttp(response, 200, { rooms: rooms.map(({ ownerUserId: _owner, ...room }) => room) });
+        return;
+      }
+
+      const guest = options.guestSessionSecret
+        ? authenticateGuestBearerRequest(request, options.guestSessionSecret, currentTime)
+        : null;
+      const principal = guest ?? await options.authenticate(request);
+      if (!principal?.userId || principal.userId.length > 128) {
+        writeHttp(response, 401, { error: "AUTH_REQUIRED" });
+        return;
+      }
+
+      if (request.method === "POST" && url.pathname === "/lobby/rooms") {
+        const body = await readJsonBody(request);
+        if (!body || (body.visibility !== "public" && body.visibility !== "invite")
+          || !Number.isInteger(body.capacity) || (body.capacity as number) < 2 || (body.capacity as number) > 6) {
+          writeHttp(response, 400, { error: "INVALID_ROOM_REQUEST" });
+          return;
+        }
+        const room = await options.lobbyStore.createRoom({
+          ownerUserId: principal.userId,
+          visibility: body.visibility,
+          capacity: body.capacity as number,
+        });
+        const { ownerUserId: _owner, ...publicRoom } = room;
+        writeHttp(response, 201, { room: publicRoom });
+        return;
+      }
+
+      if (request.method === "POST" && url.pathname === "/lobby/join") {
+        const body = await readJsonBody(request);
+        if (!body || typeof body.joinCode !== "string" || body.joinCode.length > 16) {
+          writeHttp(response, 400, { error: "INVALID_JOIN_CODE" });
+          return;
+        }
+        const room = await options.lobbyStore.joinByCode(principal.userId, body.joinCode);
+        if (!room) {
+          writeHttp(response, 404, { error: "ROOM_NOT_FOUND_OR_FULL" });
+          return;
+        }
+        const { ownerUserId: _owner, ...publicRoom } = room;
+        writeHttp(response, 200, { room: publicRoom });
+        return;
+      }
+
+      writeHttp(response, 404, { error: "NOT_FOUND" });
       return;
     }
     if (request.method === "POST" && request.url === "/auth/guest" && options.guestSessionSecret) {
@@ -192,6 +297,10 @@ export function createDurakGateway(options: DurakGatewayOptions): {
       return;
     }
     writeHttp(response, 404, { error: "NOT_FOUND" });
+    })().catch(() => {
+      if (!response.headersSent) writeHttp(response, 500, { error: "REQUEST_FAILED" });
+      else response.destroy();
+    });
   });
   const webSockets = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024, perMessageDeflate: false });
 
