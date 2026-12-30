@@ -89,7 +89,7 @@ namespace Glika.Summoners
             equipmentText = TextAt(root, "ЭКИПИРОВКА: выберите героя.", new Vector2(.53f,.45f), new Vector2(.43f,.05f), 14, TextAnchor.MiddleLeft);
             equipmentNextButton = ButtonAt(root, "NEXT ITEM", new Vector2(.61f,.55f), new Vector2(140,42), NextEquipment);
             equipmentActionButton = ButtonAt(root, "BUY / EQUIP", new Vector2(.77f,.55f), new Vector2(150,42), BuyOrEquipSelected);
-            equipmentRemoveButton = ButtonAt(root, "UNEQUIP", new Vector2(.93f,.55f), new Vector2(130,42), UnequipSelected);
+            equipmentRemoveButton = ButtonAt(root, "UNEQUIP", new Vector2(.90f,.55f), new Vector2(110,42), UnequipSelected);
             ButtonAt(root, "ADD TO EMPTY SLOT", new Vector2(.74f,.20f), new Vector2(280,54), AddSelected);
             ButtonAt(root, "DESELECT / CLEAR SLOT", new Vector2(.74f,.32f), new Vector2(300,48), Deselect);
             for(int i=0;i<5;i++)
