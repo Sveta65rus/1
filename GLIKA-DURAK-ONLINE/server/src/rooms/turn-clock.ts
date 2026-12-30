@@ -134,12 +134,17 @@ export class TurnClock {
 
     let claimed = false;
     try {
-      claimed = await this.repository.claimDue(deadline, now);
+      const leaseUntil = now + CLAIM_LEASE_MS;
+      claimed = await this.repository.claimDue(deadline, now, leaseUntil);
       if (!claimed) {
-        this.clearLocal(deadline.roomId, deadline.timeoutId);
+        const latest = (await this.repository.listPending()).find((entry) => entry.roomId === deadline.roomId);
+        if (latest?.timeoutId === deadline.timeoutId) this.arm(latest);
+        else this.clearLocal(deadline.roomId, deadline.timeoutId);
         return;
       }
+      const claimedDeadline = { ...deadline, leaseUntil };
       await this.onTimeout(deadline);
+      await this.repository.complete(claimedDeadline);
       this.clearLocal(deadline.roomId, deadline.timeoutId);
     } catch {
       if (claimed) await this.repository.release({ ...deadline, leaseUntil: now + CLAIM_LEASE_MS });
