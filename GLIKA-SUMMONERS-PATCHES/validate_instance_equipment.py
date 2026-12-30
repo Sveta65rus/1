@@ -39,6 +39,13 @@ if "SaveVersion = 5" not in campaign:
     raise SystemExit("Campaign save schema was not advanced to version 5")
 if "usedOwners" not in campaign or "entry.InstanceId" not in campaign:
     raise SystemExit("Equipment normalization does not enforce per-instance ownership")
+
+if "string.IsNullOrEmpty(x.InstanceId) && x.CreatureId == creatureId" not in campaign:
+    raise SystemExit("Legacy equip lookup can still mutate a summoned instance")
+if "x.ItemId == itemId && x != alreadyEquipped" not in campaign:
+    raise SystemExit("Legacy equipment API does not enforce item uniqueness across instances")
+if "x.InstanceId != instanceId" not in campaign:
+    raise SystemExit("Instance equipment UI guard does not account for legacy-owned items")
 if "usedCreatures.Contains(entry.CreatureId)" in campaign:
     raise SystemExit("Legacy creature-only equipment uniqueness is still active")
 
@@ -101,6 +108,7 @@ if not editmode_test_path.is_file() or not editmode_asmdef_path.is_file():
 editmode_tests = editmode_test_path.read_text(encoding="utf-8")
 for token in ("DuplicateCreatureInstancesKeepDifferentEquipmentAfterReload",
               "SameItemCannotBeEquippedOnTwoInstancesAndUnequipReturnsIt",
+              "LegacyEquipmentApiCannotReadOrReplaceInstanceBoundEquipment",
               "LegacyCreatureBoundEquipmentMigratesToFirstStableInstance"):
     if token not in editmode_tests:
         raise SystemExit("Equipment EditMode coverage missing: " + token)
