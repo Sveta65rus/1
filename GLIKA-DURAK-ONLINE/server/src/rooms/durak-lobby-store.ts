@@ -240,8 +240,7 @@ export class PostgresDurakLobbyStore {
 
       const locked = await client.query<LobbyRoomRow>(
         `SELECT r.room_id, r.join_code, r.owner_user_id, r.visibility, r.capacity, r.status,
-                (SELECT COUNT(*) FROM durak_lobby_seats s WHERE s.room_id = r.room_id) AS player_count,
-                r.created_at, r.expires_at
+                0::bigint AS player_count, r.created_at, r.expires_at
          FROM durak_lobby_rooms r WHERE r.room_id = $1 FOR UPDATE`,
         [roomId],
       );
@@ -257,12 +256,21 @@ export class PostgresDurakLobbyStore {
         return null;
       }
 
+      // Take the count in a new READ COMMITTED statement after acquiring the
+      // parent-row lock. A count subquery in the locking SELECT can retain the
+      // pre-wait statement snapshot, letting two concurrent joins choose the
+      // same seat number even though the room row itself is serialized.
+      const currentSeats = await client.query<{ player_count: string }>(
+        "SELECT COUNT(*)::bigint AS player_count FROM durak_lobby_seats WHERE room_id = $1",
+        [roomId],
+      );
+      const count = Number(currentSeats.rows[0]?.player_count ?? 0);
+      row.player_count = count;
       const existing = await client.query(
         "SELECT 1 FROM durak_lobby_seats WHERE room_id = $1 AND user_id = $2",
         [roomId, userId],
       );
       if (existing.rows.length === 0) {
-        const count = Number(row.player_count);
         if (count >= row.capacity) {
           await client.query("COMMIT");
           return null;
