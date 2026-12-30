@@ -32,7 +32,7 @@ export async function runDurakMigrations(pool: Pool): Promise<MigrationResult> {
     `);
 
     const files = (await readdir(MIGRATIONS_DIRECTORY))
-      .filter((name) => /^\\d+_[a-z0-9_]+\\.sql$/.test(name))
+      .filter((name) => /^\d+_[a-z0-9_]+\.sql$/.test(name))
       .sort();
 
     for (const migrationName of files) {
