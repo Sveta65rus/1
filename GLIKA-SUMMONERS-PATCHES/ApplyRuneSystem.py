@@ -96,29 +96,29 @@ campaign = replace_once(
     "    [Serializable]\n    public sealed class EquippedRuneData { public string InstanceId; public int Slot; public string RuneId; }\n\n    [Serializable]\n    public sealed class CampaignSaveData",
     "equipped rune save model",
 )
-campaign = replace_once(campaign, "public int SaveVersion = 4;", "public int SaveVersion = 5;", "save version")
+campaign = replace_once(campaign, "public int SaveVersion = 4;", "public int SaveVersion = 6;", "save version")
 campaign = replace_once(
     campaign,
     "        public EquippedItemData[] EquippedItems = Array.Empty<EquippedItemData>();",
-    "        public EquippedItemData[] EquippedItems = Array.Empty<EquippedItemData>();\n        public EquippedRuneData[] EquippedRunes = Array.Empty<EquippedRuneData>();",
+    "        public EquippedItemData[] EquippedItems = Array.Empty<EquippedItemData>();\n        public EquippedRuneData[] EquippedRunes = Array.Empty<EquippedRuneData>();\n        public int[] RuneDropClaimedStages = Array.Empty<int>();",
     "six-slot rune loadout field",
 )
 campaign = replace_once(
     campaign,
     "            if (loaded.SaveVersion != 4) return;",
-    "            if (loaded.SaveVersion == 4)\n            {\n                loaded.EquippedRunes = Array.Empty<EquippedRuneData>();\n                loaded.SaveVersion = 5;\n            }\n            if (loaded.SaveVersion != 5) return;",
+    "            if (loaded.SaveVersion == 4)\n            {\n                loaded.EquippedRunes = Array.Empty<EquippedRuneData>();\n                loaded.SaveVersion = 5;\n            }\n            if (loaded.SaveVersion == 5)\n            {\n                loaded.RuneDropClaimedStages = Array.Empty<int>();\n                loaded.SaveVersion = 6;\n            }\n            if (loaded.SaveVersion != 6) return;",
     "v4 to v5 save migration",
 )
 campaign = replace_once(
     campaign,
     "            if (loaded.EquippedItems == null) loaded.EquippedItems = Array.Empty<EquippedItemData>();",
-    "            if (loaded.EquippedItems == null) loaded.EquippedItems = Array.Empty<EquippedItemData>();\n            if (loaded.EquippedRunes == null) loaded.EquippedRunes = Array.Empty<EquippedRuneData>();",
+    "            if (loaded.EquippedItems == null) loaded.EquippedItems = Array.Empty<EquippedItemData>();\n            if (loaded.EquippedRunes == null) loaded.EquippedRunes = Array.Empty<EquippedRuneData>();\n            if (loaded.RuneDropClaimedStages == null) loaded.RuneDropClaimedStages = Array.Empty<int>();",
     "rune load null guard",
 )
 campaign = replace_once(
     campaign,
     "(loaded.SaveVersion != 1 && loaded.SaveVersion != 2 && loaded.SaveVersion != 3 && loaded.SaveVersion != 4)",
-    "(loaded.SaveVersion != 1 && loaded.SaveVersion != 2 && loaded.SaveVersion != 3 && loaded.SaveVersion != 4 && loaded.SaveVersion != 5)",
+    "(loaded.SaveVersion != 1 && loaded.SaveVersion != 2 && loaded.SaveVersion != 3 && loaded.SaveVersion != 4 && loaded.SaveVersion != 5 && loaded.SaveVersion != 6)",
     "save reader accepts v5",
 )
 campaign = replace_once(
@@ -144,7 +144,7 @@ campaign = replace_once(
                 if (!usedRuneSlots.Add(key)) continue;
                 equippedRunes.Add(entry);
             }
-            data.EquippedRunes = equippedRunes.ToArray();""",
+            data.EquippedRunes = equippedRunes.ToArray();\n\n            var claimedStages = new System.Collections.Generic.HashSet<int>();\n            foreach (int stage in data.RuneDropClaimedStages ?? Array.Empty<int>())\n                if (stage >= 1 && stage <= CampaignCatalog.StageCount) claimedStages.Add(stage);\n            data.RuneDropClaimedStages = new System.Collections.Generic.List<int>(claimedStages).ToArray();""",
     "rune loadout normalization",
 )
 # Include v5 in all migration paths while preserving earlier migrations.
@@ -242,22 +242,34 @@ api = """
             return result;
         }
 
-        public static bool TryGrantRuneDrop(int stageNumber, bool bossStage, out RuneDefinition dropped)
+        public static bool TryGrantRuneFirstClearDrops(int stageNumber, bool bossStage, out RuneDefinition[] dropped)
         {
             EnsureLoaded();
-            dropped = null;
+            dropped = Array.Empty<RuneDefinition>();
             if (stageNumber < 1 || stageNumber > CampaignCatalog.StageCount) return false;
-            // Boss victories always drop a rune; regular stages have a 20% drop chance.
-            if (!bossStage && UnityEngine.Random.value >= .20f) return false;
-            int slot = UnityEngine.Random.Range(0, 6);
-            var candidates = RuneCatalog.ForSlot(slot);
-            if (candidates.Length == 0) return false;
-            dropped = candidates[UnityEngine.Random.Range(0, candidates.Length)];
+            if (Array.Exists(current.RuneDropClaimedStages, x => x == stageNumber)) return true;
+
+            int quantity = bossStage ? 2 : 1;
+            var rewards = new System.Collections.Generic.List<RuneDefinition>();
+            for (int i = 0; i < quantity; i++)
+            {
+                int slot = UnityEngine.Random.Range(0, 6);
+                var candidates = RuneCatalog.ForSlot(slot);
+                if (candidates.Length == 0) return false;
+                rewards.Add(candidates[UnityEngine.Random.Range(0, candidates.Length)]);
+            }
+
             string previous = JsonUtility.ToJson(current);
-            ChangeInventoryQuantity(dropped.Id, 1);
-            if (Save()) return true;
+            foreach (var rune in rewards) ChangeInventoryQuantity(rune.Id, 1);
+            var claimed = new System.Collections.Generic.List<int>(current.RuneDropClaimedStages);
+            claimed.Add(stageNumber);
+            current.RuneDropClaimedStages = claimed.ToArray();
+            if (Save())
+            {
+                dropped = rewards.ToArray();
+                return true;
+            }
             current = JsonUtility.FromJson<CampaignSaveData>(previous) ?? new CampaignSaveData();
-            dropped = null;
             return false;
         }
 
@@ -298,19 +310,19 @@ if battle.count(drop_anchor) != 1:
     raise SystemExit("Rune patch: first-clear reward block anchor missing or duplicated")
 battle = battle.replace(
     drop_anchor,
-    'if (saved && CampaignProgress.TryGrantRuneDrop(currentStage.StageNumber, currentStage.IsBossStage, out RuneDefinition runeDrop)) WriteLog("RUNE DROP: " + runeDrop.Name + " [" + runeDrop.SetId + "].");\n                    ' + drop_anchor,
+    'if (saved && firstClear && CampaignProgress.TryGrantRuneFirstClearDrops(currentStage.StageNumber, currentStage.IsBossStage, out RuneDefinition[] runeDrops)) foreach (var runeDrop in runeDrops) WriteLog("RUNE DROP: " + runeDrop.Name + " [" + runeDrop.SetId + "].");\n                    ' + drop_anchor,
     1,
 )
 battle_path.write_text(battle, encoding="utf-8")
 
 # Idempotent static validation for the CI disposable copy.
 checks = {
-    "save version 5 migration": "public int SaveVersion = 5;" in campaign and "loaded.SaveVersion == 4" in campaign,
+    "save version 6 migration": "public int SaveVersion = 6;" in campaign and "loaded.SaveVersion == 5" in campaign,
     "six rune slots": "public static RuneDefinition[] GetEquippedRunes" in campaign and "new RuneDefinition[6]" in campaign,
     "unique slot inventory transactions": "public static bool EquipRune" in campaign and "ChangeInventoryQuantity(runeId, -1)" in campaign,
     "2/4/6 set bonuses": "pieces >= 6" in rune_catalog and "pieces >= 4" in rune_catalog and "pieces >= 2" in rune_catalog,
     "rune stats affect combat": "CampaignProgress.GetRuneBonuses(spec.InstanceId)" in battle and "runes.AttackPercent" in battle,
-    "boss and regular stage drops": "TryGrantRuneDrop(currentStage.StageNumber, currentStage.IsBossStage" in battle,
+    "first-clear rune rewards": "TryGrantRuneFirstClearDrops(currentStage.StageNumber, currentStage.IsBossStage" in battle and "firstClear" in battle,
 }
 failed = [name for name, ok in checks.items() if not ok]
 if failed:
