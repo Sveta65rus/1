@@ -121,6 +121,26 @@ export class DurakRoomCoordinator {
     const room = await this.store.loadRoom(input.roomId);
     if (!room) return { status: "not-found" };
     if (room.version !== input.expectedVersion) {
+      // Probe the command id under the store's room lock. This makes retries
+      // idempotent even when the first response was lost after commit.
+      const duplicate = await this.store.commitTransition({
+        roomId: input.roomId,
+        commandId: input.commandId,
+        expectedVersion: input.expectedVersion,
+        nextState: room.state,
+        events: [],
+      });
+      if (duplicate.status === "duplicate") {
+        const snapshot = await this.store.getReconnectSnapshot(input.roomId, input.playerId);
+        if (!snapshot) return { status: "not-found" };
+        this.clock.syncPersisted(input.roomId, snapshot.deadline);
+        return {
+          status: "duplicate",
+          roomVersion: snapshot.room.version,
+          view: snapshot.view,
+          events: [],
+        };
+      }
       return this.conflictSnapshot(input.roomId, input.playerId);
     }
 
