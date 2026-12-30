@@ -38,14 +38,16 @@ using UnityEngine.UI;
 
 namespace Glika.Summoners
 {
-    /// <summary>Mobile-friendly, rarity-aware portal reveal. Runs only after reward persistence succeeds.</summary>
+    /// <summary>Rarity-specific, mobile-friendly portal reveal. Starts only after reward persistence succeeds.</summary>
     public sealed class GlikaSummonCinematicOverlay : MonoBehaviour
     {
-        private RectTransform ringA, ringB, core;
+        private RectTransform ringA, ringB, ringC, core;
+        private RectTransform[] particles;
         private CanvasGroup group;
         private Text title, subtitle;
         private Color rarityColor;
-        private float duration = 2.35f;
+        private float duration = 2.2f;
+        private int rarityTier;
 
         public static void Play(Transform parent, SummonResult result)
         {
@@ -64,13 +66,19 @@ namespace Glika.Summoners
         {
             group = GetComponent<CanvasGroup>();
             group.alpha = 0f;
-            rarityColor = ColorFor(result.Rarity);
+            rarityTier = Tier(result.Rarity);
+            rarityColor = ColorForTier(rarityTier);
+            duration = new[] { 1.8f, 2.0f, 2.25f, 2.65f, 3.15f }[rarityTier];
+
             var backdrop = gameObject.AddComponent<Image>();
-            backdrop.color = new Color(.005f, .012f, .025f, .94f);
+            backdrop.color = new Color(.005f, .012f, .025f, .96f);
             backdrop.raycastTarget = true;
 
-            ringA = Ring("Portal Outer", 430f, 13f, rarityColor);
-            ringB = Ring("Portal Inner", 310f, 8f, Color.Lerp(rarityColor, Color.white, .55f));
+            ringA = Ring("Portal Outer", 430f, rarityTier >= 3 ? 17f : 12f, rarityColor);
+            ringB = Ring("Portal Inner", 300f, rarityTier >= 2 ? 10f : 7f, Color.Lerp(rarityColor, Color.white, .58f));
+            if (rarityTier >= 3)
+                ringC = Ring("Portal Sigil", 205f, 5f, Color.Lerp(rarityColor, Color.white, .28f));
+
             core = new GameObject("Portal Core", typeof(RectTransform)).GetComponent<RectTransform>();
             core.SetParent(transform, false);
             core.anchorMin = core.anchorMax = new Vector2(.5f, .56f);
@@ -78,6 +86,22 @@ namespace Glika.Summoners
             var coreImage = core.gameObject.AddComponent<Image>();
             coreImage.color = new Color(rarityColor.r, rarityColor.g, rarityColor.b, .22f);
             coreImage.raycastTarget = false;
+
+            int particleCount = new[] { 5, 7, 9, 12, 16 }[rarityTier];
+            particles = new RectTransform[particleCount];
+            for (int i = 0; i < particleCount; i++)
+            {
+                var dot = new GameObject("Portal Particle " + i, typeof(RectTransform));
+                dot.transform.SetParent(transform, false);
+                var rect = dot.GetComponent<RectTransform>();
+                rect.anchorMin = rect.anchorMax = new Vector2(.5f, .56f);
+                float diameter = rarityTier == 4 ? 11f : rarityTier >= 2 ? 9f : 7f;
+                rect.sizeDelta = new Vector2(diameter, diameter);
+                var image = dot.AddComponent<Image>();
+                image.color = Color.Lerp(rarityColor, Color.white, (i % 3) * .22f);
+                image.raycastTarget = false;
+                particles[i] = rect;
+            }
 
             title = MakeText("Creature Name", result.DisplayName.ToUpperInvariant(), 32, FontStyle.Bold);
             title.rectTransform.anchorMin = new Vector2(.08f, .25f);
@@ -87,7 +111,6 @@ namespace Glika.Summoners
             subtitle.rectTransform.anchorMin = new Vector2(.08f, .18f);
             subtitle.rectTransform.anchorMax = new Vector2(.92f, .25f);
             subtitle.color = rarityColor;
-
         }
 
         private RectTransform Ring(string name, float diameter, float thickness, Color color)
@@ -120,34 +143,78 @@ namespace Glika.Summoners
         private IEnumerator Run()
         {
             float t = 0f;
-            while (t < duration)
+            while (t < duration && this != null)
             {
                 t += Time.unscaledDeltaTime;
                 float p = Mathf.Clamp01(t / duration);
-                group.alpha = p < .16f ? p / .16f : (p > .82f ? (1f - p) / .18f : 1f);
-                ringA.localRotation = Quaternion.Euler(0, 0, -p * 270f);
-                ringB.localRotation = Quaternion.Euler(0, 0, p * 420f);
-                float pulse = 1f + Mathf.Sin(p * Mathf.PI * 8f) * .045f + p * .16f;
-                ringA.localScale = Vector3.one * pulse;
-                ringB.localScale = Vector3.one * (1.05f - p * .12f);
-                core.localScale = Vector3.one * (p < .48f ? Mathf.Lerp(.25f, 1.15f, p / .48f) : Mathf.Lerp(1.15f, .85f, (p - .48f) / .52f));
+                float fadeIn = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(p / .14f));
+                float fadeOut = 1f - Mathf.SmoothStep(.78f, 1f, p);
+                group.alpha = fadeIn * fadeOut;
+
+                ringA.localRotation = Quaternion.Euler(0, 0, -p * (250f + rarityTier * 55f));
+                ringB.localRotation = Quaternion.Euler(0, 0, p * (390f + rarityTier * 85f));
+                if (ringC != null) ringC.localRotation = Quaternion.Euler(0, 0, -p * 540f);
+
+                float pulse = 1f + Mathf.Sin(p * Mathf.PI * (6f + rarityTier)) * (.035f + rarityTier * .008f);
+                ringA.localScale = Vector3.one * (pulse * (1f + p * .10f));
+                ringB.localScale = Vector3.one * (1.04f - p * .10f);
+                if (ringC != null) ringC.localScale = Vector3.one * (1f + Mathf.Sin(p * Mathf.PI * 4f) * .06f);
+
+                float coreScale = p < .48f
+                    ? Mathf.Lerp(.12f, 1.2f + rarityTier * .08f, Mathf.SmoothStep(0f, 1f, p / .48f))
+                    : Mathf.Lerp(1.2f + rarityTier * .08f, .86f, (p - .48f) / .52f);
+                core.localScale = Vector3.one * coreScale;
+                UpdateParticles(p);
                 yield return null;
             }
+            if (group != null) group.alpha = 0f;
             Destroy(gameObject);
         }
 
-        private static Color ColorFor(string rarity)
+        private void UpdateParticles(float progress)
         {
-            switch ((rarity ?? "").ToLowerInvariant())
+            if (particles == null) return;
+            float radius = 158f + rarityTier * 10f;
+            float rotation = progress * Mathf.PI * 2f * (rarityTier % 2 == 0 ? 1f : -1f);
+            for (int i = 0; i < particles.Length; i++)
             {
-                case "uncommon": return new Color(.22f, 1f, .48f);
-                case "rare": return new Color(.20f, .62f, 1f);
-                case "epic": return new Color(.72f, .30f, 1f);
-                case "legendary": return new Color(1f, .67f, .12f);
-                default: return new Color(.72f, .82f, .92f);
+                float angle = rotation + Mathf.PI * 2f * i / particles.Length;
+                float wobble = 1f + Mathf.Sin(progress * Mathf.PI * 8f + i) * .055f;
+                particles[i].anchoredPosition = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius * wobble;
+                float twinkle = .55f + .45f * Mathf.Abs(Mathf.Sin(progress * Mathf.PI * 5f + i * .7f));
+                var image = particles[i].GetComponent<Image>();
+                if (image != null)
+                {
+                    Color c = image.color;
+                    c.a = twinkle;
+                    image.color = c;
+                }
             }
         }
 
+        private static int Tier(string rarity)
+        {
+            switch ((rarity ?? "").ToLowerInvariant())
+            {
+                case "uncommon": return 1;
+                case "rare": return 2;
+                case "epic": return 3;
+                case "legendary": return 4;
+                default: return 0;
+            }
+        }
+
+        private static Color ColorForTier(int tier)
+        {
+            switch (tier)
+            {
+                case 1: return new Color(.22f, 1f, .48f);
+                case 2: return new Color(.20f, .62f, 1f);
+                case 3: return new Color(.72f, .30f, 1f);
+                case 4: return new Color(1f, .67f, .12f);
+                default: return new Color(.72f, .82f, .92f);
+            }
+        }
     }
 
     /// <summary>Procedural segmented ring; no external sprite or shader dependency.</summary>
@@ -176,5 +243,6 @@ namespace Glika.Summoners
     }
 }
 '''
+
 OUT.write_text(source, encoding="utf-8")
 print("Installed rarity-aware summon portal overlay (visual-only; no Audio module dependency).")
