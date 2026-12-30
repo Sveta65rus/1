@@ -105,11 +105,11 @@ export class TurnClock {
     this.current.delete(roomId);
   }
 
-  private arm(deadline: TurnDeadline): void {
+  private arm(deadline: TurnDeadline, minimumDelayMs = 0): void {
     if (this.stopped) return;
     this.clearLocal(deadline.roomId);
     this.current.set(deadline.roomId, deadline);
-    const delay = Math.min(MAX_TIMER_DELAY_MS, Math.max(0, deadline.deadlineAt - this.now()));
+    const delay = Math.min(MAX_TIMER_DELAY_MS, Math.max(minimumDelayMs, deadline.deadlineAt - this.now(), 0));
     const timer = setTimeout(() => {
       this.timers.delete(deadline.roomId);
       void this.fire(deadline);
@@ -136,8 +136,8 @@ export class TurnClock {
       this.clearLocal(deadline.roomId, deadline.timeoutId);
     } catch {
       if (claimed) await this.repository.release(deadline);
-      this.arm(deadline);
-      // The persisted deadline is retried; the room handler should log its own failure.
+      this.arm(deadline, 1_000);
+      // Avoid a tight retry loop; the durable deadline remains due.
     }
   }
 }
