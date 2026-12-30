@@ -44,7 +44,8 @@ export default function App() {
   const [roomCode, setRoomCode] = useState("");
   const [roomId, setRoomId] = useState((import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_DURAK_ROOM_ID ?? "");
   const [autoJoinRoomId, setAutoJoinRoomId] = useState<string | null>(null);
-  const [wsUrl, setWsUrl] = useState((import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_DURAK_WS_URL ?? "");
+  const defaultWsUrl = `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/ws`;
+  const [wsUrl, setWsUrl] = useState((import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_DURAK_WS_URL || defaultWsUrl);
   const apiUrl = (import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_DURAK_API_URL ?? window.location.origin;
   const [guest, setGuest] = useState<GuestSession | null>(null);
   const [lobbyRooms, setLobbyRooms] = useState<LobbyRoom[]>([]);
@@ -283,7 +284,7 @@ export default function App() {
         <span className="eyebrow"><span className="live-dot" /> КАРТОЧНАЯ ИГРА GLIKA</span>
         <h1>ТВОЙ ХОД.<br /><em>ТВОИ ПРАВИЛА.</em></h1>
         <p>Классический дурак в новой цифровой вселенной. Собирай друзей, занимай место за столом и играй.</p>
-        <div className="hero-actions"><button className="action-primary large" onClick={() => setScreen("table")}>Играть в демо <span>→</span></button><button className="action-secondary large" onClick={() => setMessage("Онлайн-комнаты подключим на следующем этапе.")}>Как играть</button></div>
+        <div className="hero-actions"><button className="action-primary large" disabled={!guest || lobbyBusy} onClick={quickJoin}>Играть онлайн <span>→</span></button><button className="action-secondary large" onClick={() => setMessage("Онлайн-комнаты подключим на следующем этапе.")}>Как играть</button></div>
         <div className="hero-stats"><div><strong>36</strong><span>КАРТ В КОЛОДЕ</span></div><div><strong>2–6</strong><span>ИГРОКОВ</span></div><div><strong>0 ₽</strong><span>БЕЗ ПЛАТЫ ЗА ИГРУ</span></div></div>
       </div>
       <div className="hero-art" aria-label="Карты на игровом столе">
@@ -325,7 +326,7 @@ export default function App() {
         </article>
         <article className="lobby-card">
           <div className="card-icon">#</div><span className="eyebrow">ПРИСОЕДИНИТЬСЯ</span><h3>Войти по коду</h3><p>Введи код приватной комнаты, чтобы присоединиться к друзьям.</p>
-          <input className="code-input" value={wsUrl} onChange={(event) => setWsUrl(event.target.value)} placeholder="wss://домен/ws" aria-label="WebSocket URL" />
+          <p className="connection-hint">Сервер: {new URL(wsUrl).host}</p>
           <input className="code-input" value={roomId} onChange={(event) => setRoomId(event.target.value)} placeholder="ID КОМНАТЫ" aria-label="ID комнаты" />
           <input className="code-input" value={roomCode} onChange={(event) => setRoomCode(event.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="КОД ДОСТУПА (ЕСЛИ НУЖЕН)" inputMode="numeric" aria-label="Код доступа" />
           <button className="text-button" onClick={connectToRoom}>Подключиться · {connectionStatus} <span>↗</span></button>
