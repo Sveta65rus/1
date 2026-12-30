@@ -1663,6 +1663,16 @@ shutil.copyfile(collection_module, RUNTIME_DIR / "CollectionRosterService.cs")
 shutil.copyfile(squad_module, RUNTIME_DIR / "SquadRosterService.cs")
 shutil.copyfile(ui_module, RUNTIME_DIR / "CollectionRosterPanel.cs")
 
+# Focused EditMode tests are copied only into the disposable Unity project.
+editmode_source = PATCH_DIR / "Tests" / "EditMode"
+editmode_target = PROJECT / "Assets" / "Tests" / "EditMode"
+for test_name in ("GLIKA.Summoners.EditModeTests.asmdef", "EquipmentInstancePersistenceTests.cs"):
+    source_file = editmode_source / test_name
+    if not source_file.is_file():
+        raise SystemExit("Missing equipment EditMode test source: " + str(source_file))
+    editmode_target.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source_file, editmode_target / test_name)
+
 
 # Align generated legacy starter SkillDefinition assets with the live battle contract.
 # This edits only the disposable Unity copy at PROJECT, never the protected source tree.
