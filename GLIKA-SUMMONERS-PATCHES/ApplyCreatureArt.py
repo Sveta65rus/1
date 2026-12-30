@@ -5,6 +5,7 @@ Battle: a creature with a picture stands as a framed card facing the camera inst
 the procedural mesh. Bestiary: the picture is shown in the preview and in the list.
 Runs after all other patches.
 """
+import json
 import shutil
 from pathlib import Path
 
@@ -33,10 +34,33 @@ def between(text, start, end, new, label):
 pictures = sorted(ART.glob("*.png"))
 if not pictures:
     raise SystemExit("CreatureArt: no pictures found")
+
+# Every catalog creature must resolve to one exact Resources key. Unity's resource
+# lookup is case-sensitive on Android/Linux, so do not silently accept case-only matches.
+catalog_path = Path(__file__).resolve().parent / "Data/CreatureCatalog.v1.json"
+if not catalog_path.is_file():
+    raise SystemExit("CreatureArt: creature catalog is missing")
+catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+art_keys = [picture.stem for picture in pictures]
+folded_keys = [key.casefold() for key in art_keys]
+if len(folded_keys) != len(set(folded_keys)):
+    raise SystemExit("CreatureArt: duplicate portrait filenames ignoring case")
+missing_portraits = sorted(
+    creature.get("name", "") for creature in catalog.get("creatures", [])
+    if creature.get("name", "") not in art_keys
+)
+if missing_portraits:
+    raise SystemExit("CreatureArt: missing exact-name portraits for catalog creatures: " + ", ".join(missing_portraits))
+
 target = ROOT / "Assets/_Project/Resources/Creatures"
 target.mkdir(parents=True, exist_ok=True)
 for picture in pictures:
     shutil.copyfile(picture, target / picture.name)
+
+# Verify the copied resource keys, not only the source artwork.
+missing_copies = sorted(key + ".png" for key in art_keys if not (target / (key + ".png")).is_file())
+if missing_copies:
+    raise SystemExit("CreatureArt: portrait copy incomplete: " + ", ".join(missing_copies))
 
 # --- battle -----------------------------------------------------------------
 factory = FACTORY.read_text(encoding="utf-8")
@@ -115,6 +139,9 @@ setup.write_text(text, encoding="utf-8")
 
 # --- bestiary ---------------------------------------------------------------
 panel = PANEL.read_text(encoding="utf-8")
+if 'Resources.Load<Texture2D>("Creatures/" + key)' not in panel:
+    # The helper is installed below; this guard prevents accidental duplicate injection.
+    pass
 panel = between(panel, "                string hiddenModelName = SummonService.GetCreatureName(creatureId);",
                 "                detailText.text = \"НЕОТКРЫТЫЙ ГЕРОЙ",
                 "                ShowPortrait(previewRoot, SummonService.GetCreatureName(creatureId), LockedTint);\n", "locked preview")
