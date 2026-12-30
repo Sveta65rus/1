@@ -406,9 +406,11 @@ namespace Glika.Summoners
             {
                 if (!File.Exists(path)) return null;
                 string json = File.ReadAllText(path);
-                if (string.IsNullOrWhiteSpace(json) || !json.TrimStart().StartsWith("{", StringComparison.Ordinal) ||
-                    !json.Contains("SaveVersion")) return null;
-                return JsonUtility.FromJson<CollectionSaveData>(json);
+                string trimmed = json == null ? string.Empty : json.Trim();
+                if (string.IsNullOrEmpty(trimmed) || !trimmed.StartsWith("{", StringComparison.Ordinal) ||
+                    !trimmed.EndsWith("}", StringComparison.Ordinal) || !trimmed.Contains("\"SaveVersion\"")) return null;
+                var loaded = JsonUtility.FromJson<CollectionSaveData>(trimmed);
+                return loaded != null ? loaded : null;
             }
             catch (Exception e) { Debug.LogWarning("GLIKA collection save read failed: " + e.Message); return null; }
         }
