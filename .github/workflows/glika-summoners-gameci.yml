@@ -94,12 +94,14 @@ jobs:
               raise SystemExit("First-clear basic and boss rare summon-scroll rewards are missing")
           rune_catalog = root / "Assets/_Project/Scripts/Campaign/RuneCatalog.cs"
           campaign = (root / "Assets/_Project/Scripts/Campaign/CampaignProgress.cs").read_text(encoding="utf-8")
-          if not rune_catalog.is_file() or "public int SaveVersion = 5;" not in campaign:
+          if not rune_catalog.is_file() or "public int SaveVersion = 6;" not in campaign:
               raise SystemExit("Six-slot rune catalog or v5 save migration is missing")
           if "GetRuneBonuses(spec.InstanceId)" not in battle or "runes.AttackPercent" not in battle:
               raise SystemExit("Rune stats and set bonuses are not integrated into combat")
-          if "TryGrantRuneDrop(currentStage.StageNumber, currentStage.IsBossStage" not in battle:
+          if "TryGrantRuneFirstClearDrops(currentStage.StageNumber, currentStage.IsBossStage" not in battle or "RuneDropClaimedStages" not in campaign:
               raise SystemExit("Post-victory rune drop integration is missing")
+          if "BuildRuneOverlay()" not in ui_collection.read_text(encoding="utf-8") or "EquipNextRune" not in ui_collection.read_text(encoding="utf-8"):
+              raise SystemExit("Interactive six-slot rune loadout UI is missing")
           if "private void UpdateTurnOrderUi()" not in battle_ui or "OrderByDescending(x => x.AtbGauge)" not in battle_ui or "turnOrderGaugeFills[i].fillAmount" not in battle_ui:
               raise SystemExit("Live ATB turn-order bars are missing from the battle UI")
           build = (root / "Assets/Editor/GlikaAndroidBuild.cs").read_text(encoding="utf-8")
