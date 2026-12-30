@@ -66,7 +66,7 @@ export default function App() {
     try {
       const room = await quickJoinLobbyRoom(apiUrl, guest.token);
       setRoomId(room.roomId);
-      setAutoJoinRoomId(room.roomId);
+      setAutoJoinRoomId(room.status === "active" || room.playerCount >= room.capacity ? null : room.roomId);
       setRoomCode("");
       if (room.status === "active" || room.playerCount === room.capacity) {
         setMessage("Нашли стол. Подключаем партию…");
@@ -122,7 +122,7 @@ export default function App() {
     try {
       const room = await joinLobbyRoom(apiUrl, guest.token, code);
       setRoomId(room.roomId);
-      setAutoJoinRoomId(room.roomId);
+      setAutoJoinRoomId(room.playerCount < room.capacity ? room.roomId : null);
       setRoomCode("");
       if (room.playerCount < room.capacity) {
         setMessage(`Вы за столом ${room.joinCode}: ожидаем остальных игроков (${room.playerCount}/${room.capacity}).`);
