@@ -331,13 +331,13 @@ patch("Summoning/CollectionRosterPanel.cs", [
 
 # the reveal showed only rings: show the hero who came
 patch("Summoning/GlikaSummonCinematicOverlay.cs", [
-    ("private float duration = 2.35f;", "private float duration = 3.4f;"),
+    ("private float duration = 2.2f;", "private float duration = 2.2f;"),
     ("            coreImage.raycastTarget = false;\n", """            coreImage.raycastTarget = false;
 
             var art = Resources.Load<Texture2D>("Creatures/" + result.DisplayName);
             if (art != null)
             {
-                core.sizeDelta = new Vector2(440f, 440f);
+                core.sizeDelta = new Vector2(210f, 210f);
                 coreImage.enabled = false;
                 var hero = new GameObject("Hero", typeof(RectTransform));
                 hero.transform.SetParent(core, false);
