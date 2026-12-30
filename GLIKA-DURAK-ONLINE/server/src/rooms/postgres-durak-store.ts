@@ -250,6 +250,26 @@ export class PostgresDurakStore implements TurnDeadlineRepository {
     });
   }
 
+  /**
+   * Mark the authenticated member online, then return a private resync snapshot.
+   * The caller must pass a stable commandId and retry on version conflict.
+   */
+  async reconnectPlayer(
+    roomId: string,
+    authenticatedPlayerId: string,
+    commandId: string,
+  ): Promise<{
+    readonly commit: CommitResult;
+    readonly snapshot: Awaited<ReturnType<PostgresDurakStore["getReconnectSnapshot"]>>;
+  }> {
+    const commit = await this.setPlayerConnected(roomId, authenticatedPlayerId, true, commandId);
+    if (commit.status === "version-conflict") {
+      return { commit, snapshot: null };
+    }
+    const snapshot = await this.getReconnectSnapshot(roomId, authenticatedPlayerId);
+    return { commit, snapshot };
+  }
+
   /** List active room IDs for boot-time state restoration. */
   async listActiveRooms(): Promise<readonly string[]> {
     const result = await this.pool.query<{ room_id: string }>(
