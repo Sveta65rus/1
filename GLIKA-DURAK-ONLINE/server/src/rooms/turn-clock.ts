@@ -25,8 +25,8 @@ export interface TurnDeadlineRepository {
   /** Return durable deadlines, including ones whose deadlineAt is in the past. */
   listPending(): Promise<readonly TurnDeadline[]>;
   /**
-   * Atomically claim and remove a due deadline iff all identity fields still
-   * match. Implement as a conditional DELETE/UPDATE in the durable store.
+   * Atomically acquire a short lease for a due deadline iff all identity
+   * fields match and no unexpired lease exists. Keep the row until complete().
    */
   claimDue(deadline: TurnDeadline, now: number, leaseUntil: number): Promise<boolean>;
   /** Delete only after the timeout transition has been committed successfully. */
