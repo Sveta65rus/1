@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, createGameState, resolveRound, toPlayerView } from "../../src/game/engine/state.js";
+import { applyAction, createGameState, resolveRound, resolveTurnTimeout, toPlayerView } from "../../src/game/engine/state.js";
 import type { Card, InitialDeal } from "../../src/game/engine/types.js";
 
 const card = (id: string, suit: Card["suit"], rank: Card["rank"]): Card => ({ id, suit, rank });
@@ -129,6 +129,33 @@ describe("complete round progression", () => {
     expect(result.state.winnerIds).toEqual(["a", "b"]);
   });
 
+  it("automatically makes the defender take the table after a timeout", () => {
+    const attacked = applyAction(start(), "a", { type: "attack", cardId: "a6" }).state;
+    const result = resolveTurnTimeout(attacked, "b");
+    expect(result.state.phase).toBe("round-resolution");
+    expect(result.state.players.find((player) => player.id === "b")?.hand.map((entry) => entry.id)).toContain("a6");
+    expect(result.events.map((event) => event.type)).toEqual(["turn-timed-out", "defender-took"]);
+  });
+
+  it("skips an attacker whose attack timer expires", () => {
+    const result = resolveTurnTimeout(start(), "a");
+    expect(result.state.phase).toBe("attack");
+    expect(result.state.attackerId).toBe("b");
+    expect(result.state.defenderId).toBe("c");
+    expect(result.events.map((event) => event.type)).toEqual(["turn-timed-out", "player-skipped"]);
+  });
+
+  it("skips a timed-out throw-in opportunity without changing the table", () => {
+    const attacked = applyAction(start(), "a", { type: "attack", cardId: "a6" }).state;
+    const result = resolveTurnTimeout(attacked, "c");
+    expect(result.state).toBe(attacked);
+    expect(result.state.table).toEqual(attacked.table);
+    expect(result.events.map((event) => event.type)).toEqual(["turn-timed-out", "player-skipped"]);
+  });
+
+  it("rejects a timeout from a player who is not the attacker during attack phase", () => {
+    expect(() => resolveTurnTimeout(start(), "c")).toThrow();
+  });
   it("transfers an attack to the next player only in transfer mode", () => {
     const transferDeal: InitialDeal = {
       ...deal,
