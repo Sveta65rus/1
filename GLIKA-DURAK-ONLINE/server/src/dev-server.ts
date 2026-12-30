@@ -15,7 +15,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65_535) {
 }
 
 function authenticate(request: IncomingMessage): { userId: string } | null {
-  const token = request.headers.authorization;
+  const token = new URL(request.url ?? "/", "http://127.0.0.1").searchParams.get("token");
   if (token === "Bearer demo-player-1") return { userId: "demo-player-1" };
   if (token === "Bearer demo-player-2") return { userId: "demo-player-2" };
   return null;
