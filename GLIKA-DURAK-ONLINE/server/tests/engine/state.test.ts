@@ -273,7 +273,12 @@ describe("draw and take edge cases", () => {
       .toEqual(["c6"]);
     expect(resolved.state.drawPile).toHaveLength(0);
     expect(resolved.state.trumpCardAvailable).toBe(false);
-    expect(resolved.events.map((event) => event.type)).toEqual(["cards-drawn", "cards-drawn"]);
+    expect(resolved.events).toHaveLength(1);
+    expect(resolved.events[0]).toMatchObject({
+      type: "cards-drawn",
+      playerId: "a",
+      cards: [card("draw", "clubs", 10), card("trump", "spades", 6)],
+    });
   });
 });
 
