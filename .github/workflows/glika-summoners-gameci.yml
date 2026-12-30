@@ -89,8 +89,6 @@ jobs:
               raise SystemExit("Speed-based ATB combat scheduling is missing or incomplete")
           if "private void UpdateTurnOrderUi()" not in battle_ui or "OrderByDescending(x => x.AtbGauge)" not in battle_ui or "turnOrderGaugeFills[i].fillAmount" not in battle_ui:
               raise SystemExit("Live ATB turn-order bars are missing from the battle UI")
-          if "private void UpdateTurnOrderUi()" not in battle_ui or "turnQueue[i]" not in battle_ui or '"\\nSPD "' not in battle_ui:
-              raise SystemExit("Speed-based battle turn-order strip is missing or is not bound to the live turn queue")
           build = (root / "Assets/Editor/GlikaAndroidBuild.cs").read_text(encoding="utf-8")
           for label, source in (("BattlePrototype", battle), ("GuardianVisualFactory", factory)):
               for forbidden in ("Shader.Find(", "new Material(", ".material"):
