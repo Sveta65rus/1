@@ -1,0 +1,39 @@
+name: GLIKA Durak Server CI
+
+on:
+  push:
+    branches:
+      - feature/durak-engine-completion
+    paths:
+      - "GLIKA-DURAK-ONLINE/server/**"
+      - ".github/workflows/durak-server-ci.yml"
+  pull_request:
+    branches:
+      - feature/glika-durak-online
+    paths:
+      - "GLIKA-DURAK-ONLINE/server/**"
+      - ".github/workflows/durak-server-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: TypeScript and engine tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: GLIKA-DURAK-ONLINE/server
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+      - name: TypeScript typecheck
+        run: npm run typecheck
+      - name: Run engine tests
+        run: npm test
