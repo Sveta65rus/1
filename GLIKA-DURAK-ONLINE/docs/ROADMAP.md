@@ -66,6 +66,8 @@
 - [x] Добавить PostgreSQL 16 integration service в CI; выполнять миграции и integration suite на настоящем PostgreSQL.
 - [x] Добавить идемпотентный migration runner с advisory lock и таблицей применённых миграций.
 - [x] Проверить реальную БД: создание комнаты с дедлайном, транзакции и event journal, конкурентные команды, idempotency, timeout lease, приватный reconnect и replay событий.
+- [x] Добавить `createDurakRuntime`: единая сборка pg.Pool, миграций, store, room coordinator, восстановления TurnClock и WebSocket gateway.
+- [x] Проверить runtime bootstrap и health endpoint на PostgreSQL integration test (6/6 integration tests; CI: 59 unit + 6 integration).
 - [x] Добавить отдельный локальный PostgreSQL Compose stack и `.env.example` (порт 55432, отдельный volume).
 - [ ] Подключить production auth/VPN adapters, затем провести end-to-end тесты двух независимых клиентов и восстановления после перезапуска.
 
