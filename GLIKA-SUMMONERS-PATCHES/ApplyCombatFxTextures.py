@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Wire the existing FxArt textures into combat feedback in the disposable Unity copy."""
+import shutil
 from pathlib import Path
 
 ROOT = Path("GLIKA-SUMMONERS-UNITY")
@@ -21,6 +22,12 @@ required_textures = {"burst.png", "bolt.png", "glow.png", "leaf.png", "ring.png"
 missing = sorted(name for name in required_textures if not (FX / name).is_file())
 if missing:
     raise SystemExit("CombatFx: missing required textures: " + ", ".join(missing))
+
+# Resources.Load<Texture2D>("FxArt/<name>") requires these files inside the Unity Resources tree.
+UNITY_FX = ROOT / "Assets/_Project/Resources/FxArt"
+UNITY_FX.mkdir(parents=True, exist_ok=True)
+for filename in sorted(required_textures):
+    shutil.copyfile(FX / filename, UNITY_FX / filename)
 
 text = BATTLE.read_text(encoding="utf-8")
 
