@@ -37,7 +37,7 @@ jobs:
           python-version: '3.12'
 
       - name: Validate runtime patch script syntax
-        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py GLIKA-SUMMONERS-PATCHES/ApplyAbilitySystem.py GLIKA-SUMMONERS-PATCHES/migrate_ability_catalog.py GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py GLIKA-SUMMONERS-PATCHES/validate_ability_system.py GLIKA-SUMMONERS-PATCHES/ApplyBattleAbilityPassiveIntegration.py GLIKA-SUMMONERS-PATCHES/validate_battle_ability_passives.py GLIKA-SUMMONERS-PATCHES/validate_instance_equipment.py GLIKA-SUMMONERS-PATCHES/validate_graphics_assets.py "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
+        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py GLIKA-SUMMONERS-PATCHES/ApplyCombatFxTextures.py GLIKA-SUMMONERS-PATCHES/ApplyAbilitySystem.py GLIKA-SUMMONERS-PATCHES/migrate_ability_catalog.py GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py GLIKA-SUMMONERS-PATCHES/validate_ability_system.py GLIKA-SUMMONERS-PATCHES/ApplyBattleAbilityPassiveIntegration.py GLIKA-SUMMONERS-PATCHES/validate_battle_ability_passives.py GLIKA-SUMMONERS-PATCHES/validate_instance_equipment.py GLIKA-SUMMONERS-PATCHES/validate_graphics_assets.py "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
 
       - name: Validate graphics asset package
         run: python GLIKA-SUMMONERS-PATCHES/validate_graphics_assets.py
@@ -62,6 +62,7 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
           python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyCombatFxTextures.py
           python GLIKA-SUMMONERS-PATCHES/validate_instance_equipment.py --project "$DEST"
           python - <<'PY'
           from pathlib import Path
