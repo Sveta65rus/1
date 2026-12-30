@@ -1228,6 +1228,13 @@ campaign = replace_once(campaign,
 
 
 collection_api += """
+        public static bool IsEquipmentEquippedByAnotherInstance(string itemId, string instanceId)
+        {
+            EnsureLoaded();
+            return Array.Exists(current.EquippedItems, x => x != null && x.ItemId == itemId &&
+                !string.IsNullOrEmpty(x.InstanceId) && x.InstanceId != instanceId);
+        }
+
         public static EquipmentDefinition GetEquippedEquipmentForInstance(string instanceId)
         {
             EnsureLoaded();
