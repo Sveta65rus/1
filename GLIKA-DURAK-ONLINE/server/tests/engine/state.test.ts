@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, createGameState, toPlayerView } from "../../src/game/engine/state.js";
+import { applyAction, createGameState, resolveRound, toPlayerView } from "../../src/game/engine/state.js";
 import type { Card, InitialDeal } from "../../src/game/engine/types.js";
 
 const card = (id: string, suit: Card["suit"], rank: Card["rank"]): Card => ({ id, suit, rank });
@@ -79,5 +79,75 @@ describe("authoritative game state", () => {
   it("rejects unknown players", () => {
     expect(() => toPlayerView(start(), "intruder")).toThrow();
     expect(() => applyAction(start(), "intruder", { type: "take" })).toThrow();
+  });
+});
+
+
+describe("complete round progression", () => {
+  it("draws in attack order and rotates after a successful defense", () => {
+    const attacked = applyAction(start(), "a", { type: "attack", cardId: "a6" }).state;
+    const defended = applyAction(attacked, "b", { type: "defend", pairIndex: 0, cardId: "b7" }).state;
+    const completed = applyAction(defended, "b", { type: "finish-attack" }).state;
+    const result = resolveRound(completed);
+
+    expect(result.state.phase).toBe("attack");
+    expect(result.state.attackerId).toBe("b");
+    expect(result.state.defenderId).toBe("c");
+    expect(result.state.players.find((player) => player.id === "a")?.hand).toHaveLength(3);
+    expect(result.state.trumpCardAvailable).toBe(false);
+    expect(result.state.drawPile).toHaveLength(0);
+    expect(result.events).toHaveLength(2);
+  });
+
+  it("starts the next attack after the player who took the cards", () => {
+    const attacked = applyAction(start(), "a", { type: "attack", cardId: "a6" }).state;
+    const taken = applyAction(attacked, "b", { type: "take" }).state;
+    const result = resolveRound(taken);
+
+    expect(result.state.attackerId).toBe("c");
+    expect(result.state.defenderId).toBe("a");
+    expect(result.state.players.find((player) => player.id === "b")?.hand).toHaveLength(3);
+  });
+
+  it("ends the game when the draw pile is empty and only one player has cards", () => {
+    const initial = start();
+    const terminal: typeof initial = {
+      ...initial,
+      phase: "round-resolution",
+      drawPile: [],
+      trumpCardAvailable: false,
+      players: [
+        { id: "a", hand: [], connected: true },
+        { id: "b", hand: [], connected: true },
+        { id: "c", hand: [card("last-card", "clubs", 9)], connected: true },
+      ],
+    };
+    const result = resolveRound(terminal);
+    expect(result.state.phase).toBe("finished");
+    expect(result.state.loserId).toBe("c");
+    expect(result.state.winnerIds).toEqual(["a", "b"]);
+  });
+
+  it("transfers an attack to the next player only in transfer mode", () => {
+    const transferDeal: InitialDeal = {
+      ...deal,
+      players: [
+        deal.players[0]!,
+        { playerId: "b", hand: [card("b6", "clubs", 6), card("b8", "spades", 8)] },
+        { playerId: "c", hand: [card("c6", "diamonds", 6), card("c7", "clubs", 7)] },
+      ],
+    };
+    const game = createGameState(transferDeal, {
+      mode: "transfer",
+      attackerId: "a",
+      defenderId: "b",
+    });
+    const attacked = applyAction(game, "a", { type: "attack", cardId: "a6" }).state;
+    const transferred = applyAction(attacked, "b", { type: "transfer", cardId: "b6" });
+
+    expect(transferred.state.attackerId).toBe("b");
+    expect(transferred.state.defenderId).toBe("c");
+    expect(transferred.state.table).toHaveLength(2);
+    expect(transferred.events[0]?.type).toBe("attack-transferred");
   });
 });
