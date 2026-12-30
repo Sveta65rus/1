@@ -274,7 +274,7 @@ campaign_path.write_text(campaign, encoding="utf-8")
 battle = battle_path.read_text(encoding="utf-8")
 battle = replace_once(
     battle,
-    "            EquipmentDefinition equipment = ally ? CampaignProgress.GetEquippedEquipment(spec.Name) : null;\n            int maxHp = Mathf.RoundToInt(spec.Hp * growth * stageScale * (isBoss ? 2.3f : 1f)) + (equipment == null ? 0 : equipment.Health);",
+    "            EquipmentDefinition equipment = ally ? CampaignProgress.GetEquippedEquipment(spec.CreatureId ?? spec.Name) : null;\n            int maxHp = Mathf.RoundToInt(spec.Hp * growth * stageScale * (isBoss ? 2.3f : 1f)) + (equipment == null ? 0 : equipment.Health);",
     """            EquipmentDefinition equipment = ally ? CampaignProgress.GetEquippedEquipment(spec.CreatureId ?? spec.Name) : null;
             RuneStatBonuses runes = ally ? CampaignProgress.GetRuneBonuses(spec.InstanceId) : default(RuneStatBonuses);
             int maxHp = Mathf.RoundToInt((spec.Hp * growth * stageScale * (isBoss ? 2.3f : 1f) +
