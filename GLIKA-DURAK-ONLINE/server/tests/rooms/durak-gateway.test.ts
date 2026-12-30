@@ -218,6 +218,10 @@ describe("Durak WebSocket gateway", () => {
     });
     expect(lobbyResponse.status).toBe(200);
     expect(lobbyResponse.headers.get("access-control-allow-origin")).toBe("https://game.glika.example");
+
+    // Browsers may omit Origin on same-origin GET requests; public lobby reads remain available.
+    const sameOriginList = await fetch(`${base}/lobby/rooms`);
+    expect(sameOriginList.status).toBe(200);
   });
 
   it("limits guest session issuance to ten requests per minute per source", async () => {
