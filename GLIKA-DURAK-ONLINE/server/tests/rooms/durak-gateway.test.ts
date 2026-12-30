@@ -205,6 +205,19 @@ describe("Durak WebSocket gateway", () => {
       headers: { origin: "https://attacker.example", "access-control-request-method": "POST" },
     });
     expect(denied.status).toBe(403);
+
+    const guestResponse = await fetch(`${base}/auth/guest`, {
+      method: "POST",
+      headers: { origin: "https://game.glika.example" },
+    });
+    expect(guestResponse.status).toBe(201);
+    expect(guestResponse.headers.get("access-control-allow-origin")).toBe("https://game.glika.example");
+
+    const lobbyResponse = await fetch(`${base}/lobby/rooms`, {
+      headers: { origin: "https://game.glika.example" },
+    });
+    expect(lobbyResponse.status).toBe(200);
+    expect(lobbyResponse.headers.get("access-control-allow-origin")).toBe("https://game.glika.example");
   });
 
   it("limits guest session issuance to ten requests per minute per source", async () => {
