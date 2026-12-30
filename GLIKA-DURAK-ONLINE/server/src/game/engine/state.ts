@@ -1,4 +1,4 @@
-import { canAddAttack, canDefend, type AttackPair } from "./table.js";
+import { canAddAttack, canDefend, canTransfer, type AttackPair } from "./table.js";
 import type { Card, GameMode, InitialDeal, Suit } from "./types.js";
 
 export type GamePhase = "attack" | "defense" | "round-resolution" | "finished";
@@ -10,10 +10,8 @@ export interface PlayerState {
 }
 
 export interface RoomRules {
-  readonly mode: GameMode;
-  /** Whether players other than the attacker may add legal throw-in cards. */
+  readonly mode: Exclude<GameMode, "chinese">;
   readonly allowOtherPlayersThrowIn: boolean;
-  /** Maximum cards in one attack; never exceeds defender's starting hand size. */
   readonly maxAttackCards: number;
 }
 
@@ -24,18 +22,22 @@ export interface GameState {
   readonly defenderId: string;
   readonly trumpCard: Card;
   readonly trumpSuit: Suit;
-  /** Hidden server-only draw pile. Never include it in a player view. */
+  /** Hidden server-only draw pile. The exposed trump is drawn after this pile. */
   readonly drawPile: readonly Card[];
+  readonly trumpCardAvailable: boolean;
   readonly discardPile: readonly Card[];
   readonly table: readonly AttackPair[];
   readonly defenderInitialHandSize: number;
   readonly rules: RoomRules;
   readonly winnerIds: readonly string[];
+  /** Set only when the draw pile, including the exposed trump, is empty. */
+  readonly loserId: string | null;
 }
 
 export type GameAction =
   | { readonly type: "attack"; readonly cardId: string }
   | { readonly type: "throw-in"; readonly cardId: string }
+  | { readonly type: "transfer"; readonly cardId: string }
   | { readonly type: "defend"; readonly pairIndex: number; readonly cardId: string }
   | { readonly type: "take" }
   | { readonly type: "finish-attack" };
@@ -43,11 +45,17 @@ export type GameAction =
 export type GameEvent =
   | { readonly type: "card-attacked"; readonly playerId: string; readonly card: Card }
   | { readonly type: "card-thrown-in"; readonly playerId: string; readonly card: Card }
+  | { readonly type: "attack-transferred"; readonly fromPlayerId: string; readonly toPlayerId: string; readonly card: Card }
   | { readonly type: "card-defended"; readonly playerId: string; readonly pairIndex: number; readonly card: Card }
   | { readonly type: "defender-took"; readonly playerId: string; readonly cards: readonly Card[] }
   | { readonly type: "attack-finished"; readonly attackerId: string; readonly defenderId: string; readonly discardedCount: number };
 
 export interface ActionResult {
+  readonly state: GameState;
+  readonly events: readonly GameEvent[];
+}
+
+export interface RoundResolutionResult {
   readonly state: GameState;
   readonly events: readonly GameEvent[];
 }
@@ -60,9 +68,12 @@ export interface PlayerView {
   readonly defenderId: string;
   readonly trumpCard: Card;
   readonly trumpSuit: Suit;
+  readonly trumpCardAvailable: boolean;
   readonly table: readonly AttackPair[];
   readonly drawPileCount: number;
   readonly discardCount: number;
+  readonly winnerIds: readonly string[];
+  readonly loserId: string | null;
 }
 
 /** Creates an immutable server-side state from a completed initial deal. */
@@ -80,8 +91,8 @@ export function createGameState(
     throw new Error("Chinese Durak rules are not implemented yet");
   }
   const ids = deal.players.map((player) => player.playerId);
-  if (ids.length < 2 || new Set(ids).size !== ids.length) {
-    throw new Error("A game requires at least two players with unique IDs");
+  if (ids.length < 2 || ids.length > 6 || new Set(ids).size !== ids.length) {
+    throw new Error("A game requires 2–6 players with unique IDs");
   }
   if (options.attackerId === options.defenderId || !ids.includes(options.attackerId) || !ids.includes(options.defenderId)) {
     throw new Error("Attacker and defender must be different players at this table");
@@ -103,6 +114,7 @@ export function createGameState(
     trumpCard: deal.trumpCard,
     trumpSuit: deal.trumpSuit,
     drawPile: [...deal.drawPile],
+    trumpCardAvailable: true,
     discardPile: [],
     table: [],
     defenderInitialHandSize: defender.hand.length,
@@ -112,6 +124,7 @@ export function createGameState(
       maxAttackCards,
     },
     winnerIds: [],
+    loserId: null,
   };
 }
 
@@ -135,7 +148,21 @@ function requirePlayer(state: GameState, actorId: string): void {
   if (!state.players.some((player) => player.id === actorId)) throw new Error("Unknown player");
 }
 
-/** Applies one validated command and returns a new state plus public game events. */
+function nextPlayerId(state: GameState, playerId: string, eligibleIds?: ReadonlySet<string>): string {
+  const start = state.players.findIndex((player) => player.id === playerId);
+  if (start < 0) throw new Error("Unknown player");
+  for (let offset = 1; offset <= state.players.length; offset += 1) {
+    const candidate = state.players[(start + offset) % state.players.length]!;
+    if (!eligibleIds || eligibleIds.has(candidate.id)) return candidate.id;
+  }
+  throw new Error("No eligible player remains");
+}
+
+function availableDrawCount(state: GameState): number {
+  return state.drawPile.length + (state.trumpCardAvailable ? 1 : 0);
+}
+
+/** Applies one validated player command. Round progression is performed by resolveRound. */
 export function applyAction(state: GameState, actorId: string, action: GameAction): ActionResult {
   requirePlayer(state, actorId);
   if (state.phase === "finished" || state.phase === "round-resolution") {
@@ -147,9 +174,8 @@ export function applyAction(state: GameState, actorId: string, action: GameActio
       throw new Error("Only the attacker may start an attack");
     }
     const removed = removeFromHand(state.players, actorId, action.cardId);
-    const pair: AttackPair = { attack: removed.card };
     return {
-      state: { ...state, phase: "defense", players: removed.players, table: [pair] },
+      state: { ...state, phase: "defense", players: removed.players, table: [{ attack: removed.card }] },
       events: [{ type: "card-attacked", playerId: actorId, card: removed.card }],
     };
   }
@@ -160,20 +186,51 @@ export function applyAction(state: GameState, actorId: string, action: GameActio
     if (actorId !== state.attackerId && !state.rules.allowOtherPlayersThrowIn) {
       throw new Error("This room allows throw-ins from the attacker only");
     }
-    if (state.table.length >= Math.min(state.defenderInitialHandSize, state.rules.maxAttackCards)) {
-      throw new Error("Attack card limit reached");
-    }
+    const cap = Math.min(state.defenderInitialHandSize, state.rules.maxAttackCards);
+    if (state.table.length >= cap) throw new Error("Attack card limit reached");
     const player = state.players.find((entry) => entry.id === actorId)!;
     const card = player.hand.find((entry) => entry.id === action.cardId);
     if (!card || !canAddAttack(card, state.table, {
       trumpSuit: state.trumpSuit,
-      defenderInitialHandSize: Math.min(state.defenderInitialHandSize, state.rules.maxAttackCards),
+      defenderInitialHandSize: cap,
       maxPlayers: state.players.length,
     })) throw new Error("This card cannot be added to the attack");
     const removed = removeFromHand(state.players, actorId, action.cardId);
     return {
       state: { ...state, players: removed.players, table: [...state.table, { attack: removed.card }] },
       events: [{ type: "card-thrown-in", playerId: actorId, card: removed.card }],
+    };
+  }
+
+  if (action.type === "transfer") {
+    if (state.rules.mode !== "transfer") throw new Error("Transfer is disabled in this game mode");
+    if (state.phase !== "defense" || actorId !== state.defenderId) {
+      throw new Error("Only the current defender may transfer the attack");
+    }
+    if (state.table.some((pair) => pair.defense !== undefined)) {
+      throw new Error("An attack cannot be transferred after defense has started");
+    }
+    const removedCandidate = state.players.find((player) => player.id === actorId)!.hand
+      .find((card) => card.id === action.cardId);
+    if (!removedCandidate || !state.table.some((pair => canTransfer(pair.attack, removedCandidate)))) {
+      throw new Error("A transfer card must match an attack rank");
+    }
+    const nextDefenderId = nextPlayerId(state, actorId);
+    const nextDefender = state.players.find((player) => player.id === nextDefenderId)!;
+    if (state.table.length + 1 > nextDefender.hand.length) {
+      throw new Error("The next defender does not have enough cards for this transfer");
+    }
+    const removed = removeFromHand(state.players, actorId, action.cardId);
+    return {
+      state: {
+        ...state,
+        players: removed.players,
+        attackerId: actorId,
+        defenderId: nextDefenderId,
+        defenderInitialHandSize: nextDefender.hand.length,
+        table: [...state.table, { attack: removed.card }],
+      },
+      events: [{ type: "attack-transferred", fromPlayerId: actorId, toPlayerId: nextDefenderId, card: removed.card }],
     };
   }
 
@@ -238,6 +295,122 @@ export function applyAction(state: GameState, actorId: string, action: GameActio
   throw new Error(`Unsupported action: ${String(exhaustive)}`);
 }
 
+/**
+ * Resolves a completed attack: draws in attack order up to six cards, rotates
+ * attacker/defender, and detects the final loser after the deck is exhausted.
+ * Call exactly once after applyAction returns phase "round-resolution".
+ */
+export function resolveRound(state: GameState): RoundResolutionResult {
+  if (state.phase !== "round-resolution") {
+    throw new Error("Only a completed round can be resolved");
+  }
+
+  const drawOrder: string[] = [];
+  let cursor = state.attackerId;
+  for (let i = 0; i < state.players.length; i += 1) {
+    drawOrder.push(cursor);
+    cursor = nextPlayerId(state, cursor);
+  }
+
+  let drawPile = [...state.drawPile];
+  let trumpCardAvailable = state.trumpCardAvailable;
+  const players = state.players.map((player) => ({ ...player, hand: [...player.hand] }));
+  const drawn: Array<{ playerId: string; cards: Card[] }> = [];
+
+  for (const playerId of drawOrder) {
+    const player = players.find((entry) => entry.id === playerId)!;
+    const cards: Card[] = [];
+    while (player.hand.length < 6 && (drawPile.length > 0 || trumpCardAvailable)) {
+      if (drawPile.length > 0) {
+        cards.push(drawPile.pop()!);
+      } else {
+        cards.push(state.trumpCard);
+        trumpCardAvailable = false;
+      }
+    }
+    if (cards.length > 0) {
+      const index = players.findIndex((entry) => entry.id === playerId);
+      players[index] = { ...player, hand: [...player.hand, ...cards] };
+      drawn.push({ playerId, cards });
+    }
+  }
+
+  const remainingDrawCount = drawPile.length + (trumpCardAvailable ? 1 : 0);
+  if (remainingDrawCount === 0) {
+    const stillInGame = players.filter((player) => player.hand.length > 0);
+    if (stillInGame.length <= 1) {
+      const loserId = stillInGame[0]?.id ?? null;
+      const winnerIds = players.filter((player) => player.id !== loserId).map((player) => player.id);
+      const nextState: GameState = {
+        ...state,
+        phase: "finished",
+        players,
+        drawPile,
+        trumpCardAvailable,
+        winnerIds,
+        loserId,
+        table: [],
+      };
+      return {
+        state: nextState,
+        events: drawn.map(({ playerId, cards }) => ({
+          type: "cards-drawn" as const,
+          playerId,
+          cards,
+        })),
+      };
+    }
+  }
+
+  const oldDefenderId = state.defenderId;
+  const oldAttackerId = state.attackerId;
+  let nextAttackerId: string;
+  let nextDefenderId: string;
+  if (state.players.find((player) => player.id === oldDefenderId)!.hand.length > 0
+      && state.table.length === 0
+      && state.discardPile.length >= 0
+      && state.players.find((player) => player.id === oldDefenderId)!.hand.length > 0) {
+    // Successful defense: the previous defender attacks next.
+    nextAttackerId = oldDefenderId;
+    nextDefenderId = nextPlayerId(state, nextAttackerId);
+  } else {
+    // A take was resolved: the next seat after the taker starts the next attack.
+    nextAttackerId = nextPlayerId(state, oldDefenderId);
+    nextDefenderId = nextPlayerId(state, nextAttackerId);
+  }
+
+  if (remainingDrawCount === 0) {
+    const eligible = new Set(players.filter((player) => player.hand.length > 0).map((player) => player.id));
+    if (eligible.size >= 2) {
+      if (!eligible.has(nextAttackerId)) nextAttackerId = nextPlayerId(state, nextAttackerId, eligible);
+      nextDefenderId = nextPlayerId(state, nextAttackerId, eligible);
+    }
+  }
+
+  const nextDefender = players.find((player) => player.id === nextDefenderId)!;
+  const nextState: GameState = {
+    ...state,
+    phase: "attack",
+    players,
+    attackerId: nextAttackerId,
+    defenderId: nextDefenderId,
+    drawPile,
+    trumpCardAvailable,
+    table: [],
+    defenderInitialHandSize: nextDefender.hand.length,
+    winnerIds: [],
+    loserId: null,
+  };
+  return {
+    state: nextState,
+    events: drawn.map(({ playerId, cards }) => ({
+      type: "cards-drawn" as const,
+      playerId,
+      cards,
+    })),
+  };
+}
+
 /** Safe projection for one client: never exposes opponents' cards or the draw pile. */
 export function toPlayerView(state: GameState, playerId: string): PlayerView {
   const self = state.players.find((player) => player.id === playerId);
@@ -254,8 +427,11 @@ export function toPlayerView(state: GameState, playerId: string): PlayerView {
     defenderId: state.defenderId,
     trumpCard: state.trumpCard,
     trumpSuit: state.trumpSuit,
+    trumpCardAvailable: state.trumpCardAvailable,
     table: state.table.map((pair) => ({ ...pair })),
-    drawPileCount: state.drawPile.length,
+    drawPileCount: availableDrawCount(state),
     discardCount: state.discardPile.length,
+    winnerIds: [...state.winnerIds],
+    loserId: state.loserId,
   };
 }
