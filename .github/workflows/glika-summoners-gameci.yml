@@ -89,6 +89,8 @@ jobs:
               raise SystemExit("Speed-based ATB combat scheduling is missing or incomplete")
           if "private void TickAtbGauge()" not in battle or "Time.deltaTime" not in battle or "unit.Speed" not in battle:
               raise SystemExit("Continuous speed-based ATB charging is missing")
+          if "GrantSummonScroll(" not in battle or '"BASIC", 1' not in battle or '"RARE", 1' not in battle:
+              raise SystemExit("First-clear basic and boss rare summon-scroll rewards are missing")
           if "private void UpdateTurnOrderUi()" not in battle_ui or "OrderByDescending(x => x.AtbGauge)" not in battle_ui or "turnOrderGaugeFills[i].fillAmount" not in battle_ui:
               raise SystemExit("Live ATB turn-order bars are missing from the battle UI")
           build = (root / "Assets/Editor/GlikaAndroidBuild.cs").read_text(encoding="utf-8")
