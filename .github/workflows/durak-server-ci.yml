@@ -21,6 +21,22 @@ jobs:
   server:
     name: TypeScript and engine tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: durak
+          POSTGRES_PASSWORD: durak_test
+          POSTGRES_DB: durak_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U durak -d durak_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://durak:durak_test@localhost:5432/durak_test
     defaults:
       run:
         working-directory: GLIKA-DURAK-ONLINE/server
@@ -35,5 +51,9 @@ jobs:
         run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
       - name: TypeScript typecheck
         run: npm run typecheck
-      - name: Run engine tests
+      - name: Apply PostgreSQL migrations
+        run: npm run db:migrate
+      - name: Run unit tests
         run: npm test
+      - name: Run PostgreSQL integration tests
+        run: npm run test:integration
