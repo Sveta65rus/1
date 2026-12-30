@@ -79,13 +79,16 @@ export class DurakConnection {
     private readonly url: string,
     private readonly onMessage: (message: DurakMessage) => void,
     private readonly onStatus: (status: "connecting" | "connected" | "disconnected" | "error") => void,
+    private readonly token?: string,
   ) {}
 
   connect(roomId: string, numericCode?: string): void {
     this.disconnect();
     this.roomId = roomId;
     this.onStatus("connecting");
-    const socketUrl = new URL(this.url);\n    if (this.token) socketUrl.searchParams.set("token", this.token);\n    const socket = new WebSocket(socketUrl.toString());
+    const socketUrl = new URL(this.url);
+    if (this.token) socketUrl.searchParams.set("token", this.token);
+    const socket = new WebSocket(socketUrl.toString());
     this.socket = socket;
     socket.addEventListener("open", () => {
       this.onStatus("connected");
