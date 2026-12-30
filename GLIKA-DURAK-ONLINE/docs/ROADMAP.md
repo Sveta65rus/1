@@ -56,12 +56,14 @@
 - [ ] Проверка Safari iPhone и Android Chrome.
 
 ## Этап 3 — онлайн
-- [ ] Авторизация и комнаты.
-- [ ] WebSocket gateway.
-- [ ] Серверная авторитетная обработка команд.
-- [ ] Персональные представления состояния.
-- [ ] Переподключение.
-- [ ] Интеграционные тесты двух клиентов.
+- [~] Подключён контракт аутентификации через внедряемый session/token verifier; реальный GLIKA identity provider ещё не подключён.
+- [~] Проверка public/VPN/password room policy реализована; постоянный источник room policies и GLIKA VPN entitlement adapter ещё предстоит подключить.
+- [x] WebSocket gateway `/ws` и HTTP health endpoint `/health`.
+- [x] Серверная авторитетная обработка команд через `DurakRoomCoordinator`.
+- [x] Персональные представления состояния и фильтрация приватных игровых событий.
+- [x] Reconnect и сохранение connection presence без сброса дедлайна.
+- [x] Unit-тесты WebSocket authentication, join, private view, spoofed playerId и health endpoint.
+- [ ] Интеграционные тесты двух независимых клиентов с настоящим PostgreSQL и production auth adapter.
 
 ## Этап 4 — MVP
 - [ ] Профили и статистика.
