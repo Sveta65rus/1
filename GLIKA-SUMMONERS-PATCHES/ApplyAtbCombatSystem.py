@@ -35,40 +35,63 @@ guard_end = old_start_round.find("            turnQueue.Clear()", guard_start)
 if guard_start < 0 or guard_end < 0:
     raise SystemExit("ATB patch: squad validation guard from ApplySummoningSystem is missing")
 squad_guard = old_start_round[guard_start:guard_end]
-new_start_round = """        // Advance the ATB simulation only until the next living combatant reaches 100%.
-        // This is deterministic and frame-rate independent; speed controls the charge rate.
+new_start_round = """        // ATB charges continuously: each living unit fills according to its speed.
+        // The current actor may finish choosing an action while other gauges continue to fill.
         private void StartRound()
         {
-""" + squad_guard + """            var living = allies.Concat(enemies).Where(x => x.Alive).ToList();
+""" + squad_guard + """            turnQueue.Clear();
+            active = null;
+        }
+
+"""
+battle = battle[:start] + new_start_round + battle[end:]
+
+# The redesigned Update method owns both responsive layout and ATB ticking.
+battle = replace_once(
+    battle,
+    "            UpdateUi();",
+    "            TickAtbGauge();\n            UpdateUi();",
+    "continuous ATB update hook",
+)
+
+tick_method = """        private void TickAtbGauge()
+        {
+            if (!battleStarted || battleOver || paused) return;
+
+            var living = allies.Concat(enemies).Where(x => x.Alive).ToList();
             if (living.Count == 0) return;
 
-            float timeToReady = float.MaxValue;
-            foreach (var unit in living)
+            float delta = Time.deltaTime;
+            if (delta > 0f)
             {
-                float rate = Mathf.Max(1f, unit.Speed);
-                float remaining = Mathf.Max(0f, 100f - unit.AtbGauge);
-                timeToReady = Mathf.Min(timeToReady, remaining / rate);
+                foreach (var unit in living)
+                    unit.AtbGauge = Mathf.Min(100f,
+                        unit.AtbGauge + Mathf.Max(1, unit.Speed) * delta);
             }
 
-            foreach (var unit in living)
-                unit.AtbGauge = Mathf.Clamp(unit.AtbGauge + Mathf.Max(1, unit.Speed) * timeToReady, 0f, 100f);
+            // Do not interrupt a player decision or an enemy action already in progress.
+            if (active != null || enemyTurnPending) return;
 
-            var next = living
+            var ready = living
+                .Where(x => x.AtbGauge >= 99.999f)
                 .OrderByDescending(x => x.AtbGauge)
                 .ThenByDescending(x => x.Speed)
                 .ThenBy(x => x.IsAlly ? 0 : 1)
-                .First();
+                .FirstOrDefault();
+            if (ready == null) return;
 
             turnQueue.Clear();
-            turnQueue.Add(next);
-            // Defend lasts until this combatant's next turn, not until another unit acts.
-            next.Defending = false;
+            turnQueue.Add(ready);
+            ready.Defending = false;
             round++;
             AdvanceTurn();
         }
 
 """
-battle = battle[:start] + new_start_round + battle[end:]
+method_marker = "        private void AdvanceTurn()"
+if battle.count(method_marker) != 1:
+    raise SystemExit("ATB patch: AdvanceTurn method marker missing or duplicated")
+battle = battle.replace(method_marker, tick_method + method_marker, 1)
 
 battle = replace_once(
     battle,
@@ -205,8 +228,8 @@ ui_path.write_text(ui, encoding="utf-8")
 checks = {
     "combatants own an ATB gauge": "public float AtbGauge;" in battle,
     "combatants count their own boss turns": "public int BossTurnCount;" in battle,
-    "speed advances gauge to the next ready actor": "timeToReady" in battle and "unit.Speed" in battle,
-    "actor gauge resets after action": "active.AtbGauge = 0f;" in battle,
+    "speed continuously charges ATB": "private void TickAtbGauge()" in battle and "Time.deltaTime" in battle and "unit.Speed" in battle,
+    "actor gauge resets after action": "active.AtbGauge = 0f;" in battle and "active = null;" in battle,
     "boss charge cadence is per boss turn": "active.BossTurnCount % 3 == 2" in battle,
     "UI sorts every living combatant by ATB": "OrderByDescending(x => x.AtbGauge)" in ui,
     "UI displays gauge percentage and a fill bar": '" • ATB "' in ui and "turnOrderGaugeFills[i].fillAmount" in ui,
