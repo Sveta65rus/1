@@ -101,8 +101,8 @@ export function createGameState(
     throw new Error("Attacker and defender must be different players at this table");
   }
   const defender = deal.players.find((player) => player.playerId === options.defenderId)!;
-  const maxAttackCards = options.maxAttackCards ?? defender.hand.length;
-  if (!Number.isInteger(maxAttackCards) || maxAttackCards < 1) {
+  const maxAttackCards = options.maxAttackCards ?? 6;
+  if (!Number.isInteger(maxAttackCards) || maxAttackCards < 1 || maxAttackCards > 6) {
     throw new RangeError("maxAttackCards must be a positive integer");
   }
   return {
