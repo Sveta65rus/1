@@ -43,6 +43,7 @@ export default function App() {
   const [tableCards, setTableCards] = useState<Card[]>([]);
   const [roomCode, setRoomCode] = useState("");
   const [roomId, setRoomId] = useState((import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_DURAK_ROOM_ID ?? "");
+  const [autoJoinRoomId, setAutoJoinRoomId] = useState<string | null>(null);
   const [wsUrl, setWsUrl] = useState((import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_DURAK_WS_URL ?? "");
   const apiUrl = (import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_DURAK_API_URL ?? window.location.origin;
   const [guest, setGuest] = useState<GuestSession | null>(null);
@@ -65,6 +66,7 @@ export default function App() {
     try {
       const room = await quickJoinLobbyRoom(apiUrl, guest.token);
       setRoomId(room.roomId);
+      setAutoJoinRoomId(room.roomId);
       setRoomCode("");
       if (room.status === "active" || room.playerCount === room.capacity) {
         setMessage("Нашли стол. Подключаем партию…");
@@ -107,6 +109,7 @@ export default function App() {
     try {
       const room = await createLobbyRoom(apiUrl, guest.token, capacity);
       setRoomId(room.roomId);
+      setAutoJoinRoomId(room.roomId);
       setRoomCode("");
       setMessage(`Стол создан. Код для друзей: ${room.joinCode}. Ожидаем игроков (${room.playerCount}/${room.capacity}).`);
       await refreshLobby();
@@ -119,6 +122,7 @@ export default function App() {
     try {
       const room = await joinLobbyRoom(apiUrl, guest.token, code);
       setRoomId(room.roomId);
+      setAutoJoinRoomId(room.roomId);
       setRoomCode("");
       if (room.playerCount < room.capacity) {
         setMessage(`Вы за столом ${room.joinCode}: ожидаем остальных игроков (${room.playerCount}/${room.capacity}).`);
@@ -134,8 +138,8 @@ export default function App() {
     if (!guest || !roomId) { setMessage("Сначала создайте стол."); return; }
     setLobbyBusy(true);
     try {
-      await enterLobbyRoom(apiUrl, guest.token, roomId);
-      connectToRoomWithToken(roomId);
+      await enterLobbyRoom(apiUrl, guest.token, autoJoinRoomId);
+      connectToRoomWithToken(autoJoinRoomId);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Партия ещё не началась."); }
     finally { setLobbyBusy(false); }
   };
@@ -151,16 +155,16 @@ export default function App() {
   };
   const autoConnectedRoomRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!guest || !roomId || screen !== "home") return;
+    if (!guest || !autoJoinRoomId || screen !== "home") return;
     let cancelled = false;
     let checking = false;
     const checkRoom = async () => {
-      if (checking || autoConnectedRoomRef.current === roomId) return;
+      if (checking || autoConnectedRoomRef.current === autoJoinRoomId) return;
       checking = true;
       try {
         await enterLobbyRoom(apiUrl, guest.token, roomId);
         if (cancelled || autoConnectedRoomRef.current === roomId) return;
-        autoConnectedRoomRef.current = roomId;
+        autoConnectedRoomRef.current = autoJoinRoomId;
         setMessage("Все места заняты. Подключаем вас к начавшейся партии…");
         connectToRoomWithToken(roomId);
       } catch {
@@ -172,7 +176,7 @@ export default function App() {
     void checkRoom();
     const timer = window.setInterval(() => { void checkRoom(); }, 4000);
     return () => { cancelled = true; window.clearInterval(timer); };
-  }, [guest, roomId, screen, apiUrl]);
+  }, [guest, autoJoinRoomId, screen, apiUrl]);
   useEffect(() => () => connectionRef.current?.disconnect(), []);
   const connectToRoom = () => {
     if (!wsUrl.trim() || !roomId.trim()) { setMessage("Укажите WebSocket URL сервера и ID комнаты."); setConnectionStatus("error"); return; }
