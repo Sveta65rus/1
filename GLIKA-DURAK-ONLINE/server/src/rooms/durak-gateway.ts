@@ -249,6 +249,21 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         return;
       }
 
+      if (request.method === "POST" && url.pathname === "/lobby/enter") {
+        const body = await readJsonBody(request);
+        if (!body || typeof body.roomId !== "string" || body.roomId.length > 80) {
+          writeHttp(response, 400, { error: "INVALID_ROOM_ID" });
+          return;
+        }
+        const membership = await options.lobbyStore.getRoomMembership(body.roomId, principal.userId);
+        if (membership !== true) {
+          writeHttp(response, 403, { error: "ROOM_NOT_ACTIVE_OR_NOT_MEMBER" });
+          return;
+        }
+        writeHttp(response, 200, { roomId: body.roomId, status: "active" });
+        return;
+      }
+
       if (request.method === "POST" && url.pathname === "/lobby/join") {
         const body = await readJsonBody(request);
         if (!body || typeof body.joinCode !== "string" || body.joinCode.length > 16) {
