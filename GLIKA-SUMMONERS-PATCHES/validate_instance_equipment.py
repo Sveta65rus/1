@@ -7,8 +7,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--project", default="GLIKA-SUMMONERS-UNITY")
 args = parser.parse_args()
 root = Path(args.project)
-campaign_path = root / "Assets/_Project/Scripts/Campaign/CampaignProgress.cs"
-collection_path = root / "Assets/_Project/Scripts/Campaign/CollectionRosterService.cs"
+campaign_path = root / "Assets/_Project/Scripts/Summoning/CampaignProgress.cs"
+collection_path = root / "Assets/_Project/Scripts/Summoning/CollectionRosterService.cs"
 ui_path = root / "Assets/_Project/Scripts/Summoning/CollectionRosterPanel.cs"
 battle_path = root / "Assets/_Project/Scripts/Battle/BattlePrototype.cs"
 
