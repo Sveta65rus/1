@@ -1,7 +1,8 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
 import { WebSocket, WebSocketServer, type RawData } from "ws";
-import type { GameAction, GameEvent } from "../game/engine/state.js";
+import { createGameState, type GameAction, type GameEvent } from "../game/engine/state.js";
+import { createInitialDeal } from "../game/engine/deal.js";
 import {
   canJoinRoom,
   type PasswordVerifier,
@@ -130,6 +131,20 @@ async function readJsonBody(request: IncomingMessage, maxBytes = 8 * 1024): Prom
   }
 }
 
+async function startFullLobbyRoom(roomId: string, lobbyStore: PostgresDurakLobbyStore, coordinator: DurakRoomCoordinator): Promise<void> {
+  const playerIds = await lobbyStore.claimStart(roomId);
+  if (!playerIds) return;
+  const deal = createInitialDeal(playerIds);
+  const state = createGameState(deal, {
+    mode: "throw-in",
+    attackerId: playerIds[0]!,
+    defenderId: playerIds[1]!,
+    allowOtherPlayersThrowIn: true,
+  });
+  await coordinator.createRoom(roomId, state);
+  await lobbyStore.markActive(roomId);
+}
+
 function writeHttp(response: import("node:http").ServerResponse, status: number, body: unknown): void {
   response.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
@@ -245,6 +260,9 @@ export function createDurakGateway(options: DurakGatewayOptions): {
           writeHttp(response, 404, { error: "ROOM_NOT_FOUND_OR_FULL" });
           return;
         }
+        if (room.playerCount === room.capacity) {
+          await startFullLobbyRoom(room.roomId, options.lobbyStore, options.coordinator);
+        }
         const { ownerUserId: _owner, ...publicRoom } = room;
         writeHttp(response, 200, { room: publicRoom });
         return;
@@ -342,6 +360,13 @@ export function createDurakGateway(options: DurakGatewayOptions): {
     session: SocketSession,
     message: Extract<ClientMessage, { type: "join" }>,
   ): Promise<void> => {
+    if (options.lobbyStore) {
+      const membership = await options.lobbyStore.getRoomMembership(message.roomId, session.principal.userId);
+      if (membership === false) {
+        send(socket, { type: "error", code: "ROOM_MEMBERSHIP_REQUIRED" });
+        return;
+      }
+    }
     const policy = await options.getRoomPolicy(message.roomId);
     if (!policy) {
       send(socket, { type: "error", code: "ROOM_NOT_FOUND" });
