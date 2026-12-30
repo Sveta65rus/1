@@ -112,3 +112,15 @@ export function authenticateGuestRequest(
   if (!token) return null;
   return verifyGuestToken(token, secret, now);
 }
+
+
+/** Verify a guest bearer token on authenticated HTTP endpoints. */
+export function authenticateGuestBearerRequest(
+  request: IncomingMessage,
+  secret: string,
+  now = Date.now(),
+): GuestPrincipal | null {
+  const authorization = request.headers.authorization;
+  if (!authorization || !authorization.startsWith("Bearer ")) return null;
+  return verifyGuestToken(authorization.slice(7), secret, now);
+}
