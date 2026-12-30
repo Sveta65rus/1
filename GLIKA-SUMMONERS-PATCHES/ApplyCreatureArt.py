@@ -84,6 +84,7 @@ factory = replace(factory, "        private static void Limb(", """        priva
             var material = Resources.Load<Material>("GLIKA_Sprite");
             if (material != null) renderer.sharedMaterial = material;
             renderer.flipX = enemy;   // the art looks to the right; enemies must face the player
+            renderer.sortingOrder = 10;
             go.AddComponent<GuardianBillboard>();
         }
 
@@ -154,10 +155,17 @@ panel = replace(panel, """                rows.Add(button.gameObject);
                     spot.pivot = new Vector2(0f, .5f);
                     spot.anchoredPosition = new Vector2(6f, 0f);
                     spot.sizeDelta = new Vector2(56f, 56f);
+                    spot.SetAsFirstSibling();
+                    var rowLabel = button.GetComponentInChildren<UnityEngine.UI.Text>();
+                    if (rowLabel != null)
+                    {
+                        var labelRect = rowLabel.rectTransform;
+                        labelRect.offsetMin = new Vector2(70f, labelRect.offsetMin.y);
+                    }
                 }
                 rows.Add(button.gameObject);
 """, "list thumbnails")
-panel = replace(panel, "        private static int RarityOrder(string rarity)", """        private static readonly Color LockedTint = new Color(.05f, .12f, .09f, 1f);
+panel = replace(panel, "        private static int RarityOrder(string rarity)", """        private static readonly Color LockedTint = new Color(.16f, .34f, .23f, 1f);
 
         private static RawImage ShowPortrait(Transform parent, string key, Color tint)
         {
