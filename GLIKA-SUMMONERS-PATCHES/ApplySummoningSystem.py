@@ -1235,6 +1235,19 @@ campaign = campaign.replace(creature_whitelist_check, "!IsKnownCreature(entry.Cr
 if creature_whitelist_check in campaign:
     raise SystemExit("CampaignProgress still contains starter-only creature filtering")
 
+# Refuse to overwrite an unreadable campaign save with a fresh empty state.
+campaign = replace_once(campaign,
+    "        private static CampaignSaveData current;",
+    "        private static CampaignSaveData current;\\n        private static bool saveBlocked;",
+    "campaign save recovery guard state")
+campaign = replace_once(campaign,
+    "            EnsureLoaded();\\n            try\\n            {\\n                string path = GetSavePath();",
+    "            EnsureLoaded();\\n            if (saveBlocked) { Debug.LogError(\\"GLIKA campaign save is unreadable; writes are blocked to protect existing data.\\"); return false; }\\n            try\\n            {\\n                string path = GetSavePath();",
+    "block campaign writes after failed recovery")
+campaign = replace_once(campaign,
+    "            if (loaded == null) return;",
+    "            if (loaded == null)\\n            {\\n                if (File.Exists(path) || File.Exists(backupPath))\\n                {\\n                    saveBlocked = true;\\n                    Debug.LogError(\\"GLIKA campaign save and backup are unreadable or unsupported. Existing files were preserved; no empty save will be written.\\");\\n                }\\n                return;\\n            }",
+    "detect unrecoverable campaign save")
 campaign_path.write_text(campaign, encoding="utf-8")
 
 target = RUNTIME_DIR / "SummonService.cs"
