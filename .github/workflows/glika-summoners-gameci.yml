@@ -36,7 +36,7 @@ jobs:
           python-version: '3.12'
 
       - name: Validate runtime patch script syntax
-        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py GLIKA-SUMMONERS-PATCHES/ApplyAbilitySystem.py GLIKA-SUMMONERS-PATCHES/migrate_ability_catalog.py GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py GLIKA-SUMMONERS-PATCHES/validate_ability_system.py "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
+        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py GLIKA-SUMMONERS-PATCHES/ApplyUiRedesign.py GLIKA-SUMMONERS-PATCHES/ApplyAbilitySystem.py GLIKA-SUMMONERS-PATCHES/migrate_ability_catalog.py GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py GLIKA-SUMMONERS-PATCHES/validate_ability_system.py "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
 
       - name: Install C# syntax parser
         run: python -m pip install tree-sitter tree-sitter-c-sharp
@@ -58,6 +58,7 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
           python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyUiRedesign.py
           python - <<'PY'
           from pathlib import Path
           from tree_sitter import Language, Parser
@@ -74,6 +75,16 @@ jobs:
           battle = (root / "Assets/_Project/Scripts/Battle/BattlePrototype.cs").read_text(encoding="utf-8")
           factory = (root / "Assets/_Project/Scripts/Battle/GuardianVisualFactory.cs").read_text(encoding="utf-8")
           localizer = (root / "Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs").read_text(encoding="utf-8")
+          ui_shared = root / "Assets/_Project/Scripts/UI/GlikaUi.cs"
+          ui_battle = root / "Assets/_Project/Scripts/Battle/BattlePrototype.Ui.cs"
+          ui_collection = root / "Assets/_Project/Scripts/Summoning/CollectionRosterPanel.cs"
+          ui_fx = root / "Assets/_Project/Scripts/Battle/GlikaFx.cs"
+          for required_ui in (ui_shared, ui_battle, ui_collection, ui_fx):
+              if not required_ui.is_file():
+                  raise SystemExit("Approved UI redesign output is missing: " + str(required_ui))
+          battle_ui = ui_battle.read_text(encoding="utf-8")
+          if "private void LayoutUi()" not in battle_ui or "private void UpdateUi()" not in battle_ui:
+              raise SystemExit("Approved menu/battle/shop layout methods are missing")
           build = (root / "Assets/Editor/GlikaAndroidBuild.cs").read_text(encoding="utf-8")
           for label, source in (("BattlePrototype", battle), ("GuardianVisualFactory", factory)):
               for forbidden in ("Shader.Find(", "new Material(", ".material"):
@@ -166,6 +177,7 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
           python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyUiRedesign.py
 
       - name: Cache Unity Library
         uses: actions/cache@v4
@@ -267,6 +279,7 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
           python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyUiRedesign.py
 
       - name: Verify Unity license secrets
         shell: bash
@@ -378,6 +391,7 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
           python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyUiRedesign.py
           test -f "$UNITY_PROJECT_PATH/Assets/Editor/GlikaRuntimeShaderSetup.cs"
           test -f "$UNITY_PROJECT_PATH/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
           echo "Build-only fixes applied. Protected source folder remains unchanged."
