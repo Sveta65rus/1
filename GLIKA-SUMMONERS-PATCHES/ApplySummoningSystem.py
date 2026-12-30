@@ -1315,7 +1315,7 @@ collection_api += """
             return false;
         }
 
-""" + collection_api
+"""
 
 campaign = replace_once(campaign, "        private static int SaturatingAdd(int currentValue, int increment)", collection_api + "        private static int SaturatingAdd(int currentValue, int increment)", "collection API")
 
