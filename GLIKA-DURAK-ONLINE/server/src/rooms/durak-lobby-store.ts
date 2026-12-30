@@ -17,7 +17,7 @@ export interface LobbyRoomSummary {
   readonly visibility: LobbyVisibility;
   readonly capacity: number;
   readonly playerCount: number;
-  readonly status: "waiting";
+  readonly status: "waiting" | "starting" | "active";
   readonly createdAt: number;
   readonly expiresAt: number;
 }
@@ -28,7 +28,7 @@ interface LobbyRoomRow {
   owner_user_id: string;
   visibility: LobbyVisibility;
   capacity: number;
-  status: "waiting";
+  status: "waiting" | "starting" | "active";
   player_count: string | number;
   created_at: Date | string;
   expires_at: Date | string;
@@ -142,6 +142,58 @@ export class PostgresDurakLobbyStore {
       [currentTime, limit],
     );
     return result.rows.map(mapRoom);
+  }
+
+
+  /** Atomically claim a full waiting table and return its ordered player seats. */
+  async claimStart(roomId: string): Promise<readonly string[] | null> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const room = await client.query<{ capacity: number; status: string; expires_at: Date | string }>(
+        "SELECT capacity, status, expires_at FROM durak_lobby_rooms WHERE room_id = $1 FOR UPDATE",
+        [roomId],
+      );
+      const row = room.rows[0];
+      if (!row || row.status !== "waiting" || toTime(row.expires_at) <= this.now()) {
+        await client.query("COMMIT");
+        return null;
+      }
+      const seats = await client.query<{ user_id: string }>(
+        "SELECT user_id FROM durak_lobby_seats WHERE room_id = $1 ORDER BY seat_number",
+        [roomId],
+      );
+      if (seats.rows.length !== row.capacity) {
+        await client.query("COMMIT");
+        return null;
+      }
+      await client.query("UPDATE durak_lobby_rooms SET status = 'starting', updated_at = NOW() WHERE room_id = $1", [roomId]);
+      await client.query("COMMIT");
+      return seats.rows.map((seat) => seat.user_id);
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async markActive(roomId: string): Promise<void> {
+    const result = await this.pool.query(
+      "UPDATE durak_lobby_rooms SET status = 'active', updated_at = NOW() WHERE room_id = $1 AND status = 'starting'",
+      [roomId],
+    );
+    if (result.rowCount !== 1) throw new Error("Lobby room is not in starting state");
+  }
+
+  async getActiveMembership(roomId: string, userId: string): Promise<boolean> {
+    const result = await this.pool.query(
+      `SELECT 1 FROM durak_lobby_rooms r
+       JOIN durak_lobby_seats s ON s.room_id = r.room_id
+       WHERE r.room_id = $1 AND r.status = 'active' AND s.user_id = $2`,
+      [roomId, userId],
+    );
+    return result.rows.length === 1;
   }
 
   async joinByCode(userId: string, rawCode: string): Promise<LobbyRoomSummary | null> {
