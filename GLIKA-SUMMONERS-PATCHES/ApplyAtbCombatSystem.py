@@ -122,7 +122,15 @@ battle = replace_once(
 battle_path.write_text(battle, encoding="utf-8")
 
 ui = ui_path.read_text(encoding="utf-8")
-ui = replace_once(ui, "using System.Collections.Generic;\\nusing UnityEngine;", "using System.Collections.Generic;\\nusing System.Linq;\\nusing UnityEngine;", "LINQ import for live ATB ordering")
+ui = replace_once(
+    ui,
+    """using System.Collections.Generic;
+using UnityEngine;""",
+    """using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;""",
+    "LINQ import for live ATB ordering",
+)
 ui = replace_once(ui, "private readonly Image[] turnOrderFrames = new Image[7];", "private readonly Image[] turnOrderFrames = new Image[10];", "all ten combatants in ATB queue")
 ui = replace_once(ui, "private readonly RawImage[] turnOrderPictures = new RawImage[7];", "private readonly RawImage[] turnOrderPictures = new RawImage[10];", "ten ATB portraits")
 ui = replace_once(ui, "private readonly Text[] turnOrderCaptions = new Text[7];", "private readonly Text[] turnOrderCaptions = new Text[10];", "ten ATB captions")
