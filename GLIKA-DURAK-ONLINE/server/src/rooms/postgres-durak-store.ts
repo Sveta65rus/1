@@ -126,19 +126,23 @@ export class PostgresDurakStore implements TurnDeadlineRepository {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
-      const duplicate = await client.query<{ version: string | number }>(
-        "SELECT version FROM durak_commands WHERE room_id = $1 AND command_id = $2",
+      // Serialize all commands for this room before checking the idempotency key.
+      const locked = await client.query<RoomRow>(
+        "SELECT room_id, version, state, updated_at FROM durak_rooms WHERE room_id = $1 FOR UPDATE",
+        [input.roomId],
+      );
+      const lockedRoom = locked.rows[0] ? mapRoom(locked.rows[0]) : null;
+      if (!lockedRoom) {
+        await client.query("ROLLBACK");
+        return { status: "version-conflict", current: null };
+      }
+      const duplicate = await client.query<{ committed_version: string | number }>(
+        "SELECT committed_version FROM durak_commands WHERE room_id = $1 AND command_id = $2",
         [input.roomId, input.commandId],
       );
       if (duplicate.rows.length > 0) {
-        const current = await client.query<RoomRow>(
-          "SELECT room_id, version, state, updated_at FROM durak_rooms WHERE room_id = $1",
-          [input.roomId],
-        );
         await client.query("COMMIT");
-        return current.rows[0]
-          ? { status: "duplicate", room: mapRoom(current.rows[0]) }
-          : { status: "version-conflict", current: null };
+        return { status: "duplicate", room: lockedRoom };
       }
 
       const updated = await client.query<RoomRow>(
@@ -152,12 +156,8 @@ export class PostgresDurakStore implements TurnDeadlineRepository {
       );
       const row = updated.rows[0];
       if (!row) {
-        const current = await client.query<RoomRow>(
-          "SELECT room_id, version, state, updated_at FROM durak_rooms WHERE room_id = $1",
-          [input.roomId],
-        );
         await client.query("ROLLBACK");
-        return { status: "version-conflict", current: current.rows[0] ? mapRoom(current.rows[0]) : null };
+        return { status: "version-conflict", current: lockedRoom };
       }
 
       const version = Number(row.version);
