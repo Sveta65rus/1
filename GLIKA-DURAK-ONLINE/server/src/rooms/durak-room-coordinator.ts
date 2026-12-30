@@ -113,6 +113,27 @@ export class DurakRoomCoordinator {
   }
 
   /**
+   * Idempotently ensure a lobby game exists after a process interruption.
+   * If another worker created the room first, load its durable state and
+   * restore its existing deadline rather than attempting a second deal.
+   */
+  async ensureRoom(roomId: string, initialState: GameState): Promise<DurableRoom> {
+    const existing = await this.store.loadRoom(roomId);
+    if (existing) {
+      this.clock.syncPersisted(roomId, await this.store.getDeadline(roomId));
+      return existing;
+    }
+    try {
+      return await this.createRoom(roomId, initialState);
+    } catch (error) {
+      const raced = await this.store.loadRoom(roomId);
+      if (!raced) throw error;
+      this.clock.syncPersisted(roomId, await this.store.getDeadline(roomId));
+      return raced;
+    }
+  }
+
+  /**
    * Apply one authenticated player's action. The expected version is checked
    * before engine execution and again under the PostgreSQL room-row lock.
    */
