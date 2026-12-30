@@ -179,3 +179,60 @@ describe("complete round progression", () => {
     expect(transferred.events[0]?.type).toBe("attack-transferred");
   });
 });
+
+describe("transfer restrictions", () => {
+  it("rejects transfer when any attack card has already been defended", () => {
+    const transferDeal: InitialDeal = {
+      players: [
+        { playerId: "a", hand: [card("a6", "hearts", 6)] },
+        { playerId: "b", hand: [card("b7", "hearts", 7), card("b6", "clubs", 6)] },
+        {
+          playerId: "c",
+          hand: [
+            card("c6", "diamonds", 6),
+            card("c8", "clubs", 8),
+            card("c10", "spades", 10),
+            card("c9", "hearts", 9),
+          ],
+        },
+      ],
+      drawPile: [],
+      trumpCard: card("trump", "spades", 6),
+      trumpSuit: "spades",
+    };
+
+    const game = createGameState(transferDeal, {
+      mode: "transfer",
+      attackerId: "a",
+      defenderId: "b",
+      allowOtherPlayersThrowIn: true,
+    });
+
+    const attacked = applyAction(game, "a", {
+      type: "attack",
+      cardId: "a6",
+    }).state;
+
+    const thrownIn = applyAction(attacked, "c", {
+      type: "throw-in",
+      cardId: "c6",
+    }).state;
+
+    const partiallyDefended = applyAction(thrownIn, "b", {
+      type: "defend",
+      pairIndex: 0,
+      cardId: "b7",
+    }).state;
+
+    expect(partiallyDefended.table).toHaveLength(2);
+    expect(partiallyDefended.table[0]?.defense).toBeDefined();
+    expect(partiallyDefended.table[1]?.defense).toBeUndefined();
+
+    expect(() =>
+      applyAction(partiallyDefended, "b", {
+        type: "transfer",
+        cardId: "b6",
+      }),
+    ).toThrow("An attack cannot be transferred after defense has started");
+  });
+});
