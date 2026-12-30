@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import { createGameState, type GameState } from "../../src/game/engine/state.js";
+import { createInitialDeal } from "../../src/game/engine/deal.js";
 import type { InitialDeal } from "../../src/game/engine/types.js";
 import { runDurakMigrations } from "../../src/database/migrations.js";
 import { createDurakRuntime } from "../../src/runtime.js";
@@ -204,6 +205,49 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
         visibility: "public", mode: "throw-in", capacity: 2,
       });
       expect(await store.getDeadline(room.roomId)).not.toBeNull();
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("reconciles an already-created durable game without dealing a second hand", async () => {
+    const owner = "recover-existing-owner-" + randomUUID();
+    const guest = "recover-existing-guest-" + randomUUID();
+    const room = await lobbyStore.createRoom({ ownerUserId: owner, visibility: "public", capacity: 2 });
+    lobbyRoomIds.push(room.roomId);
+    expect((await lobbyStore.joinByCode(guest, room.joinCode))?.playerCount).toBe(2);
+    expect(await lobbyStore.claimStart(room.roomId)).toEqual([owner, guest]);
+
+    const originalState = createGameState(createInitialDeal([owner, guest]), {
+      mode: "throw-in",
+      attackerId: owner,
+      defenderId: guest,
+      allowOtherPlayersThrowIn: true,
+    });
+    const originalDeadline: TurnDeadline = {
+      roomId: room.roomId, playerId: owner, stateVersion: 0,
+      timeoutId: "recovery-existing-" + randomUUID(),
+      deadlineAt: Date.now() + 60_000, leaseUntil: null,
+    };
+    await store.createRoom(room.roomId, originalState, originalDeadline);
+    const originalHand = originalState.players.map((player) => player.hand.map((item) => item.id));
+
+    const runtime = await createDurakRuntime({
+      databaseUrl: connectionString!,
+      turnTimeoutMs: 60_000,
+      gateway: {
+        authenticate: async () => null,
+        getRoomPolicy: async () => null,
+        verifyPassword: () => false,
+        allowedOrigins: ["https://game.glika.example"],
+      },
+    });
+    try {
+      const recovered = await store.loadRoom(room.roomId);
+      expect(recovered?.version).toBe(0);
+      expect(recovered?.state.players.map((player) => player.hand.map((item) => item.id))).toEqual(originalHand);
+      expect((await store.getDeadline(room.roomId))?.timeoutId).toBe(originalDeadline.timeoutId);
+      expect(await lobbyStore.getRoomMembership(room.roomId, owner)).toBe(true);
     } finally {
       await runtime.close();
     }
