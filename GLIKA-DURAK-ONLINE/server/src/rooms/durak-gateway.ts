@@ -131,9 +131,9 @@ async function readJsonBody(request: IncomingMessage, maxBytes = 8 * 1024): Prom
   }
 }
 
-async function startFullLobbyRoom(roomId: string, lobbyStore: PostgresDurakLobbyStore, coordinator: DurakRoomCoordinator): Promise<void> {
+async function startFullLobbyRoom(roomId: string, lobbyStore: PostgresDurakLobbyStore, coordinator: DurakRoomCoordinator): Promise<boolean> {
   const playerIds = await lobbyStore.claimStart(roomId);
-  if (!playerIds) return;
+  if (!playerIds) return false;
   const deal = createInitialDeal(playerIds);
   const state = createGameState(deal, {
     mode: "throw-in",
@@ -143,6 +143,7 @@ async function startFullLobbyRoom(roomId: string, lobbyStore: PostgresDurakLobby
   });
   await coordinator.createRoom(roomId, state);
   await lobbyStore.markActive(roomId);
+  return true;
 }
 
 function writeHttp(response: import("node:http").ServerResponse, status: number, body: unknown): void {
@@ -275,11 +276,12 @@ export function createDurakGateway(options: DurakGatewayOptions): {
           writeHttp(response, 404, { error: "ROOM_NOT_FOUND_OR_FULL" });
           return;
         }
+        let started = false;
         if (room.playerCount === room.capacity) {
-          await startFullLobbyRoom(room.roomId, options.lobbyStore, options.coordinator);
+          started = await startFullLobbyRoom(room.roomId, options.lobbyStore, options.coordinator);
         }
         const { ownerUserId: _owner, ...publicRoom } = room;
-        writeHttp(response, 200, { room: publicRoom });
+        writeHttp(response, 200, { room: { ...publicRoom, status: started ? "active" : room.status } });
         return;
       }
 
