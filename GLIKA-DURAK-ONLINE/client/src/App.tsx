@@ -1,8 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { DurakConnection, type DurakPlayerView, type DurakSuit } from "./durak-client";
 
 type Suit = "♠" | "♥" | "♦" | "♣";
 type Card = { id: string; rank: string; suit: Suit; red: boolean };
 type Mode = "throw-in" | "transfer";
+const suitGlyph: Record<DurakSuit, Suit> = { spades: "♠", hearts: "♥", diamonds: "♦", clubs: "♣" };
+const rankLabel = (rank: number) => ({ 11: "В", 12: "Д", 13: "К", 14: "Т" }[rank] ?? String(rank));
 
 const makeCard = (rank: string, suit: Suit, id: string): Card => ({
   id, rank, suit, red: suit === "♥" || suit === "♦",
@@ -39,9 +42,36 @@ export default function App() {
   const [message, setMessage] = useState("Ваш ход — начните атаку");
   const [tableCards, setTableCards] = useState<Card[]>([]);
   const [roomCode, setRoomCode] = useState("");
+  const [roomId, setRoomId] = useState("");
+  const [wsUrl, setWsUrl] = useState((import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_DURAK_WS_URL ?? "");
+  const [connectionStatus, setConnectionStatus] = useState<"disconnected" | "connecting" | "connected" | "error">("disconnected");
+  const [serverView, setServerView] = useState<DurakPlayerView | null>(null);
+  const connectionRef = useRef<DurakConnection | null>(null);
+  useEffect(() => () => connectionRef.current?.disconnect(), []);
+  const connectToRoom = () => {
+    if (!wsUrl.trim() || !roomId.trim()) { setMessage("Укажите WebSocket URL сервера и ID комнаты."); setConnectionStatus("error"); return; }
+    connectionRef.current?.disconnect();
+    const connection = new DurakConnection(wsUrl.trim(), (incoming) => {
+      if ("view" in incoming) { setServerView(incoming.view); setScreen("table"); setMessage("Состояние партии получено с сервера."); }
+      else if (incoming.type === "error") setMessage("Ошибка сервера: " + incoming.code);
+    }, setConnectionStatus);
+    connectionRef.current = connection;
+    connection.connect(roomId.trim(), roomCode || undefined);
+  };
+  const serverCard = (card: { id: string; rank: number; suit: DurakSuit }): Card => makeCard(rankLabel(card.rank), suitGlyph[card.suit], card.id);
   const trump = useMemo(() => makeCard("7", "♦", "trump"), []);
 
   const playCard = () => {
+    if (serverView) {
+      if (!selected || !connectionRef.current) { setMessage("Выберите карту."); return; }
+      if (serverView.phase === "attack" && serverView.attackerId === serverView.you.id) connectionRef.current.action({ type: "attack", cardId: selected });
+      else if (serverView.phase === "defense" && serverView.defenderId === serverView.you.id) {
+        const pairIndex = serverView.table.findIndex((pair) => !pair.defense);
+        if (pairIndex < 0) { setMessage("Нет атакующей карты для защиты."); return; }
+        connectionRef.current.action({ type: "defend", pairIndex, cardId: selected });
+      } else connectionRef.current.action({ type: "throw-in", cardId: selected });
+      setSelected(null); return;
+    }
     const card = hand.find((entry) => entry.id === selected);
     if (!card) {
       setMessage("Сначала выберите карту в руке");
@@ -54,16 +84,20 @@ export default function App() {
   };
 
   const takeCards = () => {
+    if (serverView) { connectionRef.current?.action({ type: "take" }); return; }
     setHand((current) => [...current, ...tableCards]);
     setTableCards([]);
     setMessage("Вы взяли карты со стола. Это демонстрационное действие.");
   };
 
+  const displayedHand = serverView ? serverView.you.hand.map(serverCard) : hand;
+  const displayedTable = serverView ? serverView.table.flatMap((pair) => [serverCard(pair.attack), ...(pair.defense ? [serverCard(pair.defense)] : [])]) : tableCards;
+  const displayedTrump = serverView ? serverCard(serverView.trumpCard) : trump;
   if (screen === "table") {
     return <main className="app-shell game-shell">
       <header className="topbar">
         <button className="brand compact" onClick={() => setScreen("home")}><Butterfly /><span>GLIKA <b>DURAK</b></span></button>
-        <div className="room-pill"><span className="live-dot" /> ДЕМО-СТОЛ <span className="divider-dot">·</span> {mode === "throw-in" ? "ПОДКИДНОЙ" : "ПЕРЕВОДНОЙ"}</div>
+        <div className="room-pill"><span className="live-dot" /> {serverView ? "ОНЛАЙН-КОМНАТА" : "ДЕМО-СТОЛ"} <span className="divider-dot">·</span> {serverView ? connectionStatus.toUpperCase() : mode === "throw-in" ? "ПОДКИДНОЙ" : "ПЕРЕВОДНОЙ"}</div>
         <button className="ghost-button" onClick={() => setScreen("home")}>Выйти</button>
       </header>
       <section className="game-info">
@@ -77,24 +111,24 @@ export default function App() {
         </div>
         <div className="center-table">
           <div className="deck-stack"><div className="deck-card"><Butterfly /></div><span>24</span></div>
-          <div className="trump-area"><span className="table-label">КОЗЫРЬ</span><PlayingCard card={trump} small /></div>
+          <div className="trump-area"><span className="table-label">КОЗЫРЬ</span><PlayingCard card={displayedTrump} small /></div>
           <div className="discard-area"><span className="table-label">НА СТОЛЕ</span><div className="table-cards">
-            {tableCards.length ? tableCards.map((card) => <PlayingCard key={card.id} card={card} small />) : <div className="empty-table">Выберите карту<br />для начала атаки</div>}
+            {displayedTable.length ? displayedTable.map((card) => <PlayingCard key={card.id} card={card} small />) : <div className="empty-table">Выберите карту<br />для начала атаки</div>}
           </div></div>
         </div>
         <div className="opponents bottom-opponent"><div className="player-chip"><div className="avatar">C</div><div><b>Игрок 04</b><small>6 карт</small></div><span className="status-dot" /></div></div>
       </section>
       <div className="action-status"><span className="live-dot" />{message}</div>
       <section className="hand-section">
-        <div className="hand-heading"><div><span className="eyebrow">ВАША РУКА</span><h2>{hand.length} <span>карт</span></h2></div><span className="hint">Нажмите на карту, чтобы выбрать</span></div>
-        <div className="hand-cards">{hand.map((card) => <PlayingCard key={card.id} card={card} selected={selected === card.id} onClick={() => setSelected(selected === card.id ? null : card.id)} />)}</div>
+        <div className="hand-heading"><div><span className="eyebrow">ВАША РУКА</span><h2>{displayedHand.length} <span>карт</span></h2></div><span className="hint">Нажмите на карту, чтобы выбрать</span></div>
+        <div className="hand-cards">{displayedHand.map((card) => <PlayingCard key={card.id} card={card} selected={selected === card.id} onClick={() => setSelected(selected === card.id ? null : card.id)} />)}</div>
         <div className="game-actions">
           <button className="action-secondary" onClick={takeCards}>Взять</button>
-          <button className="action-secondary" onClick={() => setMessage("Отбой доступен после полной защиты атаки.")}>Отбой</button>
+          <button className="action-secondary" onClick={() => serverView ? connectionRef.current?.action({ type: "finish-attack" }) : setMessage("Отбой доступен после полной защиты атаки.")}>Отбой</button>
           <button className="action-primary" onClick={playCard}>Положить карту <span>→</span></button>
         </div>
       </section>
-      <footer className="game-footer"><span>GLIKA MATRIX TABLE</span><span>СЕТЕВАЯ ИГРА БУДЕТ ПОДКЛЮЧЕНА НА СЛЕДУЮЩЕМ ЭТАПЕ</span></footer>
+      <footer className="game-footer"><span>GLIKA MATRIX TABLE</span><span>{serverView ? "СОСТОЯНИЕ ПАРТИИ С СЕРВЕРА" : "ДЕМО-РЕЖИМ · СЕТЕВОЕ ПОДКЛЮЧЕНИЕ ПРИ НАСТРОЕННОМ СЕРВЕРЕ"}</span></footer>
     </main>;
   }
 
@@ -134,8 +168,10 @@ export default function App() {
         </article>
         <article className="lobby-card">
           <div className="card-icon">#</div><span className="eyebrow">ПРИСОЕДИНИТЬСЯ</span><h3>Войти по коду</h3><p>Введи код приватной комнаты, чтобы присоединиться к друзьям.</p>
-          <input className="code-input" value={roomCode} onChange={(event) => setRoomCode(event.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="КОД КОМНАТЫ" inputMode="numeric" aria-label="Код комнаты" />
-          <button className="text-button" onClick={() => setMessage(roomCode.length >= 4 ? "Подключение к реальным комнатам появится на следующем этапе." : "Код комнаты должен содержать не менее 4 цифр.")}>Продолжить <span>↗</span></button>
+          <input className="code-input" value={wsUrl} onChange={(event) => setWsUrl(event.target.value)} placeholder="wss://домен/ws" aria-label="WebSocket URL" />
+          <input className="code-input" value={roomId} onChange={(event) => setRoomId(event.target.value)} placeholder="ID КОМНАТЫ" aria-label="ID комнаты" />
+          <input className="code-input" value={roomCode} onChange={(event) => setRoomCode(event.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="КОД ДОСТУПА (ЕСЛИ НУЖЕН)" inputMode="numeric" aria-label="Код доступа" />
+          <button className="text-button" onClick={connectToRoom}>Подключиться · {connectionStatus} <span>↗</span></button>
         </article>
       </div>
     </section>
