@@ -26,6 +26,8 @@ def replace(old, new, label):
 
 replace("public sealed class BattlePrototype : MonoBehaviour", "public sealed partial class BattlePrototype : MonoBehaviour", "class")
 replace("BuildArena(); BuildCamera(); BuildHud();", "BuildArena(); BuildCamera(); BuildHud(); LayoutUi();", "layout")
+replace("scaler.referenceResolution=new Vector2(1920,1080);go.AddComponent<GraphicRaycaster>();",
+        "scaler.referenceResolution=new Vector2(GlikaUi.Width,GlikaUi.Height);scaler.screenMatchMode=CanvasScaler.ScreenMatchMode.Expand;go.AddComponent<GraphicRaycaster>();", "responsive canvas")
 replace("            UpdateBackdrop();\n", "            UpdateBackdrop();\n            UpdateUi();\n", "update")
 start = text.find("        private void RefreshShopButtons()")
 end = text.find("        private void ChangeSelectedStage(", start)
