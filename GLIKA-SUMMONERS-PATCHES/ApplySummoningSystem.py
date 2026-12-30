@@ -1324,9 +1324,33 @@ campaign = campaign.replace(creature_whitelist_check, "!IsKnownCreature(entry.Cr
 if creature_whitelist_check in campaign:
     raise SystemExit("CampaignProgress still contains starter-only creature filtering")
 
-campaign = replace_once(campaign,
-    "            var equipped = new System.Collections.Generic.List<EquippedItemData>();\\n            var usedCreatures = new System.Collections.Generic.HashSet<string>();\\n            var usedItems = new System.Collections.Generic.HashSet<string>();\\n            foreach (var entry in data.EquippedItems ?? Array.Empty<EquippedItemData>())\\n            {\\n                if (entry == null || string.IsNullOrEmpty(entry.CreatureId) ||\\n                    string.IsNullOrEmpty(entry.ItemId) ||\\n                    !IsKnownCreature(entry.CreatureId) || !validItems.Contains(entry.ItemId) ||\\n                    usedCreatures.Contains(entry.CreatureId) || usedItems.Contains(entry.ItemId)) continue;\\n                usedCreatures.Add(entry.CreatureId);\\n                usedItems.Add(entry.ItemId);\\n                equipped.Add(entry);\\n            }",
-    "            var equipped = new System.Collections.Generic.List<EquippedItemData>();\\n            var usedOwners = new System.Collections.Generic.HashSet<string>();\\n            var usedItems = new System.Collections.Generic.HashSet<string>();\\n            foreach (var entry in data.EquippedItems ?? Array.Empty<EquippedItemData>())\\n            {\\n                if (entry == null || string.IsNullOrEmpty(entry.CreatureId) ||\\n                    string.IsNullOrEmpty(entry.ItemId) ||\\n                    !IsKnownCreature(entry.CreatureId) || !validItems.Contains(entry.ItemId) ||\\n                    (!string.IsNullOrEmpty(entry.InstanceId) && entry.InstanceId.Length > 64) ||\\n                    !usedOwners.Add(string.IsNullOrEmpty(entry.InstanceId) ? \\"CREATURE:\\" + entry.CreatureId : \\"INSTANCE:\\" + entry.InstanceId) ||\\n                    !usedItems.Add(entry.ItemId)) continue;\\n                equipped.Add(entry);\\n            }",
+old_equipment_normalization = """            var equipped = new System.Collections.Generic.List<EquippedItemData>();
+            var usedCreatures = new System.Collections.Generic.HashSet<string>();
+            var usedItems = new System.Collections.Generic.HashSet<string>();
+            foreach (var entry in data.EquippedItems ?? Array.Empty<EquippedItemData>())
+            {
+                if (entry == null || string.IsNullOrEmpty(entry.CreatureId) ||
+                    string.IsNullOrEmpty(entry.ItemId) ||
+                    !IsKnownCreature(entry.CreatureId) || !validItems.Contains(entry.ItemId) ||
+                    usedCreatures.Contains(entry.CreatureId) || usedItems.Contains(entry.ItemId)) continue;
+                usedCreatures.Add(entry.CreatureId);
+                usedItems.Add(entry.ItemId);
+                equipped.Add(entry);
+            }"""
+new_equipment_normalization = """            var equipped = new System.Collections.Generic.List<EquippedItemData>();
+            var usedOwners = new System.Collections.Generic.HashSet<string>();
+            var usedItems = new System.Collections.Generic.HashSet<string>();
+            foreach (var entry in data.EquippedItems ?? Array.Empty<EquippedItemData>())
+            {
+                if (entry == null || string.IsNullOrEmpty(entry.CreatureId) ||
+                    string.IsNullOrEmpty(entry.ItemId) ||
+                    !IsKnownCreature(entry.CreatureId) || !validItems.Contains(entry.ItemId) ||
+                    (!string.IsNullOrEmpty(entry.InstanceId) && entry.InstanceId.Length > 64) ||
+                    !usedOwners.Add(string.IsNullOrEmpty(entry.InstanceId) ? "CREATURE:" + entry.CreatureId : "INSTANCE:" + entry.InstanceId) ||
+                    !usedItems.Add(entry.ItemId)) continue;
+                equipped.Add(entry);
+            }"""
+campaign = replace_once(campaign, old_equipment_normalization, new_equipment_normalization,
     "instance-aware equipment normalization")
 
 # Refuse to overwrite an unreadable campaign save with a fresh empty state.
