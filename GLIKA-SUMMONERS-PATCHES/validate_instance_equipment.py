@@ -42,6 +42,21 @@ if "usedOwners" not in campaign or "entry.InstanceId" not in campaign:
 if "usedCreatures.Contains(entry.CreatureId)" in campaign:
     raise SystemExit("Legacy creature-only equipment uniqueness is still active")
 
+summon_api_signatures = (
+    "public static bool GrantBasicSummonScroll(",
+    "public static bool TryConsumeBasicSummonScroll(",
+    "public static bool GrantSummonScroll(",
+    "public static bool TryConsumeSummonScroll(",
+    "private static bool IsSupportedSummonScroll(",
+    "public static bool HasOwnedCreature(",
+    "public static string[] GetOwnedCreatureIds(",
+    "public static bool TryGrantStarterRare(",
+    "public static bool TryGrantSummonReward(",
+)
+for signature in summon_api_signatures:
+    if campaign.count(signature) != 1:
+        raise SystemExit("CampaignProgress summon API must be declared exactly once: " + signature)
+
 if "MigrateLegacyEquipmentToInstances(" not in collection:
     raise SystemExit("Collection does not invoke legacy equipment migration")
 if "OrderBy(x => x.AcquiredUtcTicks)" not in collection:
