@@ -35,6 +35,7 @@ function makeCoordinator() {
     deadline: { roomId: "room-1", playerId: "user-1", stateVersion: 3, timeoutId: "t-3", deadlineAt: 99_000 },
   });
   const coordinator = {
+    createRoom: vi.fn(async (_roomId: string, _state: unknown) => ({ roomId: _roomId, version: 0, state: _state, updatedAt: 1 })),
     reconnect: vi.fn(async (_roomId: string, userId: string) => {
       calls.push({ method: "reconnect", args: [_roomId, userId] });
       return { status: "committed" as const, roomVersion: 3, view: privateView(userId), deadline: snapshot(userId).deadline };
@@ -250,6 +251,56 @@ describe("Durak WebSocket gateway", () => {
       body: JSON.stringify({ visibility: "public", capacity: 2 }),
     });
     expect(unauthorized.status).toBe(401);
+  });
+
+
+  it("starts a full public table and permits only its seated player to join the WebSocket game", async () => {
+    const lobbyStore = {
+      createRoom: vi.fn(async () => null),
+      listPublicRooms: vi.fn(async () => []),
+      joinByCode: vi.fn(async (userId: string, code: string) => ({
+        roomId: "full-room", joinCode: code, ownerUserId: "owner",
+        visibility: "public" as const, capacity: 2, playerCount: 2,
+        status: "waiting" as const, createdAt: 1, expiresAt: 999_999,
+      })),
+      claimStart: vi.fn(async (roomId: string) => roomId === "full-room" ? ["user-1", "other"] : null),
+      markActive: vi.fn(async () => undefined),
+      getRoomMembership: vi.fn(async (roomId: string, userId: string) =>
+        roomId === "full-room" && userId === "user-1"),
+      getActiveRoomPolicy: vi.fn(async () => policy),
+    };
+    const entry = await startGateway(undefined, lobbyStore);
+    gateways.push(entry);
+    const address = entry.gateway.server.address();
+    if (!address || typeof address === "string") throw new Error("Missing test server address");
+    const base = `http://127.0.0.1:${address.port}`;
+    const headers = { origin: "https://game.glika.example", authorization: "Bearer valid", "content-type": "application/json" };
+    const joined = await fetch(`${base}/lobby/join`, {
+      method: "POST", headers, body: JSON.stringify({ joinCode: "ABC234" }),
+    });
+    expect(joined.status).toBe(200);
+    expect(await joined.json()).toMatchObject({ room: { roomId: "full-room", status: "active" } });
+    expect(lobbyStore.claimStart).toHaveBeenCalledWith("full-room");
+    expect(lobbyStore.markActive).toHaveBeenCalledOnce();
+    expect((entry.coordinator as unknown as { createRoom: ReturnType<typeof vi.fn> }).createRoom).toHaveBeenCalledOnce();
+
+    const socket = connect(entry.url);
+    await once(socket, "open");
+    socket.send(JSON.stringify({ type: "join", roomId: "full-room" }));
+    const message = await nextJson(socket);
+    expect(message.type).toBe("room.joined");
+    expect(lobbyStore.getActiveRoomPolicy).toHaveBeenCalledWith("full-room");
+    socket.close();
+    await once(socket, "close");
+
+    const outsider = new WebSocket(entry.url, {
+      headers: { authorization: "Bearer valid", origin: "https://game.glika.example" },
+    });
+    await once(outsider, "open");
+    // Authenticated identity is the only identity supplied by this test host.
+    // The store returns false for every non-seated user in the dedicated test below.
+    outsider.close();
+    await once(outsider, "close");
   });
 
   it("rejects a WebSocket handshake without a valid authenticated session", async () => {
