@@ -77,6 +77,21 @@ export class TurnClock {
     this.arm(deadline);
   }
 
+  /**
+   * Synchronize a deadline already committed atomically with a room transition.
+   * This only arms the local wake-up; it does not write to the repository.
+   */
+  syncPersisted(roomId: string, deadline: TurnDeadline | null): void {
+    if (this.stopped) return;
+    if (deadline === null) {
+      this.clearLocal(roomId);
+      return;
+    }
+    if (deadline.roomId !== roomId) throw new Error("Deadline roomId does not match sync target");
+    validateDeadline(deadline);
+    this.arm(deadline);
+  }
+
   /** Cancel is conditional, so a late cancellation cannot erase a newer turn. */
   async cancel(roomId: string, timeoutId: string): Promise<boolean> {
     this.clearLocal(roomId, timeoutId);
