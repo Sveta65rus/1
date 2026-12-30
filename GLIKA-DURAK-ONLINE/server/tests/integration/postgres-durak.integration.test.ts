@@ -7,6 +7,7 @@ import type { InitialDeal } from "../../src/game/engine/types.js";
 import { runDurakMigrations } from "../../src/database/migrations.js";
 import { createDurakRuntime } from "../../src/runtime.js";
 import { PostgresDurakStore } from "../../src/rooms/postgres-durak-store.js";
+import { PostgresDurakLobbyStore } from "../../src/rooms/durak-lobby-store.js";
 import type { TurnDeadline } from "../../src/rooms/turn-clock.js";
 
 const connectionString = process.env.DATABASE_URL;
@@ -14,7 +15,9 @@ const integration = Boolean(connectionString);
 const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () => {
   const pool = new Pool({ ...(connectionString ? { connectionString } : {}), max: 8, connectionTimeoutMillis: 5_000 });
   const store = new PostgresDurakStore(pool);
+  const lobbyStore = new PostgresDurakLobbyStore(pool);
   const roomIds: string[] = [];
+  const lobbyRoomIds: string[] = [];
 
   const card = (id: string, suit: "hearts" | "diamonds" | "clubs" | "spades", rank: 6 | 7) => ({
     id, suit, rank,
@@ -55,6 +58,7 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
   }, 30_000);
 
   afterAll(async () => {
+    for (const id of lobbyRoomIds) await pool.query("DELETE FROM durak_lobby_rooms WHERE room_id = $1", [id]);
     for (const id of roomIds) {
       await pool.query("DELETE FROM durak_turn_deadlines WHERE room_id = $1", [id]);
       await pool.query("DELETE FROM durak_rooms WHERE room_id = $1", [id]);
@@ -134,6 +138,34 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
     expect(competing.map((result) => result.status).sort()).toEqual(["committed", "version-conflict"]);
     expect((await store.loadRoom(id))?.version).toBe(2);
     expect(await store.getRoomEvents(id)).toHaveLength(2);
+  });
+
+
+  it("serializes concurrent last-seat lobby joins and claims the complete table once", async () => {
+    const owner = "lobby-owner-" + randomUUID();
+    const first = "lobby-first-" + randomUUID();
+    const second = "lobby-second-" + randomUUID();
+    const room = await lobbyStore.createRoom({ ownerUserId: owner, visibility: "public", capacity: 2 });
+    lobbyRoomIds.push(room.roomId);
+
+    const joins = await Promise.all([
+      lobbyStore.joinByCode(first, room.joinCode),
+      lobbyStore.joinByCode(second, room.joinCode),
+    ]);
+    expect(joins.filter(Boolean)).toHaveLength(1);
+    const started = await lobbyStore.claimStart(room.roomId);
+    expect(started).not.toBeNull();
+    expect(started).toHaveLength(2);
+    expect(started).toContain(owner);
+    expect(started).toContain(joins.find(Boolean)!.playerCount === 2 ? first : second);
+    expect(await lobbyStore.claimStart(room.roomId)).toBeNull();
+
+    await lobbyStore.markActive(room.roomId);
+    expect(await lobbyStore.getRoomMembership(room.roomId, owner)).toBe(true);
+    expect(await lobbyStore.getRoomMembership(room.roomId, "not-a-seat")).toBe(false);
+    expect(await lobbyStore.getActiveRoomPolicy(room.roomId)).toEqual({
+      visibility: "public", mode: "throw-in", capacity: 2,
+    });
   });
 
   it("atomically grants a due timeout lease to only one worker", async () => {
