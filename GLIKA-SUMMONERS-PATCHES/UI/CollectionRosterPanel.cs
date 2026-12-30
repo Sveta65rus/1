@@ -11,8 +11,10 @@ namespace Glika.Summoners
     {
         private Transform root;
         private Action closeAction;
-        private Text titleText, detailText, shardsText, filterText, scrollsText;
+        private Text titleText, detailText, shardsText, filterText, scrollsText, equipmentText;
         private Button basicSummonButton, rareSummonButton, legendarySummonButton;
+        private Button equipmentNextButton, equipmentActionButton, equipmentRemoveButton;
+        private int selectedEquipmentIndex;
         private RectTransform listContent;
         private ScrollRect scroll;
         private Transform previewRoot;
@@ -80,10 +82,14 @@ namespace Glika.Summoners
             var previewGo = new GameObject("Bestiary Model Preview");
             previewGo.transform.SetParent(root, false);
             var previewRect = previewGo.AddComponent<RectTransform>();
-            previewRect.anchorMin = new Vector2(.58f,.48f); previewRect.anchorMax = new Vector2(.96f,.80f);
+            previewRect.anchorMin = new Vector2(.58f,.62f); previewRect.anchorMax = new Vector2(.96f,.80f);
             previewRect.offsetMin = Vector2.zero; previewRect.offsetMax = Vector2.zero;
             previewRoot = previewGo.transform;
-            detailText = TextAt(root, "Выберите героя из бестиария.", new Vector2(.53f,.22f), new Vector2(.43f,.25f), 18, TextAnchor.UpperLeft);
+            detailText = TextAt(root, "Выберите героя из бестиария.", new Vector2(.53f,.20f), new Vector2(.43f,.19f), 17, TextAnchor.UpperLeft);
+            equipmentText = TextAt(root, "ЭКИПИРОВКА: выберите героя.", new Vector2(.53f,.45f), new Vector2(.43f,.05f), 14, TextAnchor.MiddleLeft);
+            equipmentNextButton = ButtonAt(root, "NEXT ITEM", new Vector2(.61f,.55f), new Vector2(140,42), NextEquipment);
+            equipmentActionButton = ButtonAt(root, "BUY / EQUIP", new Vector2(.77f,.55f), new Vector2(150,42), BuyOrEquipSelected);
+            equipmentRemoveButton = ButtonAt(root, "UNEQUIP", new Vector2(.93f,.55f), new Vector2(130,42), UnequipSelected);
             ButtonAt(root, "ADD TO EMPTY SLOT", new Vector2(.74f,.20f), new Vector2(280,54), AddSelected);
             ButtonAt(root, "DESELECT / CLEAR SLOT", new Vector2(.74f,.32f), new Vector2(300,48), Deselect);
             for(int i=0;i<5;i++)
@@ -139,18 +145,31 @@ namespace Glika.Summoners
 
             foreach (string creatureId in cards)
             {
-                var copies = owned.Where(x => x.CreatureId == creatureId).OrderByDescending(x => x.AcquiredUtcTicks).ToArray();
-                bool unlocked = copies.Length > 0;
-                string name = unlocked ? SummonService.GetCreatureName(creatureId) : "??? // " + SummonService.GetCreatureRarity(creatureId);
-                string label = (unlocked ? "◆ " : "◈ LOCKED  ") + name +
-                    "  //  " + SummonService.GetCreatureRarity(creatureId) +
-                    (unlocked ? "  //  x" + copies.Length : "  //  НЕ ОТКРЫТ");
-                string instanceId = unlocked ? copies[0].InstanceId : null;
-                var button = ButtonAt(listContent, label, Vector2.zero, new Vector2(0,64),
-                    () => SelectBestiaryEntry(creatureId, instanceId), true);
-                rows.Add(button.gameObject);
+                var copies = owned.Where(x => x.CreatureId == creatureId)
+                    .OrderByDescending(x => x.AcquiredUtcTicks).ThenBy(x => x.InstanceId, StringComparer.Ordinal).ToArray();
+                if (copies.Length == 0)
+                {
+                    string lockedLabel = "◈ LOCKED  ??? // " + SummonService.GetCreatureRarity(creatureId) + "  //  НЕ ОТКРЫТ";
+                    var lockedButton = ButtonAt(listContent, lockedLabel, Vector2.zero, new Vector2(0,64),
+                        () => SelectBestiaryEntry(creatureId, null), true);
+                    rows.Add(lockedButton.gameObject);
+                    continue;
+                }
+
+                for (int copyIndex = 0; copyIndex < copies.Length; copyIndex++)
+                {
+                    var copy = copies[copyIndex];
+                    string copyId = copy.InstanceId;
+                    string label = "◆ " + SummonService.GetCreatureName(creatureId) +
+                        "  //  " + copy.Rarity + "  //  КОПИЯ " + (copyIndex + 1) +
+                        "  //  ур. " + copy.Level + "  //  #" + copyId.Substring(0, Math.Min(6, copyId.Length));
+                    var button = ButtonAt(listContent, label, Vector2.zero, new Vector2(0,64),
+                        () => SelectBestiaryEntry(creatureId, copyId), true);
+                    rows.Add(button.gameObject);
+                }
             }
             if (cards.Count == 0) detailText.text = "Ничего не найдено. Измените фильтры.";
+            RefreshEquipment();
             RefreshSquadSlots();
         }
 
@@ -180,6 +199,7 @@ namespace Glika.Summoners
                 }
                 detailText.text = "НЕОТКРЫТЫЙ ГЕРОЙ\n\nСилуэт скрыт до первого призыва.\nРедкость: " +
                     SummonService.GetCreatureRarity(creatureId) + "\nНайдите героя в призыве, чтобы открыть его карточку.";
+                RefreshEquipment();
                 return;
             }
 
@@ -196,10 +216,11 @@ namespace Glika.Summoners
                 "\nОСКОЛКИ: " + CollectionRosterService.Shards +
                 "\nСЛЕДУЮЩЕЕ УЛУЧШЕНИЕ: " + CollectionRosterService.GetUpgradeCost(instanceId) +
                 "\nИЗБРАННОЕ: " + (entry.IsFavorite ? "ДА" : "НЕТ");
+            RefreshEquipment();
             RefreshSquadSlots();
         }
 
-        private void Deselect(){selectedInstanceId=null;selectedCreatureId=null;foreach(Transform child in previewRoot)Destroy(child.gameObject);detailText.text="Выбор снят. Нажмите на слот отряда, чтобы освободить его.";}
+        private void Deselect(){selectedInstanceId=null;selectedCreatureId=null;foreach(Transform child in previewRoot)Destroy(child.gameObject);detailText.text="Выбор снят. Нажмите на слот отряда, чтобы освободить его.";RefreshEquipment();}
 
         private void SummonBasic()
         {
@@ -281,6 +302,81 @@ namespace Glika.Summoners
                 "\nОСТАЛОСЬ ОСКОЛКОВ: " + CollectionRosterService.Shards +
                 "\nСледующая стоимость: " + CollectionRosterService.GetUpgradeCost(selectedInstanceId);
             Refresh();
+        }
+
+        private void RefreshEquipment()
+        {
+            bool selected = !string.IsNullOrEmpty(selectedInstanceId);
+            if (equipmentNextButton != null) equipmentNextButton.interactable = selected && EquipmentCatalog.Items.Count > 0;
+            if (equipmentActionButton != null) equipmentActionButton.interactable = selected;
+            var equipped = selected ? CampaignProgress.GetEquippedEquipmentForInstance(selectedInstanceId) : null;
+            if (equipmentRemoveButton != null) equipmentRemoveButton.interactable = equipped != null;
+            if (!selected)
+            {
+                equipmentText.text = "ЭКИПИРОВКА: выберите конкретный экземпляр героя.";
+                return;
+            }
+
+            var item = EquipmentCatalog.Items.Count > 0
+                ? EquipmentCatalog.Items[Mathf.Clamp(selectedEquipmentIndex, 0, EquipmentCatalog.Items.Count - 1)] : null;
+            equipmentText.text = "НАДЕТО: " + (equipped == null ? "НЕТ" : equipped.Name) +
+                "  |  ВЫБРАНО: " + (item == null ? "НЕТ" : item.Name) +
+                "  |  В ИНВЕНТАРЕ: " + (item == null ? 0 : CampaignProgress.GetInventoryQuantity(item.Id)) +
+                "  |  ЗОЛОТО: " + CampaignProgress.Current.GoldBalance;
+        }
+
+        private void NextEquipment()
+        {
+            if (string.IsNullOrEmpty(selectedInstanceId) || EquipmentCatalog.Items.Count == 0) return;
+            selectedEquipmentIndex = (selectedEquipmentIndex + 1) % EquipmentCatalog.Items.Count;
+            RefreshEquipment();
+        }
+
+        private void BuyOrEquipSelected()
+        {
+            if (string.IsNullOrEmpty(selectedInstanceId) || EquipmentCatalog.Items.Count == 0) return;
+            var item = EquipmentCatalog.Items[Mathf.Clamp(selectedEquipmentIndex, 0, EquipmentCatalog.Items.Count - 1)];
+            if (CampaignProgress.IsEquipmentEquippedByAnotherInstance(item.Id, selectedInstanceId))
+            {
+                detailText.text = "Этот предмет уже надет на другой экземпляр героя.";
+                RefreshEquipment();
+                return;
+            }
+
+            if (CampaignProgress.GetInventoryQuantity(item.Id) <= 0)
+            {
+                if (!CampaignProgress.PurchaseEquipment(item.Id))
+                {
+                    detailText.text = "Не хватает золота для покупки " + item.Name + ".";
+                    RefreshEquipment();
+                    return;
+                }
+            }
+
+            if (!CampaignProgress.EquipEquipmentForInstance(selectedInstanceId, selectedCreatureId, item.Id))
+            {
+                detailText.text = "Не удалось надеть предмет. Проверьте инвентарь и сохранение.";
+                RefreshEquipment();
+                return;
+            }
+
+            detailText.text = "ЭКИПИРОВКА СОХРАНЕНА: " + item.Name +
+                "\nHP +" + item.Health + "  ATK +" + item.Attack +
+                "  DEF +" + item.Defense + "  SPD +" + item.Speed;
+            RefreshEquipment();
+        }
+
+        private void UnequipSelected()
+        {
+            if (string.IsNullOrEmpty(selectedInstanceId)) return;
+            if (!CampaignProgress.UnequipEquipmentForInstance(selectedInstanceId))
+            {
+                detailText.text = "Не удалось снять предмет или экипировка отсутствует.";
+                RefreshEquipment();
+                return;
+            }
+            detailText.text = "Предмет снят и возвращён в инвентарь.";
+            RefreshEquipment();
         }
 
         private void ToggleSelectedFavorite()
