@@ -149,6 +149,30 @@ export default function App() {
     connectionRef.current = connection;
     connection.connect(targetRoomId);
   };
+  const autoConnectedRoomRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!guest || !roomId || screen !== "home") return;
+    let cancelled = false;
+    let checking = false;
+    const checkRoom = async () => {
+      if (checking || autoConnectedRoomRef.current === roomId) return;
+      checking = true;
+      try {
+        await enterLobbyRoom(apiUrl, guest.token, roomId);
+        if (cancelled || autoConnectedRoomRef.current === roomId) return;
+        autoConnectedRoomRef.current = roomId;
+        setMessage("Все места заняты. Подключаем вас к начавшейся партии…");
+        connectToRoomWithToken(roomId);
+      } catch {
+        // A waiting room returns 403 until the server has activated the table.
+      } finally {
+        checking = false;
+      }
+    };
+    void checkRoom();
+    const timer = window.setInterval(() => { void checkRoom(); }, 4000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [guest, roomId, screen, apiUrl]);
   useEffect(() => () => connectionRef.current?.disconnect(), []);
   const connectToRoom = () => {
     if (!wsUrl.trim() || !roomId.trim()) { setMessage("Укажите WebSocket URL сервера и ID комнаты."); setConnectionStatus("error"); return; }
