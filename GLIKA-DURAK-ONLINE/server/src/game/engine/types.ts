@@ -10,7 +10,7 @@ export interface Card {
   readonly rank: Rank;
 }
 
-export type GameMode = "throw-in" | "transfer";
+export type GameMode = "throw-in" | "transfer" | "chinese";
 
 export interface PlayerDeal {
   readonly playerId: string;
