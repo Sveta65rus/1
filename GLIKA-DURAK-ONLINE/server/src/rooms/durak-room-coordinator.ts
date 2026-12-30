@@ -19,6 +19,7 @@ import { TurnClock, type TurnDeadline, type TurnDeadlineRepository } from "./tur
 type ReconnectSnapshot = Awaited<ReturnType<PostgresDurakStore["getReconnectSnapshot"]>>;
 
 export interface DurakRoomPersistence extends TurnDeadlineRepository {
+  getDeadline(roomId: string): Promise<TurnDeadline | null>;
   createRoom(roomId: string, state: GameState, deadline?: TurnDeadline | null): Promise<DurableRoom>;
   loadRoom(roomId: string): Promise<DurableRoom | null>;
   commitTransition(input: {
