@@ -176,6 +176,9 @@ export class PostgresDurakStore implements TurnDeadlineRepository {
         await client.query("DELETE FROM durak_turn_deadlines WHERE room_id = $1", [input.roomId]);
       } else if (input.deadline) {
         const d = input.deadline;
+        if (d.roomId !== input.roomId || d.stateVersion !== version) {
+          throw new Error("Deadline must match the committed room ID and next state version");
+        }
         await client.query(
           `INSERT INTO durak_turn_deadlines
              (room_id, player_id, state_version, timeout_id, deadline_at, claimed_until)
@@ -206,21 +209,40 @@ export class PostgresDurakStore implements TurnDeadlineRepository {
     readonly view: PlayerView;
     readonly deadline: TurnDeadline | null;
   } | null> {
-    const room = await this.loadRoom(roomId);
-    if (!room) return null;
-    const player = room.state.players.find((entry) => entry.id === authenticatedPlayerId);
-    if (!player) throw new Error("Player is not a member of this room");
-    const result = await this.pool.query<DeadlineRow>(
-      `SELECT room_id, player_id, state_version, timeout_id,
-              deadline_at, claimed_until
-       FROM durak_turn_deadlines WHERE room_id = $1`,
-      [roomId],
-    );
-    return {
-      room,
-      view: toPlayerView(room.state, authenticatedPlayerId),
-      deadline: result.rows[0] ? mapDeadline(result.rows[0]) : null,
-    };
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      const roomResult = await client.query<RoomRow>(
+        "SELECT room_id, version, state, updated_at FROM durak_rooms WHERE room_id = $1",
+        [roomId],
+      );
+      const row = roomResult.rows[0];
+      if (!row) {
+        await client.query("COMMIT");
+        return null;
+      }
+      const room = mapRoom(row);
+      if (!room.state.players.some((entry) => entry.id === authenticatedPlayerId)) {
+        throw new Error("Player is not a member of this room");
+      }
+      const deadlineResult = await client.query<DeadlineRow>(
+        `SELECT room_id, player_id, state_version, timeout_id,
+                deadline_at, claimed_until
+         FROM durak_turn_deadlines WHERE room_id = $1`,
+        [roomId],
+      );
+      await client.query("COMMIT");
+      return {
+        room,
+        view: toPlayerView(room.state, authenticatedPlayerId),
+        deadline: deadlineResult.rows[0] ? mapDeadline(deadlineResult.rows[0]) : null,
+      };
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   /** Connection status is durable and versioned, but does not reset a turn deadline. */
@@ -279,7 +301,7 @@ export class PostgresDurakStore implements TurnDeadlineRepository {
   }
 
   async save(deadline: TurnDeadline): Promise<void> {
-    await this.pool.query(
+    const result = await this.pool.query(
       `INSERT INTO durak_turn_deadlines
          (room_id, player_id, state_version, timeout_id, deadline_at, claimed_until)
        VALUES ($1, $2, $3, $4, to_timestamp($5 / 1000.0), NULL)
@@ -288,9 +310,13 @@ export class PostgresDurakStore implements TurnDeadlineRepository {
          state_version = EXCLUDED.state_version,
          timeout_id = EXCLUDED.timeout_id,
          deadline_at = EXCLUDED.deadline_at,
-         claimed_until = NULL`,
+         claimed_until = NULL
+       WHERE EXCLUDED.state_version > durak_turn_deadlines.state_version
+          OR (EXCLUDED.state_version = durak_turn_deadlines.state_version
+              AND EXCLUDED.timeout_id = durak_turn_deadlines.timeout_id)`,
       [deadline.roomId, deadline.playerId, deadline.stateVersion, deadline.timeoutId, deadline.deadlineAt],
     );
+    if (result.rowCount !== 1) throw new Error("Refusing to overwrite a newer turn deadline");
   }
 
   async remove(roomId: string, timeoutId: string): Promise<boolean> {
