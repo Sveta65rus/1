@@ -145,6 +145,40 @@ export class PostgresDurakLobbyStore {
   }
 
 
+  /** Read a full room left in starting state by an interrupted process. */
+  async getStartingRoom(roomId: string): Promise<{ readonly playerIds: readonly string[]; readonly status: "starting" | "active" } | null> {
+    const room = await this.pool.query<{ status: "starting" | "active"; capacity: number }>(
+      "SELECT status, capacity FROM durak_lobby_rooms WHERE room_id = $1 AND status IN ('starting', 'active')",
+      [roomId],
+    );
+    const row = room.rows[0];
+    if (!row) return null;
+    const seats = await this.pool.query<{ user_id: string }>(
+      "SELECT user_id FROM durak_lobby_seats WHERE room_id = $1 ORDER BY seat_number",
+      [roomId],
+    );
+    if (seats.rows.length !== row.capacity) return null;
+    return { playerIds: seats.rows.map((seat) => seat.user_id), status: row.status };
+  }
+
+  /** Rooms to reconcile during process startup after a crash. */
+  async listStartingRooms(): Promise<readonly { readonly roomId: string; readonly playerIds: readonly string[] }[]> {
+    const rooms = await this.pool.query<{ room_id: string; capacity: number }>(
+      "SELECT room_id, capacity FROM durak_lobby_rooms WHERE status = 'starting' ORDER BY updated_at",
+    );
+    const recovered: { roomId: string; playerIds: readonly string[] }[] = [];
+    for (const room of rooms.rows) {
+      const seats = await this.pool.query<{ user_id: string }>(
+        "SELECT user_id FROM durak_lobby_seats WHERE room_id = $1 ORDER BY seat_number",
+        [room.room_id],
+      );
+      if (seats.rows.length === room.capacity) {
+        recovered.push({ roomId: room.room_id, playerIds: seats.rows.map((seat) => seat.user_id) });
+      }
+    }
+    return recovered;
+  }
+
   /** Atomically claim a full waiting table and return its ordered player seats. */
   async claimStart(roomId: string): Promise<readonly string[] | null> {
     const client = await this.pool.connect();
@@ -180,7 +214,7 @@ export class PostgresDurakLobbyStore {
 
   async markActive(roomId: string): Promise<void> {
     const result = await this.pool.query(
-      "UPDATE durak_lobby_rooms SET status = 'active', updated_at = NOW() WHERE room_id = $1 AND status = 'starting'",
+      "UPDATE durak_lobby_rooms SET status = 'active', updated_at = NOW() WHERE room_id = $1 AND status IN ('starting', 'active') RETURNING status",
       [roomId],
     );
     if (result.rowCount !== 1) throw new Error("Lobby room is not in starting state");
