@@ -11,6 +11,8 @@ campaign_path = root / "Assets/_Project/Scripts/Campaign/CampaignProgress.cs"
 collection_path = root / "Assets/_Project/Scripts/Summoning/CollectionRosterService.cs"
 ui_path = root / "Assets/_Project/Scripts/Summoning/CollectionRosterPanel.cs"
 battle_path = root / "Assets/_Project/Scripts/Battle/BattlePrototype.cs"
+editmode_test_path = root / "Assets/Tests/EditMode/EquipmentInstancePersistenceTests.cs"
+editmode_asmdef_path = root / "Assets/Tests/EditMode/GLIKA.Summoners.EditModeTests.asmdef"
 
 for path in (campaign_path, collection_path, ui_path, battle_path):
     if not path.is_file():
@@ -78,5 +80,14 @@ for token in ("ChangeInventoryQuantity(equipped.ItemId, 1)", "if (Save()) return
 
 if "GetEquippedEquipmentForInstance(spec.InstanceId)" not in battle:
     raise SystemExit("Battle does not resolve equipment by collection InstanceId")
+
+if not editmode_test_path.is_file() or not editmode_asmdef_path.is_file():
+    raise SystemExit("Equipment EditMode tests were not copied into the disposable Unity project")
+editmode_tests = editmode_test_path.read_text(encoding="utf-8")
+for token in ("DuplicateCreatureInstancesKeepDifferentEquipmentAfterReload",
+              "SameItemCannotBeEquippedOnTwoInstancesAndUnequipReturnsIt",
+              "LegacyCreatureBoundEquipmentMigratesToFirstStableInstance"):
+    if token not in editmode_tests:
+        raise SystemExit("Equipment EditMode coverage missing: " + token)
 
 print("PASS: instance-bound equipment model, migration, collection selection and battle lookup.")
