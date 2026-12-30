@@ -1,4 +1,5 @@
-import { canAddAttack, canDefend, canTransfer, type AttackPair } from "./table.js";
+import { canAddAttack, canDefend, type AttackPair } from "./table.js";
+import { canTransfer } from "./rules.js";
 import type { Card, GameMode, InitialDeal, Suit } from "./types.js";
 
 export type GamePhase = "attack" | "defense" | "round-resolution" | "finished";
