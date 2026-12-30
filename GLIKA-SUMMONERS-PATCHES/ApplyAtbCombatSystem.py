@@ -25,19 +25,21 @@ battle = replace_once(
     "ATB and per-boss turn counters",
 )
 
-battle = replace_once(
-    battle,
-    """        private void StartRound()
-        {
-            turnQueue.Clear();turnQueue.AddRange(allies.Concat(enemies).Where(x=>x.Alive).OrderByDescending(x=>x.Speed));
-            foreach(var unit in turnQueue)unit.Defending=false;
-            round++;AdvanceTurn();
-        }""",
-    """        // Advance the ATB simulation only until the next living combatant reaches 100%.
+start = battle.find("        private void StartRound()\n")
+end = battle.find("        private void AdvanceTurn()", start)
+if start < 0 or end < 0:
+    raise SystemExit("ATB patch: StartRound/AdvanceTurn method boundaries not found")
+old_start_round = battle[start:end]
+guard_start = old_start_round.find("            if (allies.Count == 0 || enemies.Count == 0)")
+guard_end = old_start_round.find("            turnQueue.Clear()", guard_start)
+if guard_start < 0 or guard_end < 0:
+    raise SystemExit("ATB patch: squad validation guard from ApplySummoningSystem is missing")
+squad_guard = old_start_round[guard_start:guard_end]
+new_start_round = """        // Advance the ATB simulation only until the next living combatant reaches 100%.
         // This is deterministic and frame-rate independent; speed controls the charge rate.
         private void StartRound()
         {
-            var living = allies.Concat(enemies).Where(x => x.Alive).ToList();
+""" + squad_guard + """            var living = allies.Concat(enemies).Where(x => x.Alive).ToList();
             if (living.Count == 0) return;
 
             float timeToReady = float.MaxValue;
@@ -63,9 +65,10 @@ battle = replace_once(
             next.Defending = false;
             round++;
             AdvanceTurn();
-        }""",
-    "speed-based ATB scheduler",
-)
+        }
+
+"""
+battle = battle[:start] + new_start_round + battle[end:]
 
 battle = replace_once(
     battle,
