@@ -66,6 +66,17 @@ GLIKA-DURAK-ONLINE/
 
 The Chinese Durak mode is a reserved, VPN-gated mode identifier only. Its exact rules, turn flow, deck variant and tests remain pending a separate rules decision; do not treat it as playable yet.
 
+
+### Кабинет GLIKA VPN → выдача кода
+1. Пользователь входит в личный кабинет GLIKA VPN обычным способом.
+2. Отдельный раздел «GLIKA: Дурак Онлайн» отправляет запрос в backend кабинета с его существующей сессией.
+3. Backend получает account ID только из проверенной сессии, запрашивает subscription status у собственного billing/subscription слоя и убеждается, что статус active и срок не истёк.
+4. Backend генерирует одноразовый 8-значный код, сохраняет HMAC-хеш, VPN account ID, назначение и срок жизни (10 минут), затем один раз возвращает исходный код в UI кабинета.
+5. Игрок вводит код в игре. Game backend атомарно погашает код и связывает игровой профиль с VPN account ID.
+6. При каждом новом входе в VPN-группу и при запуске VPN-only режима game backend повторно проверяет статус подписки через защищённый server-to-server интеграционный контракт.
+
+Код является одноразовым подтверждением связи аккаунтов, а не заменой постоянной проверки подписки. Для production реализация репозитория кодов должна использовать атомарный SQL update/transaction, а endpoint выдачи — rate limiting, CSRF protection (если используются cookie-сессии) и audit trail без plaintext-кодов.
+
 ## 5. Серверное состояние
 - Полное состояние матча хранится на сервере.
 - Для каждого игрока формируется отдельный PlayerView: собственная рука + публичные данные.
