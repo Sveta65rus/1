@@ -122,24 +122,33 @@ battle = replace_once(
 battle_path.write_text(battle, encoding="utf-8")
 
 ui = ui_path.read_text(encoding="utf-8")
+ui = replace_once(ui, "using System.Collections.Generic;\\nusing UnityEngine;", "using System.Collections.Generic;\\nusing System.Linq;\\nusing UnityEngine;", "LINQ import for live ATB ordering")
+ui = replace_once(ui, "private readonly Image[] turnOrderFrames = new Image[7];", "private readonly Image[] turnOrderFrames = new Image[10];", "all ten combatants in ATB queue")
+ui = replace_once(ui, "private readonly RawImage[] turnOrderPictures = new RawImage[7];", "private readonly RawImage[] turnOrderPictures = new RawImage[10];", "ten ATB portraits")
+ui = replace_once(ui, "private readonly Text[] turnOrderCaptions = new Text[7];", "private readonly Text[] turnOrderCaptions = new Text[10];", "ten ATB captions")
+ui = replace_once(ui, "private readonly Image[] turnOrderGaugeFills = new Image[7];", "private readonly Image[] turnOrderGaugeFills = new Image[10];", "ten ATB gauge bars")
+ui = replace_once(ui, "GlikaUi.Panel(root, 1100, 62, 900, 104", "GlikaUi.Panel(root, 1160, 62, 960, 104", "ten-unit ATB panel width")
+ui = replace_once(ui, "float x = 670 + i * 124;", "float x = 730 + i * 88;", "compact ten-unit ATB positions")
+ui = replace_once(ui, "GlikaUi.Panel(root, x, 76, 116, 72", "GlikaUi.Panel(root, x, 76, 82, 72", "compact ATB cards")
+ui = replace_once(ui, "GlikaUi.Picture(root, null, x, 65, 48, 48)", "GlikaUi.Picture(root, null, x, 65, 36, 36)", "compact ATB portraits")
 ui = replace_once(
     ui,
     "        private readonly Text[] turnOrderCaptions = new Text[7];",
-    "        private readonly Text[] turnOrderCaptions = new Text[7];\n        private readonly Image[] turnOrderGaugeFills = new Image[7];",
+    "        private readonly Text[] turnOrderCaptions = new Text[10];\n        private readonly Image[] turnOrderGaugeFills = new Image[10];",
     "ATB gauge UI fields",
 )
 ui = replace_once(
     ui,
     'turnOrderTitle = Add(battleParts, GlikaUi.Label(root, "ПОРЯДОК ХОДОВ", 1100, 10, 900, 28, 18, GlikaUi.Mint));',
-    'turnOrderTitle = Add(battleParts, GlikaUi.Label(root, "ШКАЛА ATB • ПОРЯДОК ХОДОВ", 1100, 10, 900, 28, 18, GlikaUi.Mint));',
+    'turnOrderTitle = Add(battleParts, GlikaUi.Label(root, "ШКАЛА ATB • ПОРЯДОК ХОДОВ", 1160, 10, 960, 28, 18, GlikaUi.Mint));',
     "ATB title",
 )
 ui = replace_once(
     ui,
     """                turnOrderCaptions[i] = Add(battleParts, GlikaUi.Label(root, "", x + 24, 112, 108, 24, 15, Color.white));
             }""",
-    """                turnOrderCaptions[i] = Add(battleParts, GlikaUi.Label(root, "", x + 24, 108, 108, 38, 12, Color.white));
-                turnOrderGaugeFills[i] = Add(battleParts, GlikaUi.Panel(root, x, 146, 96, 7, GlikaUi.Bright, GlikaUi.Green, 1));
+    """                turnOrderCaptions[i] = Add(battleParts, GlikaUi.Label(root, "", x + 16, 108, 78, 38, 10, Color.white));
+                turnOrderGaugeFills[i] = Add(battleParts, GlikaUi.Panel(root, x, 146, 70, 7, GlikaUi.Bright, GlikaUi.Green, 1));
                 turnOrderGaugeFills[i].type = Image.Type.Filled;
                 turnOrderGaugeFills[i].fillMethod = Image.FillMethod.Horizontal;
                 turnOrderGaugeFills[i].fillOrigin = (int)Image.OriginHorizontal.Left;
