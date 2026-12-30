@@ -38,7 +38,8 @@ export interface TurnDeadlineRepository {
 export type TimeoutHandler = (deadline: TurnDeadline) => Promise<void>;
 type TimerHandle = ReturnType<typeof setTimeout>;
 
-const MAX_TIMER_DELAY_MS = 2_147_000_000;\nconst CLAIM_LEASE_MS = 30_000;
+const MAX_TIMER_DELAY_MS = 2_147_000_000;
+const CLAIM_LEASE_MS = 30_000;
 
 function validateDeadline(deadline: TurnDeadline): void {
   if (!deadline.roomId || !deadline.playerId || !deadline.timeoutId) {
@@ -113,7 +114,8 @@ export class TurnClock {
     if (this.stopped) return;
     this.clearLocal(deadline.roomId);
     this.current.set(deadline.roomId, deadline);
-    const wakeAt = Math.max(deadline.deadlineAt, deadline.leaseUntil ?? 0);\n    const delay = Math.min(MAX_TIMER_DELAY_MS, Math.max(minimumDelayMs, wakeAt - this.now(), 0));
+    const wakeAt = Math.max(deadline.deadlineAt, deadline.leaseUntil ?? 0);
+    const delay = Math.min(MAX_TIMER_DELAY_MS, Math.max(minimumDelayMs, wakeAt - this.now(), 0));
     const timer = setTimeout(() => {
       this.timers.delete(deadline.roomId);
       void this.fire(deadline);
@@ -124,7 +126,8 @@ export class TurnClock {
   private async fire(deadline: TurnDeadline): Promise<void> {
     if (this.stopped || this.current.get(deadline.roomId)?.timeoutId !== deadline.timeoutId) return;
     const now = this.now();
-    const wakeAt = Math.max(deadline.deadlineAt, deadline.leaseUntil ?? 0);\n    if (wakeAt > now) {
+    const wakeAt = Math.max(deadline.deadlineAt, deadline.leaseUntil ?? 0);
+    if (wakeAt > now) {
       this.arm(deadline);
       return;
     }
