@@ -57,3 +57,5 @@ jobs:
         run: npm run test:unit
       - name: Run PostgreSQL integration tests
         run: npm run test:integration
+      - name: Smoke test local two-player WebSocket game
+        run: npm run smoke:local
