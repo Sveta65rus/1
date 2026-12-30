@@ -76,7 +76,7 @@ export function createGameState(
     readonly allowOtherPlayersThrowIn?: boolean;
   },
 ): GameState {
-  const ids = deal.players.map((player) => player.playerId);
+  if (options.mode === "chinese") {\n    throw new Error("Chinese Durak rules are not implemented yet");\n  }\n  const ids = deal.players.map((player) => player.playerId);
   if (ids.length < 2 || new Set(ids).size !== ids.length) {
     throw new Error("A game requires at least two players with unique IDs");
   }
