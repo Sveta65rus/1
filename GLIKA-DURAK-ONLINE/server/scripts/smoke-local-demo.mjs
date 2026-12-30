@@ -26,7 +26,7 @@ async function waitForHealth() {
 }
 
 function connect(playerToken) {
-  const socket = new WebSocket(`${wsBase}?token=${playerToken}`);
+  const socket = new WebSocket(`${wsBase}?token=${encodeURIComponent(`Bearer ${playerToken}`)}`);
   const messages = [];
   const waiters = [];
   socket.on("message", (data) => {
