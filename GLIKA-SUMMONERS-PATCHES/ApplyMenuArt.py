@@ -125,12 +125,16 @@ BATTLE.write_text(text, encoding="utf-8")
 # --- summon screen ------------------------------------------------------------
 PANEL = ROOT / "Assets/_Project/Scripts/Summoning/CollectionRosterPanel.cs"
 text = PANEL.read_text(encoding="utf-8")
-# AddComponent<RectTransform>() replaces the plain Transform. `root` kept the destroyed one, so
-# every control was created outside the canvas and SetVisible() did nothing: the screen was empty.
-replace("""            root = panel.transform;
-            var rect = panel.AddComponent<RectTransform>();
-""", """            var rect = panel.AddComponent<RectTransform>();
+# A GameObject starts with a Transform; Unity cannot replace it by adding a RectTransform.
+# Create the panel with RectTransform from the beginning so anchored UI children work correctly.
+replace("""            var panel = new GameObject("GLIKA Collection and Squad");
+            panel.transform.SetParent(parent, false);
             root = panel.transform;
+            var rect = panel.AddComponent<RectTransform>();
+""", """            var panel = new GameObject("GLIKA Collection and Squad", typeof(RectTransform));
+            panel.transform.SetParent(parent, false);
+            root = panel.transform;
+            var rect = panel.GetComponent<RectTransform>();
 """, "panel root")
 # the screen was never visible, so its overlaps and English captions were never seen either
 for old, new in [
