@@ -221,7 +221,7 @@ export function applyAction(state: GameState, actorId: string, action: GameActio
     }
     const nextDefenderId = nextPlayerId(state, actorId);
     const nextDefender = state.players.find((player) => player.id === nextDefenderId)!;
-    if (state.table.length + 1 > nextDefender.hand.length) {
+    if (state.table.length + 1 > Math.min(nextDefender.hand.length, state.rules.maxAttackCards)) {
       throw new Error("The next defender does not have enough cards for this transfer");
     }
     const removed = removeFromHand(state.players, actorId, action.cardId);
