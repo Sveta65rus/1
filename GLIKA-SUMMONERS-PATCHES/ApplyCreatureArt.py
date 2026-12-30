@@ -139,9 +139,6 @@ setup.write_text(text, encoding="utf-8")
 
 # --- bestiary ---------------------------------------------------------------
 panel = PANEL.read_text(encoding="utf-8")
-if 'Resources.Load<Texture2D>("Creatures/" + key)' not in panel:
-    # The helper is installed below; this guard prevents accidental duplicate injection.
-    pass
 panel = between(panel, "                string hiddenModelName = SummonService.GetCreatureName(creatureId);",
                 "                detailText.text = \"НЕОТКРЫТЫЙ ГЕРОЙ",
                 "                ShowPortrait(previewRoot, SummonService.GetCreatureName(creatureId), LockedTint);\n", "locked preview")
@@ -183,7 +180,24 @@ panel = replace(panel, "        private static int RarityOrder(string rarity)", 
 
         private static int RarityOrder(string rarity)""", "portrait helper")
 PANEL.write_text(panel, encoding="utf-8")
-print(f"Installed {len(pictures)} creature pictures: battle cards and bestiary portraits.")
+
+# Fail CI if either collection surface silently loses its portrait binding.
+for required in (
+    'ShowPortrait(previewRoot, SummonService.GetCreatureName(creatureId), Color.white);',
+    'ShowPortrait(button.transform, SummonService.GetCreatureName(creatureId), unlocked ? Color.white : LockedTint);',
+    'Resources.Load<Texture2D>("Creatures/" + key)',
+):
+    if required not in panel:
+        raise SystemExit("CreatureArt: collection portrait binding is missing: " + required)
+for required in (
+    'Resources.Load<Texture2D>("Creatures/" + id)',
+    'Standee(root.transform, art, enemy);',
+    'go.AddComponent<GuardianBillboard>();',
+):
+    if required not in factory:
+        raise SystemExit("CreatureArt: battle portrait binding is missing: " + required)
+
+print(f"Installed and validated {len(pictures)} creature pictures: battle standees, bestiary previews and collection thumbnails.")
 
 # summoning access (scroll rewards and buttons)
 import runpy
