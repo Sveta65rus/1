@@ -42,7 +42,7 @@ export default function App() {
   const [message, setMessage] = useState("Ваш ход — начните атаку");
   const [tableCards, setTableCards] = useState<Card[]>([]);
   const [roomCode, setRoomCode] = useState("");
-  const [roomId, setRoomId] = useState("");
+  const [roomId, setRoomId] = useState((import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_DURAK_ROOM_ID ?? "");
   const [wsUrl, setWsUrl] = useState((import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_DURAK_WS_URL ?? "");
   const [connectionStatus, setConnectionStatus] = useState<"disconnected" | "connecting" | "connected" | "error">("disconnected");
   const [serverView, setServerView] = useState<DurakPlayerView | null>(null);
@@ -69,7 +69,7 @@ export default function App() {
         const pairIndex = serverView.table.findIndex((pair) => !pair.defense);
         if (pairIndex < 0) { setMessage("Нет атакующей карты для защиты."); return; }
         connectionRef.current.action({ type: "defend", pairIndex, cardId: selected });
-      } else connectionRef.current.action({ type: "throw-in", cardId: selected });
+      } else if (serverView.phase === "defense" && serverView.attackerId === serverView.you.id) connectionRef.current.action({ type: "throw-in", cardId: selected });\n      else { setMessage("Сейчас нельзя сыграть эту карту."); return; }
       setSelected(null); return;
     }
     const card = hand.find((entry) => entry.id === selected);
