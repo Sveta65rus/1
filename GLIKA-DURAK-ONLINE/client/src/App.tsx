@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createGuestSession, createLobbyRoom, enterLobbyRoom, joinLobbyRoom, listLobbyRooms, DurakConnection, type DurakPlayerView, type DurakSuit, type GuestSession, type LobbyRoom } from "./durak-client";
+import { createGuestSession, createLobbyRoom, enterLobbyRoom, joinLobbyRoom, quickJoinLobbyRoom, listLobbyRooms, DurakConnection, type DurakPlayerView, type DurakSuit, type GuestSession, type LobbyRoom } from "./durak-client";
 
 type Suit = "♠" | "♥" | "♦" | "♣";
 type Card = { id: string; rank: string; suit: Suit; red: boolean };
@@ -59,6 +59,26 @@ export default function App() {
       .catch(() => { if (!cancelled) setMessage("Гостевая авторизация недоступна. Проверьте адрес сервера и разрешённый Origin."); });
     return () => { cancelled = true; connectionRef.current?.disconnect(); };
   }, [apiUrl]);
+  const quickJoin = async () => {
+    if (!guest) { setMessage("Гостевая авторизация ещё не готова."); return; }
+    setLobbyBusy(true);
+    try {
+      const room = await quickJoinLobbyRoom(apiUrl, guest.token);
+      setRoomId(room.roomId);
+      setRoomCode("");
+      if (room.status === "active" || room.playerCount === room.capacity) {
+        setMessage("Нашли стол. Подключаем партию…");
+        connectToRoomWithToken(room.roomId);
+      } else {
+        setMessage(`Нашли открытый стол ${room.joinCode}. Ожидаем игроков (${room.playerCount}/${room.capacity}).`);
+        await listLobbyRooms(apiUrl, guest.token).then(setLobbyRooms);
+      }
+    } catch (error) {
+      setMessage(error instanceof Error && error.message === "NO_OPEN_TABLES"
+        ? "Свободных столов пока нет. Создайте новый или попробуйте позже."
+        : error instanceof Error ? error.message : "Быстрый поиск не удался.");
+    } finally { setLobbyBusy(false); }
+  };
   const refreshLobby = async () => {
     if (!guest) { setMessage("Подключаем гостевую сессию…"); return; }
     setLobbyBusy(true);
@@ -66,6 +86,21 @@ export default function App() {
     catch (error) { setMessage(error instanceof Error ? error.message : "Не удалось загрузить столы."); }
     finally { setLobbyBusy(false); }
   };
+  useEffect(() => {
+    if (!guest || screen !== "home") return;
+    let running = false;
+    const poll = () => {
+      if (running) return;
+      running = true;
+      listLobbyRooms(apiUrl, guest.token)
+        .then(setLobbyRooms)
+        .catch(() => undefined)
+        .finally(() => { running = false; });
+    };
+    poll();
+    const timer = window.setInterval(poll, 8000);
+    return () => window.clearInterval(timer);
+  }, [guest, apiUrl, screen]);
   const createPublicTable = async () => {
     if (!guest) { setMessage("Гостевая авторизация ещё не готова."); return; }
     setLobbyBusy(true);
@@ -238,10 +273,10 @@ export default function App() {
           <select id="durak-capacity" className="code-input" value={capacity} onChange={(event) => setCapacity(Number(event.target.value))}>
             {[2,3,4,5,6].map((count) => <option key={count} value={count}>{count} игрока</option>)}
           </select>
-          <button className="text-button" disabled={!guest || lobbyBusy} onClick={createPublicTable}>Создать бесплатный стол ↗</button>
+          <button className="action-primary" disabled={!guest || lobbyBusy} onClick={quickJoin}>Быстрая игра ↗</button>\n          <button className="text-button" disabled={!guest || lobbyBusy} onClick={createPublicTable}>Создать бесплатный стол ↗</button>
           <input className="code-input" value={joinCodeInput} onChange={(event) => setJoinCodeInput(event.target.value.toUpperCase().slice(0,6))} placeholder="КОД СТОЛА" aria-label="Код стола" />
           <button className="text-button" disabled={!guest || lobbyBusy || joinCodeInput.length !== 6} onClick={() => enterPublicTable(joinCodeInput)}>Войти по коду ↗</button>
-          <button className="text-button" disabled={!guest || lobbyBusy} onClick={refreshLobby}>{lobbyBusy ? "Загрузка…" : "Обновить открытые столы"}</button>
+          <button className="text-button" disabled={!guest || lobbyBusy} onClick={refreshLobby}>{lobbyBusy ? "Загрузка…" : "Обновить открытые столы"}</button>\n          <small className="eyebrow">Список обновляется автоматически каждые 8 секунд</small>
           <button className="text-button" disabled={!guest || lobbyBusy || !roomId} onClick={enterMyTable}>Войти за мой стол ↗</button>
           {lobbyRooms.map((room) => <button key={room.roomId} className="text-button" onClick={() => enterPublicTable(room.joinCode)}>
             Стол {room.joinCode} · {room.playerCount}/{room.capacity} · Войти
