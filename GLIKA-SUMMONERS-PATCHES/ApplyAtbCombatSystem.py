@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Install a deterministic speed-based ATB turn scheduler into the disposable Unity copy."""
+from pathlib import Path
+
+ROOT = Path("GLIKA-SUMMONERS-UNITY/Assets/_Project/Scripts")
+battle_path = ROOT / "Battle/BattlePrototype.cs"
+ui_path = ROOT / "Battle/BattlePrototype.Ui.cs"
+if not battle_path.is_file() or not ui_path.is_file():
+    raise SystemExit("ATB patch requires the redesigned BattlePrototype runtime and UI.")
+
+battle = battle_path.read_text(encoding="utf-8")
+
+
+def replace_once(source, old, new, label):
+    count = source.count(old)
+    if count != 1:
+        raise SystemExit(f"ATB patch: expected exactly one anchor for {label}, found {count}")
+    return source.replace(old, new, 1)
+
+
+battle = replace_once(
+    battle,
+    "            public int Lane;\n            public bool Alive => Hp > 0;",
+    "            public int Lane;\n            public float AtbGauge;\n            public int BossTurnCount;\n            public bool Alive => Hp > 0;",
+    "ATB and per-boss turn counters",
+)
+
+battle = replace_once(
+    battle,
+    """        private void StartRound()
+        {
+            turnQueue.Clear();turnQueue.AddRange(allies.Concat(enemies).Where(x=>x.Alive).OrderByDescending(x=>x.Speed));
+            foreach(var unit in turnQueue)unit.Defending=false;
+            round++;AdvanceTurn();
+        }""",
+    """        // Advance the ATB simulation only until the next living combatant reaches 100%.
+        // This is deterministic and frame-rate independent; speed controls the charge rate.
+        private void StartRound()
+        {
+            var living = allies.Concat(enemies).Where(x => x.Alive).ToList();
+            if (living.Count == 0) return;
+
+            float timeToReady = float.MaxValue;
+            foreach (var unit in living)
+            {
+                float rate = Mathf.Max(1f, unit.Speed);
+                float remaining = Mathf.Max(0f, 100f - unit.AtbGauge);
+                timeToReady = Mathf.Min(timeToReady, remaining / rate);
+            }
+
+            foreach (var unit in living)
+                unit.AtbGauge = Mathf.Clamp(unit.AtbGauge + Mathf.Max(1, unit.Speed) * timeToReady, 0f, 100f);
+
+            var next = living
+                .OrderByDescending(x => x.AtbGauge)
+                .ThenByDescending(x => x.Speed)
+                .ThenBy(x => x.IsAlly ? 0 : 1)
+                .First();
+
+            turnQueue.Clear();
+            turnQueue.Add(next);
+            // Defend lasts until this combatant's next turn, not until another unit acts.
+            next.Defending = false;
+            round++;
+            AdvanceTurn();
+        }""",
+    "speed-based ATB scheduler",
+)
+
+battle = replace_once(
+    battle,
+    "        private void EndTurn(){ClearTargetSelection();if(turnQueue.Count>0)turnQueue.RemoveAt(0);AdvanceTurn();}",
+    """        private void EndTurn()
+        {
+            ClearTargetSelection();
+            if (active != null) active.AtbGauge = 0f;
+            turnQueue.Clear();
+            AdvanceTurn();
+        }""",
+    "reset ATB after the actor completes or loses its turn",
+)
+
+battle = replace_once(
+    battle,
+    "            if (bossTurn) CheckBossPhase(active);",
+    "            if (bossTurn) { CheckBossPhase(active); active.BossTurnCount++; }",
+    "count actual boss turns",
+)
+battle = replace_once(
+    battle,
+    "            else if (bossTurn && round > 0 && round % 3 == 2)",
+    "            else if (bossTurn && active.BossTurnCount % 3 == 2)",
+    "boss ability cadence independent of global ATB turns",
+)
+
+battle_path.write_text(battle, encoding="utf-8")
+
+ui = ui_path.read_text(encoding="utf-8")
+ui = replace_once(
+    ui,
+    "        private readonly Text[] turnOrderCaptions = new Text[7];",
+    "        private readonly Text[] turnOrderCaptions = new Text[7];\n        private readonly Image[] turnOrderGaugeFills = new Image[7];",
+    "ATB gauge UI fields",
+)
+ui = replace_once(
+    ui,
+    'turnOrderTitle = Add(battleParts, GlikaUi.Label(root, "ПОРЯДОК ХОДОВ", 1100, 10, 900, 28, 18, GlikaUi.Mint));',
+    'turnOrderTitle = Add(battleParts, GlikaUi.Label(root, "ШКАЛА ATB • ПОРЯДОК ХОДОВ", 1100, 10, 900, 28, 18, GlikaUi.Mint));',
+    "ATB title",
+)
+ui = replace_once(
+    ui,
+    """                turnOrderCaptions[i] = Add(battleParts, GlikaUi.Label(root, "", x + 24, 112, 108, 24, 15, Color.white));
+            }""",
+    """                turnOrderCaptions[i] = Add(battleParts, GlikaUi.Label(root, "", x + 24, 108, 108, 38, 12, Color.white));
+                turnOrderGaugeFills[i] = Add(battleParts, GlikaUi.Panel(root, x, 146, 96, 7, GlikaUi.Bright, GlikaUi.Green, 1));
+                turnOrderGaugeFills[i].type = Image.Type.Filled;
+                turnOrderGaugeFills[i].fillMethod = Image.FillMethod.Horizontal;
+                turnOrderGaugeFills[i].fillOrigin = (int)Image.OriginHorizontal.Left;
+                turnOrderGaugeFills[i].fillAmount = 0f;
+            }""",
+    "ATB bar construction",
+)
+ui = replace_once(
+    ui,
+    """            for (int i = 0; i < turnOrderFrames.Length; i++)
+            {
+                Combatant unit = i < turnQueue.Count ? turnQueue[i] : null;
+                bool visible = unit != null && unit.Alive;
+                turnOrderFrames[i].gameObject.SetActive(visible);
+                turnOrderPictures[i].enabled = false;
+                turnOrderCaptions[i].text = "";
+                if (!visible) continue;
+
+                string resourceName = unit.Name != null && unit.Name.StartsWith("GLK-", StringComparison.Ordinal)
+                    ? SummonService.GetCreatureName(unit.Name) : unit.Name;
+                string displayName = GlikaRussianLocalization.Translate(resourceName ?? unit.Name ?? "");
+                if (displayName.Length > 10) displayName = displayName.Substring(0, 9) + "…";
+
+                Texture2D portrait = Resources.Load<Texture2D>("Creatures/" + resourceName);
+                turnOrderPictures[i].texture = portrait;
+                turnOrderPictures[i].enabled = portrait != null;
+
+                bool isActive = unit == active;
+                Color edge = isActive ? GlikaUi.Gold : unit.IsAlly ? GlikaUi.Green : GlikaUi.Red;
+                Color fill = isActive ? new Color32(72, 54, 12, 250) :
+                    unit.IsAlly ? new Color32(8, 48, 28, 238) : new Color32(58, 18, 22, 238);
+                turnOrderFrames[i].sprite = GlikaUi.Box(fill, edge, isActive ? 5 : 3);
+                turnOrderFrames[i].color = Color.white;
+                turnOrderCaptions[i].text = displayName + "\\nSPD " + unit.Speed;
+                turnOrderCaptions[i].color = isActive ? GlikaUi.GoldText : Color.white;
+            }""",
+    """            var ordered = allies.Concat(enemies).Where(x => x.Alive)
+                .OrderByDescending(x => x.AtbGauge)
+                .ThenByDescending(x => x.Speed)
+                .Take(turnOrderFrames.Length)
+                .ToList();
+
+            for (int i = 0; i < turnOrderFrames.Length; i++)
+            {
+                Combatant unit = i < ordered.Count ? ordered[i] : null;
+                bool visible = unit != null;
+                turnOrderFrames[i].gameObject.SetActive(visible);
+                turnOrderPictures[i].enabled = false;
+                turnOrderCaptions[i].text = "";
+                turnOrderGaugeFills[i].gameObject.SetActive(visible);
+                if (!visible) continue;
+
+                string resourceName = unit.Name != null && unit.Name.StartsWith("GLK-", StringComparison.Ordinal)
+                    ? SummonService.GetCreatureName(unit.Name) : unit.Name;
+                string displayName = GlikaRussianLocalization.Translate(resourceName ?? unit.Name ?? "");
+                if (displayName.Length > 10) displayName = displayName.Substring(0, 9) + "…";
+
+                Texture2D portrait = Resources.Load<Texture2D>("Creatures/" + resourceName);
+                turnOrderPictures[i].texture = portrait;
+                turnOrderPictures[i].enabled = portrait != null;
+
+                bool isActive = unit == active;
+                Color edge = isActive ? GlikaUi.Gold : unit.IsAlly ? GlikaUi.Green : GlikaUi.Red;
+                Color fill = isActive ? new Color32(72, 54, 12, 250) :
+                    unit.IsAlly ? new Color32(8, 48, 28, 238) : new Color32(58, 18, 22, 238);
+                turnOrderFrames[i].sprite = GlikaUi.Box(fill, edge, isActive ? 5 : 3);
+                turnOrderFrames[i].color = Color.white;
+                turnOrderCaptions[i].text = displayName + "\\nSPD " + unit.Speed + " • ATB " +
+                    Mathf.RoundToInt(unit.AtbGauge) + "%";
+                turnOrderCaptions[i].color = isActive ? GlikaUi.GoldText : Color.white;
+                turnOrderGaugeFills[i].fillAmount = Mathf.Clamp01(unit.AtbGauge / 100f);
+                turnOrderGaugeFills[i].color = isActive ? GlikaUi.GoldText :
+                    unit.IsAlly ? GlikaUi.Bright : GlikaUi.Red;
+            }""",
+    "live ATB queue and gauge display",
+)
+ui = replace_once(
+    ui,
+    '"Раунд " + round + (active == null ? "" : "  •  ходит "',
+    '"ХОД " + round + (active == null ? "" : "  •  ходит "',
+    "ATB turn counter label",
+)
+ui_path.write_text(ui, encoding="utf-8")
+
+# Fail fast if the final runtime/UI no longer expose the complete ATB path.
+checks = {
+    "combatants own an ATB gauge": "public float AtbGauge;" in battle,
+    "combatants count their own boss turns": "public int BossTurnCount;" in battle,
+    "speed advances gauge to the next ready actor": "timeToReady" in battle and "unit.Speed" in battle,
+    "actor gauge resets after action": "active.AtbGauge = 0f;" in battle,
+    "boss charge cadence is per boss turn": "active.BossTurnCount % 3 == 2" in battle,
+    "UI sorts every living combatant by ATB": "OrderByDescending(x => x.AtbGauge)" in ui,
+    "UI displays gauge percentage and a fill bar": '" • ATB "' in ui and "turnOrderGaugeFills[i].fillAmount" in ui,
+}
+failed = [name for name, ok in checks.items() if not ok]
+if failed:
+    raise SystemExit("ATB validation failed: " + ", ".join(failed))
+
+print("Applied speed-based ATB scheduling, per-boss ability cadence and live ATB bars.")
