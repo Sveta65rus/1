@@ -45,12 +45,12 @@ if "MigrateLegacyEquipmentToInstances(" not in collection:
 if "OrderBy(x => x.AcquiredUtcTicks)" not in collection:
     raise SystemExit("Legacy gear migration is not deterministic")
 
-for token in ("for (int copyIndex = 0;", "SelectBestiaryEntry(creatureId, copyId)",
-              "BuyOrEquipSelected()", "UnequipSelected()", "RefreshEquipment()"):
+for token in ("foreach (var copy in copies)", "Card(id, copy)",
+              "BuyOrEquipSelected()", "UnequipSelected()", "RefreshEquipment("):
     if token not in ui:
         raise SystemExit("Collection UI missing per-instance equipment flow: " + token)
-if "copies[0].InstanceId" in ui:
-    raise SystemExit("Collection UI still selects only the newest duplicate instance")
+if "Best(owned, selectedId)" not in ui or "Selected(owned, selectedId, selectedInstanceId)" not in ui:
+    raise SystemExit("Collection UI does not preserve the explicitly selected instance")
 
 if "GetEquippedEquipmentForInstance(spec.InstanceId)" not in battle:
     raise SystemExit("Battle does not resolve equipment by collection InstanceId")
