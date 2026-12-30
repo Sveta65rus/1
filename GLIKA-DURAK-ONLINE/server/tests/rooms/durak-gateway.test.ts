@@ -168,6 +168,45 @@ describe("Durak WebSocket gateway", () => {
     await once(socket, "close");
   });
 
+  it("handles strict browser CORS preflight for guest auth and lobby APIs", async () => {
+    const lobbyStore = {
+      createRoom: vi.fn(async () => null),
+      listPublicRooms: vi.fn(async () => []),
+      joinByCode: vi.fn(async () => null),
+    };
+    const entry = await startGateway("test-guest-secret-that-is-long-enough-32", lobbyStore);
+    gateways.push(entry);
+    const address = entry.gateway.server.address();
+    if (!address || typeof address === "string") throw new Error("Missing test server address");
+    const base = `http://127.0.0.1:${address.port}`;
+
+    const guestPreflight = await fetch(`${base}/auth/guest`, {
+      method: "OPTIONS",
+      headers: { origin: "https://game.glika.example", "access-control-request-method": "POST" },
+    });
+    expect(guestPreflight.status).toBe(204);
+    expect(guestPreflight.headers.get("access-control-allow-origin")).toBe("https://game.glika.example");
+    expect(guestPreflight.headers.get("access-control-allow-methods")).toContain("POST");
+
+    const lobbyPreflight = await fetch(`${base}/lobby/rooms`, {
+      method: "OPTIONS",
+      headers: {
+        origin: "https://game.glika.example",
+        "access-control-request-method": "POST",
+        "access-control-request-headers": "authorization,content-type",
+      },
+    });
+    expect(lobbyPreflight.status).toBe(204);
+    expect(lobbyPreflight.headers.get("access-control-allow-origin")).toBe("https://game.glika.example");
+    expect(lobbyPreflight.headers.get("access-control-allow-headers")).toContain("authorization");
+
+    const denied = await fetch(`${base}/lobby/rooms`, {
+      method: "OPTIONS",
+      headers: { origin: "https://attacker.example", "access-control-request-method": "POST" },
+    });
+    expect(denied.status).toBe(403);
+  });
+
   it("limits guest session issuance to ten requests per minute per source", async () => {
     const entry = await startGateway("test-guest-secret-that-is-long-enough-32");
     gateways.push(entry);
