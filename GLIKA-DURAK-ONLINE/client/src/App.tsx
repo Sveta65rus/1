@@ -64,12 +64,19 @@ export default function App() {
   const playCard = () => {
     if (serverView) {
       if (!selected || !connectionRef.current) { setMessage("Выберите карту."); return; }
-      if (serverView.phase === "attack" && serverView.attackerId === serverView.you.id) connectionRef.current.action({ type: "attack", cardId: selected });
-      else if (serverView.phase === "defense" && serverView.defenderId === serverView.you.id) {
+      if (serverView.phase === "attack") {
+        if (serverView.attackerId !== serverView.you.id) { setMessage("Сейчас ход соперника."); return; }
+        connectionRef.current.action({ type: "attack", cardId: selected });
+      } else if (serverView.phase === "defense" && serverView.defenderId === serverView.you.id) {
         const pairIndex = serverView.table.findIndex((pair) => !pair.defense);
         if (pairIndex < 0) { setMessage("Нет атакующей карты для защиты."); return; }
         connectionRef.current.action({ type: "defend", pairIndex, cardId: selected });
-      } else if (serverView.phase === "defense" && serverView.attackerId === serverView.you.id) connectionRef.current.action({ type: "throw-in", cardId: selected });\n      else { setMessage("Сейчас нельзя сыграть эту карту."); return; }
+      } else if (serverView.phase === "defense" && serverView.attackerId === serverView.you.id) {
+        connectionRef.current.action({ type: "throw-in", cardId: selected });
+      } else {
+        setMessage("Сейчас нельзя сыграть эту карту.");
+        return;
+      }
       setSelected(null); return;
     }
     const card = hand.find((entry) => entry.id === selected);
