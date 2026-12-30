@@ -391,7 +391,15 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
           test -f "$UNITY_PROJECT_PATH/Assets/Editor/GlikaRuntimeShaderSetup.cs"
           test -f "$UNITY_PROJECT_PATH/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
-          echo "Build-only fixes applied. Protected source folder remains unchanged."
+          # Python validation/patch scripts may create bytecode caches in the checkout.
+          # GameCI derives semantic versioning from Git and refuses any untracked files.
+          find GLIKA-SUMMONERS-PATCHES -type d -name __pycache__ -prune -exec rm -rf {} +
+          if [[ -n "$(git status --porcelain)" ]]; then
+            echo "::error::Git worktree is dirty after applying build-only fixes:"
+            git status --short
+            exit 1
+          fi
+          echo "Build-only fixes applied. Git worktree is clean; protected source folder remains unchanged."
 
       - name: Record runner resources before Unity
         if: always()
