@@ -263,14 +263,14 @@ describe("draw and take edge cases", () => {
     const taken = applyAction(attacked, "b", { type: "take" }).state;
     const resolved = resolveRound(taken);
 
-    // Drawing follows the round's original attacker-to-defender order:
-    // attacker A draws the last pile card, then defender B receives the trump.
+    // The original attacker A has room for both remaining cards, so receives
+    // the last draw-pile card first and then the exposed trump.
     expect(resolved.state.players.find((player) => player.id === "a")?.hand.map((entry) => entry.id))
-      .toContain("draw");
+      .toEqual(["a7", "draw", "trump"]);
     expect(resolved.state.players.find((player) => player.id === "b")?.hand.map((entry) => entry.id))
-      .toContain("trump");
+      .toEqual(["b7", "b8", "a6"]);
     expect(resolved.state.players.find((player) => player.id === "c")?.hand.map((entry) => entry.id))
-      .not.toContain("draw");
+      .toEqual(["c6"]);
     expect(resolved.state.drawPile).toHaveLength(0);
     expect(resolved.state.trumpCardAvailable).toBe(false);
     expect(resolved.events.map((event) => event.type)).toEqual(["cards-drawn", "cards-drawn"]);
