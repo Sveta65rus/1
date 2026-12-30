@@ -200,14 +200,15 @@ export class DurakRoomCoordinator {
     readonly deadline: TurnDeadline | null;
   }> {
     const result = await this.store.reconnectPlayer(roomId, authenticatedPlayerId, commandId);
-    if (result.commit.status === "version-conflict" || !result.snapshot) {
+    if (result.commit.status === "version-conflict") {
       return {
-        status: result.commit.status,
+        status: "version-conflict",
         roomVersion: result.commit.current?.version ?? null,
         view: null,
         deadline: null,
       };
     }
+    if (!result.snapshot) return { status: "version-conflict", roomVersion: null, view: null, deadline: null };
     this.clock.syncPersisted(roomId, result.snapshot.deadline);
     return {
       status: result.commit.status,
