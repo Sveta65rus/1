@@ -11,15 +11,18 @@ class MemoryDeadlineRepository implements TurnDeadlineRepository {
     return true;
   }
   async listPending(): Promise<readonly TurnDeadline[]> { return [...this.pending.values()]; }
-  async claimDue(deadline: TurnDeadline, now: number): Promise<boolean> {
+  async claimDue(deadline: TurnDeadline, now: number, leaseUntil: number): Promise<boolean> {
     const current = this.pending.get(deadline.roomId);
-    if (!current || current.timeoutId !== deadline.timeoutId || current.stateVersion !== deadline.stateVersion || current.deadlineAt > now) return false;
-    this.pending.delete(deadline.roomId);
+    if (!current || current.timeoutId !== deadline.timeoutId || current.stateVersion !== deadline.stateVersion || current.deadlineAt > now || (current.leaseUntil ?? 0) > now) return false;
+    this.pending.set(deadline.roomId, { ...current, leaseUntil });
     this.claims.push(deadline.timeoutId);
     return true;
   }
+  async complete(deadline: TurnDeadline): Promise<void> {
+    if (this.pending.get(deadline.roomId)?.timeoutId === deadline.timeoutId) this.pending.delete(deadline.roomId);
+  }
   async release(deadline: TurnDeadline): Promise<void> {
-    if (!this.pending.has(deadline.roomId)) this.pending.set(deadline.roomId, deadline);
+    if (this.pending.get(deadline.roomId)?.timeoutId === deadline.timeoutId) this.pending.set(deadline.roomId, { ...deadline, leaseUntil: null });
   }
 }
 
@@ -89,6 +92,7 @@ describe("TurnClock", () => {
 
     await vi.advanceTimersByTimeAsync(0);
     expect(repository.pending.get("room-1")?.timeoutId).toBe("timeout-4");
+    expect(repository.pending.get("room-1")?.leaseUntil).toBeNull();
     expect(repository.claims).toEqual(["timeout-4"]);
     clock.stop();
   });
