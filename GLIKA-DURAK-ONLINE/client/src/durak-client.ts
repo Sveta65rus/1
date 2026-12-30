@@ -24,6 +24,11 @@ export async function createLobbyRoom(apiUrl: string, token: string, capacity: n
   });
   return body.room;
 }
+export async function enterLobbyRoom(apiUrl: string, token: string, roomId: string): Promise<void> {
+  await lobbyRequest<{ roomId: string; status: string }>(apiUrl, token, "/lobby/enter", {
+    method: "POST", body: JSON.stringify({ roomId }),
+  });
+}
 export async function joinLobbyRoom(apiUrl: string, token: string, joinCode: string): Promise<LobbyRoom> {
   const body = await lobbyRequest<{ room: LobbyRoom }>(apiUrl, token, "/lobby/join", {
     method: "POST", body: JSON.stringify({ joinCode }),
