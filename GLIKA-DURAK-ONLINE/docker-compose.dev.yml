@@ -1,0 +1,21 @@
+services:
+  durak-postgres:
+    image: postgres:16-alpine
+    container_name: glika-durak-postgres-dev
+    environment:
+      POSTGRES_DB: glika_durak
+      POSTGRES_USER: durak_dev
+      POSTGRES_PASSWORD: local_dev_only_change_me
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - durak-postgres-dev-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U durak_dev -d glika_durak"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  durak-postgres-dev-data:
