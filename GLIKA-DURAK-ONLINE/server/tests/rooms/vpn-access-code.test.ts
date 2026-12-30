@@ -23,9 +23,8 @@ class MemoryCodeRepository implements AccessCodeRepository {
     if (!record || record.purpose !== purpose || record.expiresAt <= now || record.consumedAt !== null) {
       return null;
     }
-    const consumed = { ...record, consumedAt: now };
-    this.records.set(digest, consumed);
-    return consumed;
+    this.records.set(digest, { ...record, consumedAt: now });
+    return record;
   }
 }
 
