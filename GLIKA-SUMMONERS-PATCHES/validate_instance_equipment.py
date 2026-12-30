@@ -9,7 +9,7 @@ args = parser.parse_args()
 root = Path(args.project)
 campaign_path = root / "Assets/_Project/Scripts/Campaign/CampaignProgress.cs"
 collection_path = root / "Assets/_Project/Scripts/Campaign/CollectionRosterService.cs"
-ui_path = root / "Assets/_Project/Scripts/UI/CollectionRosterPanel.cs"
+ui_path = root / "Assets/_Project/Scripts/Summoning/CollectionRosterPanel.cs"
 battle_path = root / "Assets/_Project/Scripts/Battle/BattlePrototype.cs"
 
 for path in (campaign_path, collection_path, ui_path, battle_path):
