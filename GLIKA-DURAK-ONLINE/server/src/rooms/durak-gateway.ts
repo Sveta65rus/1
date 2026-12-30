@@ -294,6 +294,24 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         return;
       }
 
+      if (request.method === "POST" && url.pathname === "/lobby/quick-join") {
+        const rooms = await options.lobbyStore.listPublicRooms(100);
+        for (const candidate of rooms) {
+          if (candidate.ownerUserId === principal.userId) continue;
+          const room = await options.lobbyStore.joinByCode(principal.userId, candidate.joinCode);
+          if (!room) continue;
+          let started = false;
+          if (room.playerCount === room.capacity) {
+            started = await startFullLobbyRoom(room.roomId, options.lobbyStore, options.coordinator);
+          }
+          const { ownerUserId: _owner, ...publicRoom } = room;
+          writeHttp(response, 200, { room: { ...publicRoom, status: started ? "active" : room.status } });
+          return;
+        }
+        writeHttp(response, 404, { error: "NO_OPEN_TABLES" });
+        return;
+      }
+
       if (request.method === "POST" && url.pathname === "/lobby/join") {
         const body = await readJsonBody(request);
         if (!body || typeof body.joinCode !== "string" || body.joinCode.length > 16) {
