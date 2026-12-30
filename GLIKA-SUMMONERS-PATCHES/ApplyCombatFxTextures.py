@@ -16,6 +16,12 @@ def replace_once(source, old, new, label):
 if not BATTLE.is_file():
     raise SystemExit(f"CombatFx: missing runtime file: {BATTLE}")
 
+FX = Path("GLIKA-SUMMONERS-PATCHES/FxArt")
+required_textures = {"burst.png", "bolt.png", "glow.png", "leaf.png", "ring.png", "shield.png", "slash.png", "spark.png"}
+missing = sorted(name for name in required_textures if not (FX / name).is_file())
+if missing:
+    raise SystemExit("CombatFx: missing required textures: " + ", ".join(missing))
+
 text = BATTLE.read_text(encoding="utf-8")
 
 # Use imported transparent PNG textures as billboard sprites. No runtime shader creation,
