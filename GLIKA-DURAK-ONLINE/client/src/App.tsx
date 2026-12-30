@@ -45,7 +45,7 @@ export default function App() {
   const [roomId, setRoomId] = useState((import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_DURAK_ROOM_ID ?? "");
   const [autoJoinRoomId, setAutoJoinRoomId] = useState<string | null>(null);
   const defaultWsUrl = `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/ws`;
-  const [wsUrl, setWsUrl] = useState((import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_DURAK_WS_URL || defaultWsUrl);
+  const wsUrl = (import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_DURAK_WS_URL || defaultWsUrl;
   const apiUrl = (import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_DURAK_API_URL ?? window.location.origin;
   const [guest, setGuest] = useState<GuestSession | null>(null);
   const [lobbyRooms, setLobbyRooms] = useState<LobbyRoom[]>([]);
