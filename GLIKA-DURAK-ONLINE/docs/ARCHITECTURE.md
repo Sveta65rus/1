@@ -119,7 +119,10 @@ Server → client:
 - Reconnect проверяет членство игрока, выдаёт только его `PlayerView` и возвращает прежний deadline; соединение хранится как versioned room-state update и не сбрасывает ход.
 - `DurakRoomCoordinator` связывает `applyAction`, `resolveRound`, `resolveTurnTimeout`, `PostgresDurakStore` и `TurnClock`: создание комнаты с начальным дедлайном, команды игроков, переходы раунда, тайм-ауты и reconnect проходят через единый versioned flow.
 - При конфликте версии побеждает только одна транзакция; повтор команды с тем же `commandId` возвращает duplicate, а просроченный таймер сверяет актуальный deadline перед применением.
-- Модуль ещё не подключён к HTTP/WebSocket gateway и реальному production PostgreSQL instance. До production нужны интеграционные тесты на настоящем PostgreSQL, миграционный запуск/rollback, несколько процессов и end-to-end восстановление после рестарта.
+- `createDurakGateway` реализует HTTP health endpoint и WebSocket `/ws`: проверяет Origin, получает principal через внедрённый session/token verifier, проверяет комнату через `canJoinRoom`, принимает join/action/ping, ограничивает размер и частоту сообщений, рассылает каждому игроку его персональный `PlayerView`.
+- Gateway не доверяет `playerId` из JSON, а берёт его только из проверенной серверной сессии. Скрытые карты в общем broadcast не передаются: событие `cards-drawn` публикует только количество карт. При последнем отключении игрока сохраняется `connected=false`; reconnect возвращает приватный снимок.
+- Реальные GLIKA session/JWT verifier, VPN entitlement provider, источник room policy и PostgreSQL Pool пока должны быть переданы host-приложением через dependency injection. Gateway — готовый модуль, но отдельный исполняемый production bootstrap и подключённый GLIKA VPN API ещё не созданы.
+- До production нужны интеграционные тесты на настоящем PostgreSQL, миграционный запуск/rollback, несколько процессов и end-to-end восстановление после рестарта.
 - Redis может использоваться для координации/уведомлений, PostgreSQL — для долговременного состояния и дедлайнов.
 - Восстановление матча после рестарта сервера должно быть отдельным тестом до production.
 
