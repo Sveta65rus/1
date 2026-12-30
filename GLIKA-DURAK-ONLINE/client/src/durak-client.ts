@@ -1,3 +1,36 @@
+export interface GuestSession { token: string; userId: string; expiresAt: number; }
+export interface LobbyRoom { roomId: string; joinCode: string; visibility: "public" | "invite"; capacity: number; playerCount: number; status: string; createdAt: number; expiresAt: number; }
+export async function createGuestSession(apiUrl: string): Promise<GuestSession> {
+  const response = await fetch(new URL("/auth/guest", apiUrl), { method: "POST" });
+  if (!response.ok) throw new Error(`GUEST_AUTH_${response.status}`);
+  return response.json() as Promise<GuestSession>;
+}
+async function lobbyRequest<T>(apiUrl: string, token: string, path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(new URL(path, apiUrl), {
+    ...init,
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...(init?.headers ?? {}) },
+  });
+  const body = await response.json() as T & { error?: string };
+  if (!response.ok) throw new Error(body.error ?? `LOBBY_HTTP_${response.status}`);
+  return body;
+}
+export async function listLobbyRooms(apiUrl: string, token: string): Promise<LobbyRoom[]> {
+  const body = await lobbyRequest<{ rooms: LobbyRoom[] }>(apiUrl, token, "/lobby/rooms");
+  return body.rooms;
+}
+export async function createLobbyRoom(apiUrl: string, token: string, capacity: number): Promise<LobbyRoom> {
+  const body = await lobbyRequest<{ room: LobbyRoom }>(apiUrl, token, "/lobby/rooms", {
+    method: "POST", body: JSON.stringify({ visibility: "public", capacity }),
+  });
+  return body.room;
+}
+export async function joinLobbyRoom(apiUrl: string, token: string, joinCode: string): Promise<LobbyRoom> {
+  const body = await lobbyRequest<{ room: LobbyRoom }>(apiUrl, token, "/lobby/join", {
+    method: "POST", body: JSON.stringify({ joinCode }),
+  });
+  return body.room;
+}
+
 export type DurakSuit = "clubs" | "diamonds" | "hearts" | "spades";
 export type DurakRank = 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
 export interface DurakCard {
@@ -52,7 +85,7 @@ export class DurakConnection {
     this.disconnect();
     this.roomId = roomId;
     this.onStatus("connecting");
-    const socket = new WebSocket(this.url);
+    const socketUrl = new URL(this.url);\n    if (this.token) socketUrl.searchParams.set("token", this.token);\n    const socket = new WebSocket(socketUrl.toString());
     this.socket = socket;
     socket.addEventListener("open", () => {
       this.onStatus("connected");
