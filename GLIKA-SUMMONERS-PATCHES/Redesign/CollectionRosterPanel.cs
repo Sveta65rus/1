@@ -325,6 +325,13 @@ namespace Glika.Summoners
             var entry = Selected(CollectionRosterService.GetAll(), selectedId, selectedInstanceId);
             if (entry == null || EquipmentCatalog.Items.Count == 0) return;
             var item = EquipmentCatalog.Items[Mathf.Clamp(selectedEquipmentIndex, 0, EquipmentCatalog.Items.Count - 1)];
+            var currentEquipment = CampaignProgress.GetEquippedEquipmentForInstance(entry.InstanceId);
+            if (currentEquipment != null && currentEquipment.Id == item.Id)
+            {
+                message.text = "Этот предмет уже надет на выбранную копию.";
+                RefreshEquipment(entry);
+                return;
+            }
             if (CampaignProgress.IsEquipmentEquippedByAnotherInstance(item.Id, entry.InstanceId))
             {
                 message.text = "Этот предмет уже надет на другую копию героя.";
