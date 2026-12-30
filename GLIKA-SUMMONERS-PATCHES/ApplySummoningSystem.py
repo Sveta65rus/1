@@ -1329,8 +1329,8 @@ campaign = replace_once(campaign,
     "            var usedOwners = new System.Collections.Generic.HashSet<string>();",
     "equipment owner uniqueness set")
 campaign = replace_once(campaign,
-    "            foreach (var entry in data.EquippedItems ?? Array.Empty<EquippedItemData>())\\n            {",
-    "            foreach (var entry in data.EquippedItems ?? Array.Empty<EquippedItemData>())\\n            {\\n                string ownerKey = string.IsNullOrEmpty(entry == null ? null : entry.InstanceId) ? \\"CREATURE:\\" + (entry == null ? string.Empty : entry.CreatureId) : \\"INSTANCE:\\" + entry.InstanceId;",
+    "            foreach (var entry in data.EquippedItems ?? Array.Empty<EquippedItemData>())\n            {",
+    "            foreach (var entry in data.EquippedItems ?? Array.Empty<EquippedItemData>())\n            {\n                string ownerKey = string.IsNullOrEmpty(entry == null ? null : entry.InstanceId) ? \"CREATURE:\" + (entry == null ? string.Empty : entry.CreatureId) : \"INSTANCE:\" + entry.InstanceId;",
     "equipment owner key")
 campaign = replace_once(campaign,
     "usedCreatures.Contains(entry.CreatureId) || usedItems.Contains(entry.ItemId)",
