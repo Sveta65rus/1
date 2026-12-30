@@ -63,7 +63,11 @@
 - [x] Персональные представления состояния и фильтрация приватных игровых событий.
 - [x] Reconnect и сохранение connection presence без сброса дедлайна.
 - [x] Unit-тесты WebSocket authentication, join, private view, spoofed playerId и health endpoint.
-- [ ] Интеграционные тесты двух независимых клиентов с настоящим PostgreSQL и production auth adapter.
+- [x] Добавить PostgreSQL 16 integration service в CI; выполнять миграции и integration suite на настоящем PostgreSQL.
+- [x] Добавить идемпотентный migration runner с advisory lock и таблицей применённых миграций.
+- [x] Проверить реальную БД: создание комнаты с дедлайном, транзакции и event journal, конкурентные команды, idempotency, timeout lease, приватный reconnect и replay событий.
+- [x] Добавить отдельный локальный PostgreSQL Compose stack и `.env.example` (порт 55432, отдельный volume).
+- [ ] Подключить production auth/VPN adapters, затем провести end-to-end тесты двух независимых клиентов и восстановления после перезапуска.
 
 ## Этап 4 — MVP
 - [ ] Профили и статистика.
