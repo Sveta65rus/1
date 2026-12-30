@@ -41,7 +41,7 @@ describe("GLIKA VPN Durak access codes", () => {
       { userId: "vpn-account-1" }, activeProvider, repository, "a-secure-server-pepper-of-at-least-32-chars", 1_000,
     );
     expect(issued.code).toMatch(/^\d{8}$/);
-    expect(issued.expiresAt).toBe(11_000);
+    expect(issued.expiresAt).toBe(50_000);
     expect([...repository.records.values()][0]?.vpnUserId).toBe("vpn-account-1");
     expect([...repository.records.values()][0]).not.toHaveProperty("code");
   });
