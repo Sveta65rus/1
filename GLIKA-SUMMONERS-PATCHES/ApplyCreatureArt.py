@@ -191,7 +191,7 @@ PANEL.write_text(panel, encoding="utf-8")
 
 # Fail CI if either collection surface silently loses its portrait binding.
 for required in (
-    'ShowPortrait(previewRoot, SummonService.GetCreatureName(creatureId), Color.white);',
+    'ShowPortrait(previewRoot, modelName, Color.white);',
     'ShowPortrait(button.transform, SummonService.GetCreatureName(creatureId), unlocked ? Color.white : LockedTint);',
     'Resources.Load<Texture2D>("Creatures/" + key)',
 ):
