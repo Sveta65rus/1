@@ -227,6 +227,101 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  editmode-tests:
+    # EditMode tests use the same headless Editor entitlement gate as PlayMode.
+    if: \${{ (github.ref == 'refs/heads/claude/review-fixes' || github.ref == 'refs/heads/fix/battle-abilities-passives' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/battle-abilities-passives')) && vars.UNITY_HEADLESS_CI == 'true' }}
+    name: Unity EditMode — equipment persistence
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    needs: compile-unity
+    env:
+      UNITY_LICENSE: \${{ secrets.UNITY_LICENSE }}
+      UNITY_SERIAL: \${{ secrets.UNITY_SERIAL }}
+      UNITY_EMAIL: \${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: \${{ secrets.UNITY_PASSWORD }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Prepare disposable Unity project copy
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          SOURCE="НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY"
+          DEST="$GITHUB_WORKSPACE/GLIKA-SUMMONERS-UNITY"
+          test -d "$SOURCE"
+          test ! -e "$DEST"
+          printf '\n/GLIKA-SUMMONERS-UNITY\n' >> .git/info/exclude
+          mkdir -p "$DEST"
+          cp -a "$SOURCE/." "$DEST/"
+
+      - name: Apply runtime patches to disposable copy
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py
+          python GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py
+          python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
+
+      - name: Verify Unity license secrets
+        shell: bash
+        run: |
+          if [[ ( -z "$UNITY_LICENSE" && -z "$UNITY_SERIAL" ) || -z "$UNITY_EMAIL" || -z "$UNITY_PASSWORD" ]]; then
+            echo "::error::Unity activation requires UNITY_EMAIL and UNITY_PASSWORD plus either UNITY_LICENSE or UNITY_SERIAL."
+            exit 1
+          fi
+
+      - name: Run Unity EditMode tests
+        shell: bash
+        timeout-minutes: 55
+        run: |
+          set -Eeuo pipefail
+          set +e
+          docker run --rm \
+            -e UNITY_LICENSE -e UNITY_SERIAL -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -v "$GITHUB_WORKSPACE/GLIKA-SUMMONERS-UNITY:/project" \
+            "$UNITY_BUILDER_IMAGE" \
+            bash -lc 'unity-editor -batchmode -nographics -projectPath /project -runTests -testPlatform EditMode -testResults /project/EditModeResults.xml -logFile /project/EditMode.log'
+          unity_exit=$?
+          set -e
+          if [[ -f GLIKA-SUMMONERS-UNITY/EditMode.log ]]; then
+            tail -n 180 GLIKA-SUMMONERS-UNITY/EditMode.log
+          fi
+          if [[ "$unity_exit" -ne 0 || ! -f GLIKA-SUMMONERS-UNITY/EditModeResults.xml ]]; then
+            echo "::error::Unity EditMode tests did not produce a successful result file."
+            exit 1
+          fi
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          root = ET.parse(Path("GLIKA-SUMMONERS-UNITY/EditModeResults.xml")).getroot()
+          result = root.attrib.get("result", "")
+          failed = int(root.attrib.get("failed", "0"))
+          passed = int(root.attrib.get("passed", "0"))
+          total = int(root.attrib.get("total", "0"))
+          print(f"EditMode result={result}; passed={passed}; failed={failed}; total={total}")
+          if result != "Passed" or failed != 0 or total == 0:
+              raise SystemExit("Unity EditMode tests failed or no tests were discovered.")
+          PY
+
+      - name: Upload EditMode test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-editmode-\${{ github.run_id }}
+          path: |
+            GLIKA-SUMMONERS-UNITY/EditMode.log
+            GLIKA-SUMMONERS-UNITY/EditModeResults.xml
+          if-no-files-found: warn
+          retention-days: 7
+
   playmode-tests:
     # Unity Personal in the current Unity 6.3 Linux headless image does not grant com.unity.editor.headless.
     # Run PlayMode locally in the interactive Editor; set repository variable UNITY_HEADLESS_CI=true only when a CI-capable entitlement is available.
