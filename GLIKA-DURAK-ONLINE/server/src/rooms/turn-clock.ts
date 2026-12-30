@@ -134,7 +134,7 @@ export class TurnClock {
       }
       await this.onTimeout(deadline);
       this.clearLocal(deadline.roomId, deadline.timeoutId);
-    } catch (error) {
+    } catch {
       if (claimed) await this.repository.release(deadline);
       this.arm(deadline);
       // The persisted deadline is retried; the room handler should log its own failure.
