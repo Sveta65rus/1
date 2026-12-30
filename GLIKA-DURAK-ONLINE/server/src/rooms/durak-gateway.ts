@@ -280,7 +280,13 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         return;
       }
       webSockets.handleUpgrade(request, socket, head, (webSocket) => {
-        webSockets.emit("connection", webSocket, request, principal);
+        sessions.set(webSocket, {
+          principal,
+          rooms: new Set(),
+          windowStartedAt: now(),
+          messagesInWindow: 0,
+        });
+        webSockets.emit("connection", webSocket, request);
       });
     }).catch(() => {
       socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
@@ -288,15 +294,12 @@ export function createDurakGateway(options: DurakGatewayOptions): {
     });
   });
 
-  webSockets.on("connection", (socket, request, principal: AuthenticatedDurakPrincipal) => {
-    void request;
-    const session: SocketSession = {
-      principal,
-      rooms: new Set(),
-      windowStartedAt: now(),
-      messagesInWindow: 0,
-    };
-    sessions.set(socket, session);
+  webSockets.on("connection", (socket) => {
+    const session = sessions.get(socket);
+    if (!session) {
+      socket.close(1011, "Missing authenticated session");
+      return;
+    }
 
     socket.on("message", (data, isBinary) => {
       if (isBinary) {
@@ -334,7 +337,9 @@ export function createDurakGateway(options: DurakGatewayOptions): {
     socket.on("close", () => {
       for (const roomId of session.rooms) {
         removeFromRoom(socket, roomId);
-        if (!roomSockets.has(roomId)) {
+        const anotherSessionForPlayer = [...(roomSockets.get(roomId) ?? [])]
+          .some((candidate) => sessions.get(candidate)?.principal.userId === session.principal.userId);
+        if (!anotherSessionForPlayer) {
           void options.coordinator.setPlayerConnected(
             roomId, session.principal.userId, false, createCommandId(),
           ).catch(() => undefined);
