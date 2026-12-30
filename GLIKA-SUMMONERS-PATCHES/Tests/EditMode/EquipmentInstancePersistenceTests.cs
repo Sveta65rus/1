@@ -25,6 +25,8 @@ namespace Glika.Summoners.Tests
         [SetUp]
         public void SetUp()
         {
+            originalFiles.Clear();
+            originallyExisting.Clear();
             campaignType = FindRuntimeType("CampaignProgress");
             saveType = FindRuntimeType("CampaignSaveData");
             inventoryType = FindRuntimeType("InventoryItemData");
@@ -54,11 +56,14 @@ namespace Glika.Summoners.Tests
         [TearDown]
         public void TearDown()
         {
-            currentField.SetValue(null, originalCurrent);
-            blockedField.SetValue(null, originalBlocked);
-            RestoreFile(savePath);
-            RestoreFile(savePath + ".bak");
-            RestoreFile(savePath + ".tmp");
+            if (currentField != null) currentField.SetValue(null, originalCurrent);
+            if (blockedField != null && originalBlocked != null) blockedField.SetValue(null, originalBlocked);
+            if (!string.IsNullOrEmpty(savePath))
+            {
+                RestoreFile(savePath);
+                RestoreFile(savePath + ".bak");
+                RestoreFile(savePath + ".tmp");
+            }
         }
 
         [Test]
