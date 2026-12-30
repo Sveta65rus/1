@@ -13,6 +13,8 @@ export interface TurnDeadline {
   /** Stable identifier makes replacement/cancellation race-safe. */
   readonly timeoutId: string;
   readonly deadlineAt: number;
+  /** Lease expiry for a worker currently applying this timeout. */
+  readonly leaseUntil?: number | null;
 }
 
 export interface TurnDeadlineRepository {
@@ -26,15 +28,17 @@ export interface TurnDeadlineRepository {
    * Atomically claim and remove a due deadline iff all identity fields still
    * match. Implement as a conditional DELETE/UPDATE in the durable store.
    */
-  claimDue(deadline: TurnDeadline, now: number): Promise<boolean>;
-  /** Restore a claimed deadline if timeout processing failed. */
+  claimDue(deadline: TurnDeadline, now: number, leaseUntil: number): Promise<boolean>;
+  /** Delete only after the timeout transition has been committed successfully. */
+  complete(deadline: TurnDeadline): Promise<void>;
+  /** Clear a worker lease so another attempt can retry immediately. */
   release(deadline: TurnDeadline): Promise<void>;
 }
 
 export type TimeoutHandler = (deadline: TurnDeadline) => Promise<void>;
 type TimerHandle = ReturnType<typeof setTimeout>;
 
-const MAX_TIMER_DELAY_MS = 2_147_000_000;
+const MAX_TIMER_DELAY_MS = 2_147_000_000;\nconst CLAIM_LEASE_MS = 30_000;
 
 function validateDeadline(deadline: TurnDeadline): void {
   if (!deadline.roomId || !deadline.playerId || !deadline.timeoutId) {
@@ -109,7 +113,7 @@ export class TurnClock {
     if (this.stopped) return;
     this.clearLocal(deadline.roomId);
     this.current.set(deadline.roomId, deadline);
-    const delay = Math.min(MAX_TIMER_DELAY_MS, Math.max(minimumDelayMs, deadline.deadlineAt - this.now(), 0));
+    const wakeAt = Math.max(deadline.deadlineAt, deadline.leaseUntil ?? 0);\n    const delay = Math.min(MAX_TIMER_DELAY_MS, Math.max(minimumDelayMs, wakeAt - this.now(), 0));
     const timer = setTimeout(() => {
       this.timers.delete(deadline.roomId);
       void this.fire(deadline);
@@ -120,7 +124,7 @@ export class TurnClock {
   private async fire(deadline: TurnDeadline): Promise<void> {
     if (this.stopped || this.current.get(deadline.roomId)?.timeoutId !== deadline.timeoutId) return;
     const now = this.now();
-    if (deadline.deadlineAt > now) {
+    const wakeAt = Math.max(deadline.deadlineAt, deadline.leaseUntil ?? 0);\n    if (wakeAt > now) {
       this.arm(deadline);
       return;
     }
@@ -135,7 +139,7 @@ export class TurnClock {
       await this.onTimeout(deadline);
       this.clearLocal(deadline.roomId, deadline.timeoutId);
     } catch {
-      if (claimed) await this.repository.release(deadline);
+      if (claimed) await this.repository.release({ ...deadline, leaseUntil: now + CLAIM_LEASE_MS });
       this.arm(deadline, 1_000);
       // Avoid a tight retry loop; the durable deadline remains due.
     }
