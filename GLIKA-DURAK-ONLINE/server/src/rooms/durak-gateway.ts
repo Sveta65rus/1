@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
-import { WebSocket, WebSocketServer } from "ws";
+import { WebSocket, WebSocketServer, type RawData } from "ws";
 import type { GameAction, GameEvent } from "../game/engine/state.js";
 import {
   canJoinRoom,
@@ -294,14 +294,14 @@ export function createDurakGateway(options: DurakGatewayOptions): {
     });
   });
 
-  webSockets.on("connection", (socket) => {
+  webSockets.on("connection", (socket: WebSocket, _request: IncomingMessage) => {
     const session = sessions.get(socket);
     if (!session) {
       socket.close(1011, "Missing authenticated session");
       return;
     }
 
-    socket.on("message", (data, isBinary) => {
+    socket.on("message", (data: RawData, isBinary: boolean) => {
       if (isBinary) {
         send(socket, { type: "error", code: "TEXT_MESSAGES_ONLY" });
         socket.close(1003, "Text messages only");
