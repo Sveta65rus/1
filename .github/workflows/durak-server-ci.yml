@@ -21,6 +21,7 @@ jobs:
   server:
     name: TypeScript and engine tests
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     services:
       postgres:
         image: postgres:16
