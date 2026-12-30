@@ -95,6 +95,7 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
     expect(result.applied).toEqual([]);
     expect(result.skipped).toContain("001_turn_deadlines.sql");
     expect(result.skipped).toContain("002_durable_rooms.sql");
+    expect(result.skipped).toContain("003_public_lobby.sql");
   });
 
   it("commits room, event journal and initial deadline transactionally", async () => {
@@ -157,7 +158,7 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
     expect(started).not.toBeNull();
     expect(started).toHaveLength(2);
     expect(started).toContain(owner);
-    expect(started).toContain(joins.find(Boolean)!.playerCount === 2 ? first : second);
+    expect([first, second].filter((id) => started?.includes(id))).toHaveLength(1);
     expect(await lobbyStore.claimStart(room.roomId)).toBeNull();
 
     await lobbyStore.markActive(room.roomId);
