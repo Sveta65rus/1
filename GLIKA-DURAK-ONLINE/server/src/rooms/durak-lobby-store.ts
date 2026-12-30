@@ -186,6 +186,21 @@ export class PostgresDurakLobbyStore {
     if (result.rowCount !== 1) throw new Error("Lobby room is not in starting state");
   }
 
+  /** null means this is not a lobby-managed room; false means not a seated member. */
+  async getRoomMembership(roomId: string, userId: string): Promise<boolean | null> {
+    const result = await this.pool.query<{ member: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1 FROM durak_lobby_rooms r
+         JOIN durak_lobby_seats s ON s.room_id = r.room_id
+         WHERE r.room_id = $1 AND r.status = 'active' AND s.user_id = $2
+       ) AS member,
+       EXISTS (SELECT 1 FROM durak_lobby_rooms WHERE room_id = $1 AND status IN ('waiting','starting','active')) AS managed`,
+      [roomId, userId],
+    );
+    const row = result.rows[0] as ({ member: boolean; managed: boolean } | undefined);
+    return row?.managed ? row.member : null;
+  }
+
   async getActiveMembership(roomId: string, userId: string): Promise<boolean> {
     const result = await this.pool.query(
       `SELECT 1 FROM durak_lobby_rooms r
