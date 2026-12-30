@@ -1248,6 +1248,10 @@ campaign = replace_once(campaign,
     "            if (loaded == null) return;",
     "            if (loaded == null)\n            {\n                if (File.Exists(path) || File.Exists(backupPath))\n                {\n                    saveBlocked = true;\n                    Debug.LogError(\"GLIKA campaign save and backup are unreadable or unsupported. Existing files were preserved; no empty save will be written.\");\n                }\n                return;\n            }",
     "detect unrecoverable campaign save")
+campaign = replace_once(campaign,
+    "                var loaded = JsonUtility.FromJson<CampaignSaveData>(File.ReadAllText(path));",
+    "                string json = File.ReadAllText(path);\n                if (string.IsNullOrWhiteSpace(json) || !json.TrimStart().StartsWith(\"{\", StringComparison.Ordinal) || !json.Contains(\"SaveVersion\")) return null;\n                var loaded = JsonUtility.FromJson<CampaignSaveData>(json);",
+    "strict campaign save validation")
 campaign_path.write_text(campaign, encoding="utf-8")
 
 target = RUNTIME_DIR / "SummonService.cs"
