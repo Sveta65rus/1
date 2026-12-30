@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { canJoinRoom, validateRoomCreation, type RoomAccessPolicy, type VpnEntitlement } from "../../src/rooms/access.js";
 
 const activeVpn: VpnEntitlement = {
