@@ -137,3 +137,10 @@ Server → client:
 
 ## 10. Развёртывание
 Первый этап — отдельный Docker Compose stack и отдельная конфигурация reverse proxy. Не менять существующие сервисы GLIKA VPN и не занимать их порты без согласования. Перед публикацией определить домен, TLS, бэкапы, мониторинг и лимиты ресурсов.
+
+### Локальная PostgreSQL
+- `compose.postgres.yml` поднимает изолированный PostgreSQL 16 на порту 55432; volume называется `glika_durak_postgres`. Это только локальная dev-конфигурация, не production deployment.
+- `server/.env.example` содержит пример `DATABASE_URL`. Скопировать в `.env` и заменить пароль перед любым совместным использованием.
+- Из `GLIKA-DURAK-ONLINE` выполнить `docker compose -f compose.postgres.yml up -d`, затем из `server/` выполнить `npm run db:migrate`.
+- `runDurakMigrations` применяет SQL-файлы по порядку, использует PostgreSQL advisory lock и таблицу `durak_schema_migrations`. Повторный запуск безопасен; каждый файл и запись о нём коммитятся одной транзакцией.
+- CI поднимает отдельный PostgreSQL 16 service и запускает миграции, unit tests и настоящие PostgreSQL integration tests. Это проверяет SQL/транзакции на реальном сервере, но не заменяет тестирование production backups, TLS, secrets и multi-instance deployment.
