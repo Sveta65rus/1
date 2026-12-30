@@ -229,8 +229,11 @@ export default function App() {
   };
 
   const displayedHand = serverView ? serverView.you.hand.map(serverCard) : hand;
-  const displayedTable = serverView ? serverView.table.flatMap((pair) => [serverCard(pair.attack), ...(pair.defense ? [serverCard(pair.defense)] : [])]) : tableCards;
   const displayedTrump = serverView ? serverCard(serverView.trumpCard) : trump;
+  const isDefender = Boolean(serverView && serverView.phase === "defense" && serverView.defenderId === serverView.you.id);
+  const allCardsDefended = Boolean(serverView && serverView.table.length > 0 && serverView.table.every((pair) => pair.defense));
+  const phaseLabel = !serverView ? "ДЕМО" : serverView.phase === "attack" ? "АТАКА" : serverView.phase === "defense" ? "ЗАЩИТА" : serverView.phase === "round-resolution" ? "ЗАВЕРШЕНИЕ РАУНДА" : "ПАРТИЯ ЗАВЕРШЕНА";
+  const turnLabel = !serverView ? message : serverView.phase === "finished" ? "Партия завершена" : serverView.phase === "attack" ? (serverView.attackerId === serverView.you.id ? "Ваш ход — начните атаку" : "Ожидаем атаку соперника") : isDefender ? "Ваш ход — отбить или взять" : "Ожидаем действий игроков";
   if (screen === "table") {
     return <main className="app-shell game-shell">
       <header className="topbar">
@@ -239,31 +242,31 @@ export default function App() {
         <button className="ghost-button" onClick={() => setScreen("home")}>Выйти</button>
       </header>
       <section className="game-info">
-        <div><span className="eyebrow">ИГРОВОЙ СТОЛ</span><h1>Партия <em>началась</em></h1></div>
-        <div className="turn-clock"><span>ВАШ ХОД</span><strong>00:30</strong></div>
+        <div><span className="eyebrow">ИГРОВОЙ СТОЛ · {phaseLabel}</span><h1>Партия <em>{serverView ? "онлайн" : "демо"}</em></h1></div>
+        <div className="turn-clock"><span>СОЕДИНЕНИЕ</span><strong>{serverView ? connectionStatus.toUpperCase() : "DEMO"}</strong></div>
       </section>
       <section className="table-felt">
         <div className="opponents">
-          <div className="player-chip"><div className="avatar">A</div><div><b>Игрок 02</b><small>6 карт</small></div><span className="status-dot" /></div>
-          <div className="player-chip"><div className="avatar">B</div><div><b>Игрок 03</b><small>6 карт</small></div><span className="status-dot" /></div>
+          {serverView ? serverView.players.filter((player) => player.id !== serverView.you.id).map((player, index) => <div className="player-chip" key={player.id}><div className="avatar">{String.fromCharCode(65 + index)}</div><div><b>{player.id.slice(0, 12)}</b><small>{player.handCount} карт · {player.id === serverView.attackerId ? "атакует" : player.id === serverView.defenderId ? "защищается" : "за столом"}</small></div><span className="status-dot" style={{ opacity: player.connected ? 1 : .25 }} /></div>) : <div className="player-chip"><div className="avatar">A</div><div><b>Демо-соперник</b><small>Локальный режим</small></div></div>}
         </div>
         <div className="center-table">
-          <div className="deck-stack"><div className="deck-card"><Butterfly /></div><span>24</span></div>
-          <div className="trump-area"><span className="table-label">КОЗЫРЬ</span><PlayingCard card={displayedTrump} small /></div>
-          <div className="discard-area"><span className="table-label">НА СТОЛЕ</span><div className="table-cards">
-            {displayedTable.length ? displayedTable.map((card) => <PlayingCard key={card.id} card={card} small />) : <div className="empty-table">Выберите карту<br />для начала атаки</div>}
+          <div className="deck-stack"><div className="deck-card"><Butterfly /></div><span>{serverView ? serverView.drawPileCount : 24}</span></div>
+          <div className="trump-area"><span className="table-label">КОЗЫРЬ</span>{serverView && !serverView.trumpCardAvailable ? <div className="empty-table">Козырь взят</div> : <PlayingCard card={displayedTrump} small />}</div>
+          <div className="discard-area"><span className="table-label">АТАКА / ОТБОЙ</span><div className="table-cards">
+            {serverView ? (serverView.table.length ? serverView.table.map((pair) => <div key={pair.attack.id} style={{ display: "flex", gap: 4, alignItems: "center" }}><PlayingCard card={serverCard(pair.attack)} small />{pair.defense ? <PlayingCard card={serverCard(pair.defense)} small /> : <span className="table-label">?</span>}</div>) : <div className="empty-table">Стол свободен<br/>ожидаем атаку</div>) : (tableCards.length ? tableCards.map((card) => <PlayingCard key={card.id} card={card} small />) : <div className="empty-table">Демо-стол<br/>без сервера</div>)}
           </div></div>
         </div>
-        <div className="opponents bottom-opponent"><div className="player-chip"><div className="avatar">C</div><div><b>Игрок 04</b><small>6 карт</small></div><span className="status-dot" /></div></div>
+        <div className="opponents bottom-opponent">{serverView && <div className="player-chip"><div className="avatar">Я</div><div><b>Вы</b><small>{serverView.you.hand.length} карт · {serverView.you.id === serverView.attackerId ? "атакующий" : serverView.you.id === serverView.defenderId ? "защитник" : "игрок"}</small></div><span className="status-dot" /></div>}</div>
       </section>
-      <div className="action-status"><span className="live-dot" />{message}</div>
+      <div className="action-status"><span className="live-dot" />{turnLabel}</div>
+      {serverView?.phase === "finished" && <div className="action-status">{serverView.loserId === serverView.you.id ? "Вы проиграли эту партию." : serverView.winnerIds.includes(serverView.you.id) ? "Поздравляем! Вы победили." : "Партия завершена."}</div>}
       <section className="hand-section">
         <div className="hand-heading"><div><span className="eyebrow">ВАША РУКА</span><h2>{displayedHand.length} <span>карт</span></h2></div><span className="hint">Нажмите на карту, чтобы выбрать</span></div>
         <div className="hand-cards">{displayedHand.map((card) => <PlayingCard key={card.id} card={card} selected={selected === card.id} onClick={() => setSelected(selected === card.id ? null : card.id)} />)}</div>
         <div className="game-actions">
-          <button className="action-secondary" onClick={takeCards}>Взять</button>
-          <button className="action-secondary" onClick={() => serverView ? connectionRef.current?.action({ type: "finish-attack" }) : setMessage("Отбой доступен после полной защиты атаки.")}>Отбой</button>
-          <button className="action-primary" onClick={playCard}>Положить карту <span>→</span></button>
+          <button className="action-secondary" disabled={!serverView || !isDefender || serverView.phase !== "defense"} onClick={takeCards}>Взять карты</button>
+          <button className="action-secondary" disabled={!serverView || !isDefender || !allCardsDefended} onClick={() => connectionRef.current?.action({ type: "finish-attack" })}>Отбой</button>
+          <button className="action-primary" disabled={!selected || !serverView || serverView.phase === "finished" || serverView.phase === "round-resolution" || (serverView.phase === "attack" && serverView.attackerId !== serverView.you.id) || (serverView.phase === "defense" && serverView.defenderId === serverView.you.id && !serverView.table.some((pair) => !pair.defense))} onClick={playCard}>Положить карту <span>→</span></button>
         </div>
       </section>
       <footer className="game-footer"><span>GLIKA MATRIX TABLE</span><span>{serverView ? "СОСТОЯНИЕ ПАРТИИ С СЕРВЕРА" : "ДЕМО-РЕЖИМ · СЕТЕВОЕ ПОДКЛЮЧЕНИЕ ПРИ НАСТРОЕННОМ СЕРВЕРЕ"}</span></footer>
