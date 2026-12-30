@@ -255,6 +255,39 @@ describe("Durak WebSocket gateway", () => {
   });
 
 
+  it("quick-joins the first available public table using the authenticated identity", async () => {
+    const lobbyStore = {
+      createRoom: vi.fn(async () => null),
+      listPublicRooms: vi.fn(async () => [{
+        roomId: "quick-room", joinCode: "QCK234", ownerUserId: "table-owner",
+        visibility: "public" as const, capacity: 4, playerCount: 1,
+        status: "waiting" as const, createdAt: 1, expiresAt: 999_999,
+      }]),
+      joinByCode: vi.fn(async (userId: string, code: string) => ({
+        roomId: "quick-room", joinCode: code, ownerUserId: "table-owner",
+        visibility: "public" as const, capacity: 4, playerCount: 2,
+        status: "waiting" as const, createdAt: 1, expiresAt: 999_999,
+      })),
+      claimStart: vi.fn(async () => null),
+      getStartingRoom: vi.fn(async () => null),
+      markActive: vi.fn(async () => undefined),
+      getRoomMembership: vi.fn(async () => false),
+      getActiveRoomPolicy: vi.fn(async () => policy),
+    };
+    const entry = await startGateway(undefined, lobbyStore);
+    gateways.push(entry);
+    const address = entry.gateway.server.address();
+    if (!address || typeof address === "string") throw new Error("Missing test server address");
+    const response = await fetch(`http://127.0.0.1:${address.port}/lobby/quick-join`, {
+      method: "POST",
+      headers: { origin: "https://game.glika.example", authorization: "Bearer valid", "content-type": "application/json" },
+      body: JSON.stringify({ userId: "spoofed-user" }),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ room: { roomId: "quick-room", playerCount: 2 } });
+    expect(lobbyStore.joinByCode).toHaveBeenCalledWith("user-1", "QCK234");
+  });
+
   it("starts a full public table and permits only its seated player to join the WebSocket game", async () => {
     const lobbyStore = {
       createRoom: vi.fn(async () => null),
