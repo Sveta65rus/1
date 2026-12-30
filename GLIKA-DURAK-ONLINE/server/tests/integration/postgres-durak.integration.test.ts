@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import { createGameState, type GameState } from "../../src/game/engine/state.js";
 import type { InitialDeal } from "../../src/game/engine/types.js";
 import { runDurakMigrations } from "../../src/database/migrations.js";
+import { createDurakRuntime } from "../../src/runtime.js";
 import { PostgresDurakStore } from "../../src/rooms/postgres-durak-store.js";
 import type { TurnDeadline } from "../../src/rooms/turn-clock.js";
 
@@ -58,6 +60,30 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
       await pool.query("DELETE FROM durak_rooms WHERE room_id = $1", [id]);
     }
     await pool.end();
+  });
+
+  it("boots the composed PostgreSQL runtime and serves its health endpoint", async () => {
+    const runtime = await createDurakRuntime({
+      databaseUrl: connectionString!,
+      turnTimeoutMs: 60_000,
+      gateway: {
+        authenticate: async () => null,
+        getRoomPolicy: async () => null,
+        verifyPassword: () => false,
+        allowedOrigins: ["https://game.glika.example"],
+      },
+    });
+    try {
+      runtime.server.listen(0, "127.0.0.1");
+      await once(runtime.server, "listening");
+      const address = runtime.server.address();
+      if (!address || typeof address === "string") throw new Error("Missing runtime test address");
+      const response = await fetch(`http://127.0.0.1:${address.port}/health`);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ status: "ok", service: "glika-durak" });
+    } finally {
+      await runtime.close();
+    }
   });
 
   it("applies migrations idempotently", async () => {
