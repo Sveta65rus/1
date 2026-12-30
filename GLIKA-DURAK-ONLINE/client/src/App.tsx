@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createGuestSession, createLobbyRoom, joinLobbyRoom, listLobbyRooms, DurakConnection, type DurakPlayerView, type DurakSuit, type GuestSession, type LobbyRoom } from "./durak-client";
+import { createGuestSession, createLobbyRoom, enterLobbyRoom, joinLobbyRoom, listLobbyRooms, DurakConnection, type DurakPlayerView, type DurakSuit, type GuestSession, type LobbyRoom } from "./durak-client";
 
 type Suit = "♠" | "♥" | "♦" | "♣";
 type Card = { id: string; rank: string; suit: Suit; red: boolean };
@@ -93,6 +93,15 @@ export default function App() {
       }
       await refreshLobby();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Не удалось войти за стол."); }
+    finally { setLobbyBusy(false); }
+  };
+  const enterMyTable = async () => {
+    if (!guest || !roomId) { setMessage("Сначала создайте стол."); return; }
+    setLobbyBusy(true);
+    try {
+      await enterLobbyRoom(apiUrl, guest.token, roomId);
+      connectToRoomWithToken(roomId);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Партия ещё не началась."); }
     finally { setLobbyBusy(false); }
   };
   const connectToRoomWithToken = (targetRoomId: string) => {
@@ -233,6 +242,7 @@ export default function App() {
           <input className="code-input" value={joinCodeInput} onChange={(event) => setJoinCodeInput(event.target.value.toUpperCase().slice(0,6))} placeholder="КОД СТОЛА" aria-label="Код стола" />
           <button className="text-button" disabled={!guest || lobbyBusy || joinCodeInput.length !== 6} onClick={() => enterPublicTable(joinCodeInput)}>Войти по коду ↗</button>
           <button className="text-button" disabled={!guest || lobbyBusy} onClick={refreshLobby}>{lobbyBusy ? "Загрузка…" : "Обновить открытые столы"}</button>
+          <button className="text-button" disabled={!guest || lobbyBusy || !roomId} onClick={enterMyTable}>Войти за мой стол ↗</button>
           {lobbyRooms.map((room) => <button key={room.roomId} className="text-button" onClick={() => enterPublicTable(room.joinCode)}>
             Стол {room.joinCode} · {room.playerCount}/{room.capacity} · Войти
           </button>)}
