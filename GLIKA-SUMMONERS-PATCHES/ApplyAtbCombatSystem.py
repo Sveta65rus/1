@@ -133,7 +133,7 @@ ui = replace_once(ui, "GlikaUi.Panel(root, x, 76, 116, 72", "GlikaUi.Panel(root,
 ui = replace_once(ui, "GlikaUi.Picture(root, null, x, 65, 48, 48)", "GlikaUi.Picture(root, null, x, 65, 36, 36)", "compact ATB portraits")
 ui = replace_once(
     ui,
-    "        private readonly Text[] turnOrderCaptions = new Text[7];",
+    "        private readonly Text[] turnOrderCaptions = new Text[10];",
     "        private readonly Text[] turnOrderCaptions = new Text[10];\n        private readonly Image[] turnOrderGaugeFills = new Image[10];",
     "ATB gauge UI fields",
 )
