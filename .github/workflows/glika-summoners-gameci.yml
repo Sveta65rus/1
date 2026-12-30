@@ -393,6 +393,7 @@ jobs:
           test -f "$UNITY_PROJECT_PATH/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
           # Python validation/patch scripts may create bytecode caches in the checkout.
           # GameCI derives semantic versioning from Git and refuses any untracked files.
+          # Keep the runner checkout pristine before GameCI calculates the APK version.
           find GLIKA-SUMMONERS-PATCHES -type d -name __pycache__ -prune -exec rm -rf {} +
           if [[ -n "$(git status --porcelain)" ]]; then
             echo "::error::Git worktree is dirty after applying build-only fixes:"
