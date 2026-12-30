@@ -140,8 +140,8 @@ describe("Durak WebSocket gateway", () => {
     const entry = await startGateway();
     gateways.push(entry);
     const socket = connect(entry.url, "Bearer invalid");
-    const [code] = await once(socket, "unexpected-response");
-    expect((code as import("node:http").IncomingMessage).statusCode).toBe(401);
+    const [, response] = await once(socket, "unexpected-response");
+    expect((response as import("node:http").IncomingMessage).statusCode).toBe(401);
     socket.terminate();
   });
 
