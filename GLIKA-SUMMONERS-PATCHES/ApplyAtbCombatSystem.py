@@ -134,7 +134,6 @@ using UnityEngine;""",
 ui = replace_once(ui, "private readonly Image[] turnOrderFrames = new Image[7];", "private readonly Image[] turnOrderFrames = new Image[10];", "all ten combatants in ATB queue")
 ui = replace_once(ui, "private readonly RawImage[] turnOrderPictures = new RawImage[7];", "private readonly RawImage[] turnOrderPictures = new RawImage[10];", "ten ATB portraits")
 ui = replace_once(ui, "private readonly Text[] turnOrderCaptions = new Text[7];", "private readonly Text[] turnOrderCaptions = new Text[10];", "ten ATB captions")
-ui = replace_once(ui, "private readonly Image[] turnOrderGaugeFills = new Image[7];", "private readonly Image[] turnOrderGaugeFills = new Image[10];", "ten ATB gauge bars")
 ui = replace_once(ui, "GlikaUi.Panel(root, 1100, 62, 900, 104", "GlikaUi.Panel(root, 1160, 62, 960, 104", "ten-unit ATB panel width")
 ui = replace_once(ui, "float x = 670 + i * 124;", "float x = 730 + i * 88;", "compact ten-unit ATB positions")
 ui = replace_once(ui, "GlikaUi.Panel(root, x, 76, 116, 72", "GlikaUi.Panel(root, x, 76, 82, 72", "compact ATB cards")
