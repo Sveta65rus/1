@@ -1,8 +1,8 @@
-import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
+import { createHmac, randomInt } from "node:crypto";
 
 export interface AuthenticatedVpnAccount {
-  readonly userId: string;
   /** Must be derived from the authenticated VPN cabinet session, never request JSON. */
+  readonly userId: string;
 }
 
 export interface VpnSubscriptionStatus {
@@ -59,75 +59,6 @@ function createNumericCode(): string {
 
 function digestCode(code: string, pepper: string): string {
   return createHmac("sha256", pepper).update("durak-vpn-group:").update(code).digest("hex");
-}
-
-port { createHmac, randomInt, timingSafeEqual } from "node:crypto";
-
-export interface AuthenticatedVpnAccount {
-  readonly userId: string;
-  /** Must be derived from the authenticated VPN cabinet session, never request JSON. */
-}
-
-export interface VpnSubscriptionStatus {
-  readonly userId: string;
-  readonly status: "active" | "inactive" | "expired" | "suspended";
-  readonly validUntil: number;
-}
-
-export interface VpnSubscriptionProvider {
-  getSubscriptionStatus(userId: string): Promise<VpnSubscriptionStatus>;
-}
-
-export interface AccessCodeRecord {
-  readonly codeDigest: string;
-  readonly vpnUserId: string;
-  readonly purpose: "durak-vpn-group";
-  readonly expiresAt: number;
-  readonly consumedAt: number | null;
-}
-
-export interface AccessCodeRepository {
-  /** Must enforce uniqueness of codeDigest and atomically insert the record. */
-  insert(record: AccessCodeRecord): Promise<void>;
-  /** Atomically mark consumed, but return the pre-consumption record snapshot; return null if already used/expired. */
-  consume(codeDigest: string, purpose: "durak-vpn-group", now: number): Promise<AccessCodeRecord | null>;
-}
-
-export interface IssueCodeResult {
-  readonly code: string;
-  readonly expiresAt: number;
-  readonly purpose: "durak-vpn-group";
-}
-
-export class VpnAccessRequiredError extends Error {
-  constructor() {
-    super("An active GLIKA VPN subscription is required");
-    this.name = "VpnAccessRequiredError";
-  }
-}
-
-export class DurakCodeInvalidError extends Error {
-  constructor() {
-    super("The Durak access code is invalid, expired or already used");
-    this.name = "DurakCodeInvalidError";
-  }
-}
-
-const CODE_TTL_MS = 10 * 60 * 1000;
-const CODE_DIGITS = 8;
-
-function createNumericCode(): string {
-  return randomInt(0, 10 ** CODE_DIGITS).toString().padStart(CODE_DIGITS, "0");
-}
-
-function digestCode(code: string, pepper: string): string {
-  return createHmac("sha256", pepper).update("durak-vpn-group:").update(code).digest("hex");
-}
-
-function equalDigest(a: string, b: string): boolean {
-  const left = Buffer.from(a, "hex");
-  const right = Buffer.from(b, "hex");
-  return left.length === right.length && timingSafeEqual(left, right);
 }
 
 /**
@@ -202,6 +133,7 @@ export async function assertActiveVpnMember(
   if (
     subscription.userId !== userId
     || subscription.status !== "active"
+    || !Number.isFinite(subscription.validUntil)
     || subscription.validUntil <= now
   ) {
     throw new VpnAccessRequiredError();
