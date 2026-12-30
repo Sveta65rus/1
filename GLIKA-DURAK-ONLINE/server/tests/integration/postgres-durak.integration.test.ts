@@ -1,0 +1,152 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Pool } from "pg";
+import { createGameState, type GameState } from "../../src/game/engine/state.js";
+import type { InitialDeal } from "../../src/game/engine/types.js";
+import { runDurakMigrations } from "../../src/database/migrations.js";
+import { PostgresDurakStore } from "../../src/rooms/postgres-durak-store.js";
+import type { TurnDeadline } from "../../src/rooms/turn-clock.js";
+
+const connectionString = process.env.DATABASE_URL;
+const integration = Boolean(connectionString);
+const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () => {
+  const pool = new Pool({ connectionString, max: 8, connectionTimeoutMillis: 5_000 });
+  const store = new PostgresDurakStore(pool);
+  const roomIds: string[] = [];
+
+  const card = (id: string, suit: "hearts" | "diamonds" | "clubs" | "spades", rank: 6 | 7) => ({
+    id, suit, rank,
+  });
+  const initialState = (): GameState => createGameState({
+    players: [
+      { playerId: "player-a", hand: [card("a6", "hearts", 6)] },
+      { playerId: "player-b", hand: [card("b7", "clubs", 7)] },
+    ],
+    drawPile: [],
+    trumpCard: card("trump", "spades", 6),
+    trumpSuit: "spades",
+  } satisfies InitialDeal, {
+    mode: "throw-in",
+    attackerId: "player-a",
+    defenderId: "player-b",
+  });
+
+  function roomId(): string {
+    const id = "it-" + randomUUID();
+    roomIds.push(id);
+    return id;
+  }
+
+  function deadline(id: string, version = 0): TurnDeadline {
+    return {
+      roomId: id,
+      playerId: "player-a",
+      stateVersion: version,
+      timeoutId: "timeout-" + randomUUID(),
+      deadlineAt: Date.now() + 60_000,
+      leaseUntil: null,
+    };
+  }
+
+  beforeAll(async () => {
+    await runDurakMigrations(pool);
+  }, 30_000);
+
+  afterAll(async () => {
+    for (const id of roomIds) {
+      await pool.query("DELETE FROM durak_turn_deadlines WHERE room_id = $1", [id]);
+      await pool.query("DELETE FROM durak_rooms WHERE room_id = $1", [id]);
+    }
+    await pool.end();
+  });
+
+  it("applies migrations idempotently", async () => {
+    const result = await runDurakMigrations(pool);
+    expect(result.applied).toEqual([]);
+    expect(result.skipped).toContain("001_turn_deadlines.sql");
+    expect(result.skipped).toContain("002_durable_rooms.sql");
+  });
+
+  it("commits room, event journal and initial deadline transactionally", async () => {
+    const id = roomId();
+    const initialDeadline = deadline(id);
+    const created = await store.createRoom(id, initialState(), initialDeadline);
+
+    expect(created.version).toBe(0);
+    expect((await store.loadRoom(id))?.state.players).toHaveLength(2);
+    expect((await store.getDeadline(id))?.timeoutId).toBe(initialDeadline.timeoutId);
+    expect(await store.listActiveRooms()).toContain(id);
+  });
+
+  it("serializes concurrent commands and deduplicates a retried commandId", async () => {
+    const id = roomId();
+    const state = initialState();
+    await store.createRoom(id, state);
+
+    const sameCommand = await Promise.all([
+      store.commitTransition({
+        roomId: id, commandId: "same-command", expectedVersion: 0,
+        nextState: state, events: [],
+      }),
+      store.commitTransition({
+        roomId: id, commandId: "same-command", expectedVersion: 0,
+        nextState: state, events: [],
+      }),
+    ]);
+    expect(sameCommand.map((result) => result.status).sort()).toEqual(["committed", "duplicate"]);
+
+    const competing = await Promise.all([
+      store.commitTransition({
+        roomId: id, commandId: "competing-a", expectedVersion: 1,
+        nextState: state, events: [],
+      }),
+      store.commitTransition({
+        roomId: id, commandId: "competing-b", expectedVersion: 1,
+        nextState: state, events: [],
+      }),
+    ]);
+    expect(competing.map((result) => result.status).sort()).toEqual(["committed", "version-conflict"]);
+    expect((await store.loadRoom(id))?.version).toBe(2);
+    expect(await store.getRoomEvents(id)).toHaveLength(2);
+  });
+
+  it("atomically grants a due timeout lease to only one worker", async () => {
+    const id = roomId();
+    const due: TurnDeadline = { ...deadline(id), deadlineAt: Date.now() - 1_000 };
+    await store.createRoom(id, initialState(), due);
+
+    const claims = await Promise.all([
+      store.claimDue(due, Date.now(), Date.now() + 15_000),
+      store.claimDue(due, Date.now(), Date.now() + 15_000),
+    ]);
+    expect(claims.filter(Boolean)).toHaveLength(1);
+    await store.release(due);
+    expect(await store.claimDue(due, Date.now(), Date.now() + 15_000)).toBe(true);
+    await store.complete(due);
+    expect(await store.getDeadline(id)).toBeNull();
+  });
+
+  it("returns private reconnect snapshots and replays events after a sequence", async () => {
+    const id = roomId();
+    const state = initialState();
+    await store.createRoom(id, state, deadline(id));
+    await store.commitTransition({
+      roomId: id,
+      commandId: "reconnect-event",
+      expectedVersion: 0,
+      nextState: state,
+      events: [],
+      deadline: { ...deadline(id, 1) },
+    });
+
+    const snapshot = await store.getReconnectSnapshot(id, "player-a");
+    expect(snapshot?.view.you.hand.map((item) => item.id)).toEqual(["a6"]);
+    expect(snapshot?.view.players.find((player) => player.id === "player-b")).not.toHaveProperty("hand");
+    expect(snapshot?.view).not.toHaveProperty("drawPile");
+    expect(snapshot?.deadline?.stateVersion).toBe(1);
+    await expect(store.getReconnectSnapshot(id, "intruder")).rejects.toThrow("Player is not a member");
+    expect(await store.getRoomEvents(id, 0)).toHaveLength(1);
+  });
+});
+
+void suite;
