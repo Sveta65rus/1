@@ -38,6 +38,12 @@ export interface DurakRoomPersistence extends TurnDeadlineRepository {
     readonly commit: CommitResult;
     readonly snapshot: ReconnectSnapshot;
   }>;
+  setPlayerConnected(
+    roomId: string,
+    playerId: string,
+    connected: boolean,
+    commandId: string,
+  ): Promise<CommitResult>;
 }
 
 export interface DurakRoomCoordinatorOptions {
@@ -186,6 +192,28 @@ export class DurakRoomCoordinator {
       view: toPlayerView(committed.room.state, input.playerId),
       events,
     };
+  }
+
+  /** Return a fresh, player-private snapshot after authorization. */
+  async getPlayerSnapshot(roomId: string, authenticatedPlayerId: string): Promise<ReconnectSnapshot> {
+    return this.store.getReconnectSnapshot(roomId, authenticatedPlayerId);
+  }
+
+  /** Persist socket presence without resetting the active turn's deadline. */
+  async setPlayerConnected(
+    roomId: string,
+    authenticatedPlayerId: string,
+    connected: boolean,
+    commandId: string,
+  ): Promise<CommitResult> {
+    const result = await this.store.setPlayerConnected(
+      roomId, authenticatedPlayerId, connected, commandId,
+    );
+    if (result.status !== "version-conflict") {
+      const snapshot = await this.store.getReconnectSnapshot(roomId, authenticatedPlayerId);
+      if (snapshot) this.clock.syncPersisted(roomId, snapshot.deadline);
+    }
+    return result;
   }
 
   /** Mark a returning player online and send a private resync snapshot. */
