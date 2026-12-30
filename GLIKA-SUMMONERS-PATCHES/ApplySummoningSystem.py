@@ -1250,7 +1250,7 @@ campaign = replace_once(campaign,
     "detect unrecoverable campaign save")
 campaign = replace_once(campaign,
     "                var loaded = JsonUtility.FromJson<CampaignSaveData>(File.ReadAllText(path));",
-    "                string json = File.ReadAllText(path);\n                if (string.IsNullOrWhiteSpace(json) || !json.TrimStart().StartsWith(\"{\", StringComparison.Ordinal) || !json.Contains(\"SaveVersion\")) return null;\n                var loaded = JsonUtility.FromJson<CampaignSaveData>(json);",
+    "                string json = File.ReadAllText(path);\n                string trimmed = json == null ? string.Empty : json.Trim();\n                if (string.IsNullOrEmpty(trimmed) || !trimmed.StartsWith(\"{\", StringComparison.Ordinal) || !trimmed.EndsWith(\"}\", StringComparison.Ordinal) || !trimmed.Contains(\"SaveVersion\")) return null;\n                var loaded = JsonUtility.FromJson<CampaignSaveData>(trimmed);",
     "strict campaign save validation")
 campaign_path.write_text(campaign, encoding="utf-8")
 
