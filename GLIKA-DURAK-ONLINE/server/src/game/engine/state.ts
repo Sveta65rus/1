@@ -30,6 +30,7 @@ export interface GameState {
   readonly defenderInitialHandSize: number;
   readonly rules: RoomRules;
   readonly winnerIds: readonly string[];
+  readonly lastRoundWasTaken: boolean;
   /** Set only when the draw pile, including the exposed trump, is empty. */
   readonly loserId: string | null;
 }
@@ -48,7 +49,8 @@ export type GameEvent =
   | { readonly type: "attack-transferred"; readonly fromPlayerId: string; readonly toPlayerId: string; readonly card: Card }
   | { readonly type: "card-defended"; readonly playerId: string; readonly pairIndex: number; readonly card: Card }
   | { readonly type: "defender-took"; readonly playerId: string; readonly cards: readonly Card[] }
-  | { readonly type: "attack-finished"; readonly attackerId: string; readonly defenderId: string; readonly discardedCount: number };
+  | { readonly type: "attack-finished"; readonly attackerId: string; readonly defenderId: string; readonly discardedCount: number }
+  | { readonly type: "cards-drawn"; readonly playerId: string; readonly cards: readonly Card[] };
 
 export interface ActionResult {
   readonly state: GameState;
@@ -124,6 +126,7 @@ export function createGameState(
       maxAttackCards,
     },
     winnerIds: [],
+    lastRoundWasTaken: false,
     loserId: null,
   };
 }
@@ -262,7 +265,7 @@ export function applyAction(state: GameState, actorId: string, action: GameActio
       ? { ...player, hand: [...player.hand, ...cards] }
       : player);
     return {
-      state: { ...state, phase: "round-resolution", players, table: [] },
+      state: { ...state, phase: "round-resolution", players, table: [], lastRoundWasTaken: true },
       events: [{ type: "defender-took", playerId: actorId, cards }],
     };
   }
@@ -281,6 +284,7 @@ export function applyAction(state: GameState, actorId: string, action: GameActio
         phase: "round-resolution",
         table: [],
         discardPile: [...state.discardPile, ...cards],
+        lastRoundWasTaken: false,
       },
       events: [{
         type: "attack-finished",
@@ -366,10 +370,7 @@ export function resolveRound(state: GameState): RoundResolutionResult {
   const oldAttackerId = state.attackerId;
   let nextAttackerId: string;
   let nextDefenderId: string;
-  if (state.players.find((player) => player.id === oldDefenderId)!.hand.length > 0
-      && state.table.length === 0
-      && state.discardPile.length >= 0
-      && state.players.find((player) => player.id === oldDefenderId)!.hand.length > 0) {
+  if (!state.lastRoundWasTaken) {
     // Successful defense: the previous defender attacks next.
     nextAttackerId = oldDefenderId;
     nextDefenderId = nextPlayerId(state, nextAttackerId);
@@ -399,6 +400,7 @@ export function resolveRound(state: GameState): RoundResolutionResult {
     table: [],
     defenderInitialHandSize: nextDefender.hand.length,
     winnerIds: [],
+    lastRoundWasTaken: false,
     loserId: null,
   };
   return {
