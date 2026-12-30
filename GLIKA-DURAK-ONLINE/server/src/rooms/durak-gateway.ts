@@ -131,9 +131,13 @@ async function readJsonBody(request: IncomingMessage, maxBytes = 8 * 1024): Prom
   }
 }
 
-async function startFullLobbyRoom(roomId: string, lobbyStore: PostgresDurakLobbyStore, coordinator: DurakRoomCoordinator): Promise<boolean> {
-  const playerIds = await lobbyStore.claimStart(roomId);
-  if (!playerIds) return false;
+async function ensureLobbyGame(
+  roomId: string,
+  playerIds: readonly string[],
+  lobbyStore: PostgresDurakLobbyStore,
+  coordinator: DurakRoomCoordinator,
+): Promise<void> {
+  if (playerIds.length < 2) throw new Error("A Durak lobby needs at least two players");
   const deal = createInitialDeal(playerIds);
   const state = createGameState(deal, {
     mode: "throw-in",
@@ -141,8 +145,33 @@ async function startFullLobbyRoom(roomId: string, lobbyStore: PostgresDurakLobby
     defenderId: playerIds[1]!,
     allowOtherPlayersThrowIn: true,
   });
-  await coordinator.createRoom(roomId, state);
+  await coordinator.ensureRoom(roomId, state);
   await lobbyStore.markActive(roomId);
+}
+
+/** Resume a room claimed by a process that crashed before marking it active. */
+export async function recoverStartingLobbyRooms(
+  lobbyStore: PostgresDurakLobbyStore,
+  coordinator: DurakRoomCoordinator,
+): Promise<number> {
+  const starting = await lobbyStore.listStartingRooms();
+  let recovered = 0;
+  for (const room of starting) {
+    await ensureLobbyGame(room.roomId, room.playerIds, lobbyStore, coordinator);
+    recovered += 1;
+  }
+  return recovered;
+}
+
+async function startFullLobbyRoom(roomId: string, lobbyStore: PostgresDurakLobbyStore, coordinator: DurakRoomCoordinator): Promise<boolean> {
+  const claimed = await lobbyStore.claimStart(roomId);
+  if (claimed) {
+    await ensureLobbyGame(roomId, claimed, lobbyStore, coordinator);
+    return true;
+  }
+  const interrupted = await lobbyStore.getStartingRoom(roomId);
+  if (!interrupted || interrupted.status !== "starting") return false;
+  await ensureLobbyGame(roomId, interrupted.playerIds, lobbyStore, coordinator);
   return true;
 }
 
