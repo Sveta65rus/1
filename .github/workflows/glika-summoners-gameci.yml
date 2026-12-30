@@ -58,7 +58,6 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
           python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
-          python GLIKA-SUMMONERS-PATCHES/ApplyUiRedesign.py
           python - <<'PY'
           from pathlib import Path
           from tree_sitter import Language, Parser
@@ -177,7 +176,6 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
           python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
-          python GLIKA-SUMMONERS-PATCHES/ApplyUiRedesign.py
 
       - name: Cache Unity Library
         uses: actions/cache@v4
@@ -279,7 +277,6 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
           python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
-          python GLIKA-SUMMONERS-PATCHES/ApplyUiRedesign.py
 
       - name: Verify Unity license secrets
         shell: bash
@@ -391,7 +388,6 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
           python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
-          python GLIKA-SUMMONERS-PATCHES/ApplyUiRedesign.py
           test -f "$UNITY_PROJECT_PATH/Assets/Editor/GlikaRuntimeShaderSetup.cs"
           test -f "$UNITY_PROJECT_PATH/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
           echo "Build-only fixes applied. Protected source folder remains unchanged."
