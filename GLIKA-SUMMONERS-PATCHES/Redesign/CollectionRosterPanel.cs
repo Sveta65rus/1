@@ -67,12 +67,12 @@ namespace Glika.Summoners
             heroPicture = GlikaUi.Picture(root, null, 1320, 405, 380, 380);
             heroName = GlikaUi.Label(root, "", 1700, 240, 370, 60, 44, Color.white, TextAnchor.MiddleLeft);
             heroKind = GlikaUi.Label(root, "", 1700, 312, 370, 80, 26, GlikaUi.Mint, TextAnchor.MiddleLeft);
-            heroStats = GlikaUi.Label(root, "", 1700, 438, 370, 190, 25, GlikaUi.Mint, TextAnchor.UpperLeft);
-            heroSkill = GlikaUi.Label(root, "", 1508, 535, 730, 54, 22, GlikaUi.GoldText);
-            equipmentText = GlikaUi.Label(root, "", 1508, 582, 730, 38, 18, GlikaUi.Mint);
-            equipmentNextButton = GlikaUi.Button(root, "СЛЕДУЮЩИЙ ПРЕДМЕТ", 1300, 630, 190, 48, 18, GlikaUi.Green, GlikaUi.Dark, NextEquipment);
-            equipmentActionButton = GlikaUi.Button(root, "КУПИТЬ / НАДЕТЬ", 1508, 630, 190, 48, 18, GlikaUi.Green, GlikaUi.Dark, BuyOrEquipSelected);
-            equipmentRemoveButton = GlikaUi.Button(root, "СНЯТЬ", 1716, 630, 190, 48, 18, GlikaUi.Green, GlikaUi.Dark, UnequipSelected);
+            heroStats = GlikaUi.Label(root, "", 1700, 420, 370, 150, 24, GlikaUi.Mint, TextAnchor.UpperLeft);
+            heroSkill = GlikaUi.Label(root, "", 1508, 520, 730, 42, 21, GlikaUi.GoldText);
+            equipmentText = GlikaUi.Label(root, "", 1508, 565, 730, 32, 17, GlikaUi.Mint);
+            equipmentNextButton = GlikaUi.Button(root, "СЛЕДУЮЩИЙ ПРЕДМЕТ", 1300, 610, 190, 42, 17, GlikaUi.Green, GlikaUi.Dark, NextEquipment);
+            equipmentActionButton = GlikaUi.Button(root, "КУПИТЬ / НАДЕТЬ", 1508, 610, 190, 42, 17, GlikaUi.Green, GlikaUi.Dark, BuyOrEquipSelected);
+            equipmentRemoveButton = GlikaUi.Button(root, "СНЯТЬ", 1716, 610, 190, 42, 17, GlikaUi.Green, GlikaUi.Dark, UnequipSelected);
             addButton = GlikaUi.Button(root, "В ОТРЯД", 1300, 672, 320, 72, 30, GlikaUi.Green, GlikaUi.Bright, ToggleSquad);
             upgradeButton = GlikaUi.Button(root, "УЛУЧШИТЬ", 1660, 672, 320, 72, 28, GlikaUi.Green, GlikaUi.Dark, Upgrade);
 
