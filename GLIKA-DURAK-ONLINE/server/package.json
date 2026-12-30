@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test:integration": "vitest run tests/integration",
     "db:migrate": "tsx src/database/migrate-cli.ts",
-    "test:unit": "vitest run tests/engine tests/rooms"
+    "test:unit": "vitest run tests/engine tests/rooms",
+    "dev:local": "tsx src/dev-server.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
