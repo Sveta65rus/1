@@ -221,10 +221,10 @@ export function createDurakGateway(options: DurakGatewayOptions): {
     if (url.pathname.startsWith("/lobby/")) {
       const origin = request.headers.origin;
       if (!origin || !options.allowedOrigins.includes(origin)) {
-        respond( 403, { error: "ORIGIN_NOT_ALLOWED" });
+        writeHttp(response, 403, { error: "ORIGIN_NOT_ALLOWED" });
         return;
       }
-      const respond = (status: number, body: unknown) => respond( status, body, origin);
+      const respond = (status: number, body: unknown) => writeHttp(response, status, body, origin);
       if (request.method === "OPTIONS") {
         response.writeHead(204, {
           "access-control-allow-origin": origin,
@@ -348,6 +348,11 @@ export function createDurakGateway(options: DurakGatewayOptions): {
       return;
     }
     if ((request.method === "POST" || request.method === "OPTIONS") && url.pathname === "/auth/guest" && options.guestSessionSecret) {
+      const origin = request.headers.origin;
+      if (!origin || !options.allowedOrigins.includes(origin)) {
+        writeHttp(response, 403, { error: "ORIGIN_NOT_ALLOWED" });
+        return;
+      }
       if (request.method === "OPTIONS") {
         response.writeHead(204, {
           "access-control-allow-origin": origin,
