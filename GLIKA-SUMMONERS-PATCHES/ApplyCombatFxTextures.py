@@ -137,7 +137,11 @@ damage_new = '''            int hpDamage=damage-absorbed;target.Hp=Mathf.Max(0,t
                 SpawnDamageFx(damagedVisual.transform.position, ElementColor(source.Element), absorbed > 0, multiplier > 1f);
             }
 '''
-text = replace_once(text, damage_anchor, damage_new, "damage effect")
+damage_count = text.count(damage_anchor)
+if damage_count < 1:
+    raise SystemExit("CombatFx: damage effect anchor not found")
+text = text.replace(damage_anchor, damage_new)
+print(f"CombatFx: wired {damage_count} damage-resolution path(s).")
 
 BATTLE.write_text(text, encoding="utf-8")
 print("Installed texture-driven impact, damage, healing, shield and elemental-advantage FX.")
