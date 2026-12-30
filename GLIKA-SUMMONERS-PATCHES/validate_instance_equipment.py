@@ -52,6 +52,30 @@ for token in ("foreach (var copy in copies)", "Card(id, copy)",
 if "Best(owned, selectedId)" not in ui or "Selected(owned, selectedId, selectedInstanceId)" not in ui:
     raise SystemExit("Collection UI does not preserve the explicitly selected instance")
 
+if "currentEquipment.Id == item.Id" not in ui:
+    raise SystemExit("Collection UI can repurchase an item already equipped by the selected instance")
+if "IsEquipmentEquippedByAnotherInstance(item.Id, entry.InstanceId)" not in ui:
+    raise SystemExit("Collection UI does not prevent equipping one item ID on two instances")
+if "CampaignProgress.EquipEquipmentForInstance(entry.InstanceId, entry.CreatureId, item.Id)" not in ui:
+    raise SystemExit("Collection UI does not call the instance-bound equip operation")
+if "CampaignProgress.UnequipEquipmentForInstance(entry.InstanceId)" not in ui:
+    raise SystemExit("Collection UI does not return equipment through the instance-bound unequip operation")
+
+equip_start = campaign.find("public static bool EquipEquipmentForInstance(")
+equip_end = campaign.find("public static bool UnequipEquipmentForInstance(", equip_start)
+unequip_start = equip_end
+unequip_end = campaign.find("public static bool MigrateLegacyEquipmentToInstances(", unequip_start)
+if min(equip_start, equip_end, unequip_end) < 0:
+    raise SystemExit("Could not isolate generated equip/unequip transaction methods")
+equip_body = campaign[equip_start:equip_end]
+unequip_body = campaign[unequip_start:unequip_end]
+for token in ("ChangeInventoryQuantity(already.ItemId, 1)", "ChangeInventoryQuantity(itemId, -1)", "if (Save()) return true"):
+    if token not in equip_body:
+        raise SystemExit("Equip transaction is missing inventory/save operation: " + token)
+for token in ("ChangeInventoryQuantity(equipped.ItemId, 1)", "if (Save()) return true"):
+    if token not in unequip_body:
+        raise SystemExit("Unequip transaction is missing inventory/save operation: " + token)
+
 if "GetEquippedEquipmentForInstance(spec.InstanceId)" not in battle:
     raise SystemExit("Battle does not resolve equipment by collection InstanceId")
 
