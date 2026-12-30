@@ -97,6 +97,33 @@ namespace Glika.Summoners.Tests
         }
 
         [Test]
+        public void LegacyEquipmentApiCannotReadOrReplaceInstanceBoundEquipment()
+        {
+            var rows = Array.CreateInstance(equippedType, 1);
+            object instanceRow = Activator.CreateInstance(equippedType);
+            SetField(instanceRow, "CreatureId", "IGNIS");
+            SetField(instanceRow, "InstanceId", "copy-a");
+            SetField(instanceRow, "ItemId", "MATRIX_CORE");
+            rows.SetValue(instanceRow, 0);
+            SetField(currentField.GetValue(null), "EquippedItems", rows);
+
+            Assert.That(Invoke("GetEquippedEquipment", "IGNIS"), Is.Null,
+                "Legacy starter lookup must not expose a summoned copy's equipment.");
+            Assert.That(Invoke("EquipEquipment", "IGNIS", "MATRIX_CORE"), Is.False,
+                "Legacy API must not duplicate an item already owned by a summoned instance.");
+            Assert.That(Invoke("EquipEquipment", "IGNIS", "EMERALD_CLOAK"), Is.True,
+                "Legacy starter equipment should remain usable independently.");
+
+            var savedRows = (Array)currentField.GetValue(null).GetType()
+                .GetField("EquippedItems").GetValue(currentField.GetValue(null));
+            object savedInstance = savedRows.Cast<object>().First(x =>
+                (string)x.GetType().GetField("InstanceId").GetValue(x) == "copy-a");
+            Assert.That((string)savedInstance.GetType().GetField("ItemId").GetValue(savedInstance),
+                Is.EqualTo("MATRIX_CORE"), "Legacy equip operation changed the summoned copy's item.");
+            Assert.That(Invoke("GetEquippedEquipment", "IGNIS"), Is.Not.Null);
+        }
+
+        [Test]
         public void LegacyCreatureBoundEquipmentMigratesToFirstStableInstance()
         {
             var legacy = Array.CreateInstance(equippedType, 1);
