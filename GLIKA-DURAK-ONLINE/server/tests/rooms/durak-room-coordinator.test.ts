@@ -38,6 +38,7 @@ class MemoryDurakStore implements DurakRoomPersistence {
     return room;
   }
   async loadRoom(roomId: string): Promise<DurableRoom | null> { return this.rooms.get(roomId) ?? null; }
+  async getDeadline(roomId: string): Promise<TurnDeadline | null> { return this.deadlines.get(roomId) ?? null; }
 
   async commitTransition(input: {
     roomId: string; commandId: string; expectedVersion: number; nextState: GameState;
