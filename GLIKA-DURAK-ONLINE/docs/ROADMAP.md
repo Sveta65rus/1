@@ -33,9 +33,11 @@
 - [x] Сохранять room transition, event journal и deadline в одной транзакции; атомарно claim/release/complete timeout lease.
 - [x] Добавить versioned connection status, приватный reconnect snapshot в REPEATABLE READ и восстановление прежнего дедлайна без сброса времени.
 - [x] Добавить миграцию `002_durable_rooms.sql` и unit-тесты приватности reconnect snapshot.
-- [ ] Подключить room command handler, который вызывает `resolveTurnTimeout`, затем `resolveRound` при необходимости.
+- [x] Подключить `DurakRoomCoordinator`: команды проходят через `applyAction`, завершённые раунды — через `resolveRound`, тайм-ауты — через `resolveTurnTimeout`.
+- [x] Связать `DurakRoomCoordinator`, `PostgresDurakStore` и `TurnClock`; начальный дедлайн создаётся атомарно вместе с комнатой.
+- [x] Добавить обработку version conflict, повторов `commandId`, гонки хода с тайм-аутом и сохранение дедлайна при reconnect.
+- [x] Unit-тесты координатора: создание комнаты, атака, автоматическое взятие при тайм-ауте, устаревший таймер, идемпотентный повтор и reconnect.
 - [ ] Подключить HTTP/WebSocket gateway и реальный PostgreSQL instance; выполнить интеграционные тесты нескольких процессов, миграций и рестарта.
-- [ ] Добавить конфигурацию длительности хода и end-to-end тесты отключения/переподключения.
 - [ ] Реализовать правила китайского дурака после утверждения отдельной спецификации.
 - [x] Тесты приватного представления состояния и проверки скрытых карт (входят в успешный CI: 50/50).
 
