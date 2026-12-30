@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
+import { WebSocket } from "ws";
 import { createGameState, type GameState } from "../../src/game/engine/state.js";
 import { createInitialDeal } from "../../src/game/engine/deal.js";
 import type { InitialDeal } from "../../src/game/engine/types.js";
@@ -249,6 +250,109 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
       expect((await store.getDeadline(room.roomId))?.timeoutId).toBe(originalDeadline.timeoutId);
       expect(await lobbyStore.getRoomMembership(room.roomId, owner)).toBe(true);
     } finally {
+      await runtime.close();
+    }
+  });
+
+  it("runs a public guest lobby from room creation through private WebSocket hands", async () => {
+    const secret = "integration-guest-secret-that-is-long-enough-32";
+    const origin = "https://game.glika.example";
+    const runtime = await createDurakRuntime({
+      databaseUrl: connectionString!,
+      turnTimeoutMs: 60_000,
+      gateway: {
+        authenticate: async () => null,
+        getRoomPolicy: async () => null,
+        verifyPassword: () => false,
+        allowedOrigins: [origin],
+        guestSessionSecret: secret,
+      },
+    });
+    const sockets: WebSocket[] = [];
+    try {
+      runtime.server.listen(0, "127.0.0.1");
+      await once(runtime.server, "listening");
+      const address = runtime.server.address();
+      if (!address || typeof address === "string") throw new Error("Missing runtime test address");
+      const base = `http://127.0.0.1:${address.port}`;
+      const headers = { origin, "content-type": "application/json" };
+      const issueGuest = async () => {
+        const response = await fetch(`${base}/auth/guest`, { method: "POST", headers: { origin } });
+        expect(response.status).toBe(201);
+        return await response.json() as { token: string; userId: string };
+      };
+      const owner = await issueGuest();
+      const second = await issueGuest();
+
+      const created = await fetch(`${base}/lobby/rooms`, {
+        method: "POST", headers: { ...headers, authorization: `Bearer ${owner.token}` },
+        body: JSON.stringify({ visibility: "public", capacity: 2 }),
+      });
+      expect(created.status).toBe(201);
+      const createdBody = await created.json() as { room: { roomId: string; joinCode: string; status: string } };
+      const roomId = createdBody.room.roomId;
+      lobbyRoomIds.push(roomId);
+      expect(createdBody.room.status).toBe("waiting");
+
+      const joined = await fetch(`${base}/lobby/join`, {
+        method: "POST", headers: { ...headers, authorization: `Bearer ${second.token}` },
+        body: JSON.stringify({ joinCode: createdBody.room.joinCode }),
+      });
+      expect(joined.status).toBe(200);
+      expect(await joined.json()).toMatchObject({ room: { roomId, status: "active", playerCount: 2 } });
+
+      for (const guest of [owner, second]) {
+        const entered = await fetch(`${base}/lobby/enter`, {
+          method: "POST", headers: { ...headers, authorization: `Bearer ${guest.token}` },
+          body: JSON.stringify({ roomId }),
+        });
+        expect(entered.status).toBe(200);
+      }
+
+      const connectGuest = async (token: string) => {
+        const socket = new WebSocket(`ws://127.0.0.1:${address.port}/ws?token=${encodeURIComponent(token)}`, { origin });
+        sockets.push(socket);
+        await once(socket, "open");
+        socket.send(JSON.stringify({ type: "join", roomId }));
+        return await new Promise<Record<string, unknown>>((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error("Timed out waiting for private room snapshot")), 5_000);
+          const onMessage = (data: WebSocket.RawData) => {
+            const message = JSON.parse(data.toString()) as Record<string, unknown>;
+            if (message.type === "room.joined") {
+              clearTimeout(timer);
+              socket.off("message", onMessage);
+              resolve(message);
+            } else if (message.type === "error") {
+              clearTimeout(timer);
+              socket.off("message", onMessage);
+              reject(new Error(String(message.code)));
+            }
+          };
+          socket.on("message", onMessage);
+        });
+      };
+
+      const [ownerJoined, secondJoined] = await Promise.all([
+        connectGuest(owner.token),
+        connectGuest(second.token),
+      ]);
+      expect(ownerJoined.type).toBe("room.joined");
+      expect(secondJoined.type).toBe("room.joined");
+      const ownerView = ownerJoined.view as { you: { id: string; hand: Array<{ id: string }> }; players: Array<Record<string, unknown>> };
+      const secondView = secondJoined.view as { you: { id: string; hand: Array<{ id: string }> }; players: Array<Record<string, unknown>> };
+      expect(ownerView.you.id).toBe(owner.userId);
+      expect(secondView.you.id).toBe(second.userId);
+      expect(ownerView.you.hand).toHaveLength(6);
+      expect(secondView.you.hand).toHaveLength(6);
+      expect(ownerView.you.hand.map((item) => item.id)).not.toEqual(secondView.you.hand.map((item) => item.id));
+      expect(ownerView.players.find((player) => player.id === second.userId)).toMatchObject({ handCount: 6 });
+      expect(ownerView.players.find((player) => player.id === second.userId)).not.toHaveProperty("hand");
+      expect(secondView.players.find((player) => player.id === owner.userId)).toMatchObject({ handCount: 6 });
+      expect(secondView.players.find((player) => player.id === owner.userId)).not.toHaveProperty("hand");
+    } finally {
+      for (const socket of sockets) {
+        if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) socket.terminate();
+      }
       await runtime.close();
     }
   });
