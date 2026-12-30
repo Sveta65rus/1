@@ -229,16 +229,16 @@ jobs:
 
   editmode-tests:
     # EditMode tests use the same headless Editor entitlement gate as PlayMode.
-    if: \${{ (github.ref == 'refs/heads/claude/review-fixes' || github.ref == 'refs/heads/fix/battle-abilities-passives' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/battle-abilities-passives')) && vars.UNITY_HEADLESS_CI == 'true' }}
+    if: ${{ (github.ref == 'refs/heads/claude/review-fixes' || github.ref == 'refs/heads/fix/battle-abilities-passives' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/battle-abilities-passives')) && vars.UNITY_HEADLESS_CI == 'true' }}
     name: Unity EditMode — equipment persistence
     runs-on: ubuntu-latest
     timeout-minutes: 75
     needs: compile-unity
     env:
-      UNITY_LICENSE: \${{ secrets.UNITY_LICENSE }}
-      UNITY_SERIAL: \${{ secrets.UNITY_SERIAL }}
-      UNITY_EMAIL: \${{ secrets.UNITY_EMAIL }}
-      UNITY_PASSWORD: \${{ secrets.UNITY_PASSWORD }}
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -315,7 +315,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: unity-editmode-\${{ github.run_id }}
+          name: unity-editmode-${{ github.run_id }}
           path: |
             GLIKA-SUMMONERS-UNITY/EditMode.log
             GLIKA-SUMMONERS-UNITY/EditModeResults.xml
