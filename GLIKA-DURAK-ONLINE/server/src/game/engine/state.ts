@@ -368,7 +368,6 @@ export function resolveRound(state: GameState): RoundResolutionResult {
   }
 
   const oldDefenderId = state.defenderId;
-  const oldAttackerId = state.attackerId;
   let nextAttackerId: string;
   let nextDefenderId: string;
   if (!state.lastRoundWasTaken) {
