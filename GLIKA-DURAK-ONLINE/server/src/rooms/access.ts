@@ -51,7 +51,7 @@ export function canJoinRoom(
   verifyPassword: PasswordVerifier,
 ): JoinDecision {
   if (!request.userId) return { allowed: false, reason: "AUTH_REQUIRED" };
-  if (!Number.isInteger(policy.capacity) || policy.capacity < 2 || policy.capacity > 6) {
+  if (policy.visibility === "public" && VPN_ONLY_MODES.includes(policy.mode)) {\n    return { allowed: false, reason: "ROOM_CONFIGURATION_INVALID" };\n  }\n  if (!Number.isInteger(policy.capacity) || policy.capacity < 2 || policy.capacity > 6) {
     return { allowed: false, reason: "ROOM_CONFIGURATION_INVALID" };
   }
 
