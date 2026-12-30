@@ -84,6 +84,8 @@ jobs:
           battle_ui = ui_battle.read_text(encoding="utf-8")
           if "private void LayoutUi()" not in battle_ui or "private void UpdateUi()" not in battle_ui:
               raise SystemExit("Approved menu/battle/shop layout methods are missing")
+          if "private void UpdateTurnOrderUi()" not in battle_ui or "turnQueue[i]" not in battle_ui or '"\\nSPD "' not in battle_ui:
+              raise SystemExit("Speed-based battle turn-order strip is missing or is not bound to the live turn queue")
           build = (root / "Assets/Editor/GlikaAndroidBuild.cs").read_text(encoding="utf-8")
           for label, source in (("BattlePrototype", battle), ("GuardianVisualFactory", factory)):
               for forbidden in ("Shader.Find(", "new Material(", ".material"):
