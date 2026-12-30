@@ -52,6 +52,20 @@ GLIKA-DURAK-ONLINE/
   docs/
 ```
 
+
+## 4.1 Группы, приватные комнаты и GLIKA VPN
+- Room visibility: `public`, `vpn-members`, `password`.
+- Game modes: `throw-in`, `transfer`, `chinese`.
+- Public matchmaking exposes only `throw-in`.
+- `vpn-members` rooms require a currently valid GLIKA VPN entitlement.
+- `transfer` and `chinese` are VPN-gated regardless of room visibility. A password is an invitation barrier, not a bypass for VPN mode restrictions.
+- Small private rooms support 2–6 players and numeric codes of 4–8 digits. Persist only an Argon2id (or equivalent reviewed password KDF) hash; compare through a dedicated verifier. Never log the code.
+- The room service checks access at create/join/reconnect and before match start. Apply per-IP and per-account throttling to code attempts, plus generic failure responses.
+- VPN entitlement must be issued/validated by the GLIKA VPN control plane (signed short-lived token with subject, expiry and audience, or authenticated server-to-server introspection). Never trust a client boolean, local storage value, or IP address as proof of subscription.
+- Entitlement revocation/expiry policy must define whether an active match can finish; proposed default: prevent new joins/new matches, but do not eject a player mid-hand.
+
+The Chinese Durak mode is a reserved, VPN-gated mode identifier only. Its exact rules, turn flow, deck variant and tests remain pending a separate rules decision; do not treat it as playable yet.
+
 ## 5. Серверное состояние
 - Полное состояние матча хранится на сервере.
 - Для каждого игрока формируется отдельный PlayerView: собственная рука + публичные данные.
