@@ -90,7 +90,7 @@ rune_path.parent.mkdir(parents=True, exist_ok=True)
 rune_path.write_text(rune_catalog, encoding="utf-8")
 
 campaign = campaign_path.read_text(encoding="utf-8")
-campaign = replace_once(campaign, "using System.IO;\\n", "using System.IO;\\nusing System.Linq;\\n", "LINQ import for rune validation")
+campaign = replace_once(campaign, "using System.IO;\n", "using System.IO;\nusing System.Linq;\n", "LINQ import for rune validation")
 campaign = replace_once(
     campaign,
     "    [Serializable]\n    public sealed class CampaignSaveData",
@@ -107,7 +107,7 @@ campaign = replace_once(
 campaign = replace_once(
     campaign,
     "            if (loaded.SaveVersion != 4) return;",
-    "            if (loaded.SaveVersion == 4)\n            {\n                loaded.EquippedRunes = Array.Empty<EquippedRuneData>();\n                loaded.SaveVersion = 5;\n            }\n            if (loaded.SaveVersion == 5)\n            {\n                var previouslyCompleted = new System.Collections.Generic.List<int>();\\n                for (int stage = 1; stage <= loaded.HighestCompletedStage; stage++) previouslyCompleted.Add(stage);\\n                loaded.RuneDropClaimedStages = previouslyCompleted.ToArray();\n                loaded.SaveVersion = 6;\n            }\n            if (loaded.SaveVersion != 6) return;",
+    "            if (loaded.SaveVersion == 4)\n            {\n                loaded.EquippedRunes = Array.Empty<EquippedRuneData>();\n                loaded.SaveVersion = 5;\n            }\n            if (loaded.SaveVersion == 5)\n            {\n                var previouslyCompleted = new System.Collections.Generic.List<int>();\n                for (int stage = 1; stage <= loaded.HighestCompletedStage; stage++) previouslyCompleted.Add(stage);\n                loaded.RuneDropClaimedStages = previouslyCompleted.ToArray();\n                loaded.SaveVersion = 6;\n            }\n            if (loaded.SaveVersion != 6) return;",
     "v4 to v5 save migration",
 )
 campaign = replace_once(
