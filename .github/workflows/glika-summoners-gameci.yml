@@ -37,7 +37,10 @@ jobs:
           python-version: '3.12'
 
       - name: Validate runtime patch script syntax
-        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py GLIKA-SUMMONERS-PATCHES/ApplyAbilitySystem.py GLIKA-SUMMONERS-PATCHES/migrate_ability_catalog.py GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py GLIKA-SUMMONERS-PATCHES/validate_ability_system.py GLIKA-SUMMONERS-PATCHES/ApplyBattleAbilityPassiveIntegration.py GLIKA-SUMMONERS-PATCHES/validate_battle_ability_passives.py GLIKA-SUMMONERS-PATCHES/validate_instance_equipment.py "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
+        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py GLIKA-SUMMONERS-PATCHES/ApplyAbilitySystem.py GLIKA-SUMMONERS-PATCHES/migrate_ability_catalog.py GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py GLIKA-SUMMONERS-PATCHES/validate_ability_system.py GLIKA-SUMMONERS-PATCHES/ApplyBattleAbilityPassiveIntegration.py GLIKA-SUMMONERS-PATCHES/validate_battle_ability_passives.py GLIKA-SUMMONERS-PATCHES/validate_instance_equipment.py GLIKA-SUMMONERS-PATCHES/validate_graphics_assets.py "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
+
+      - name: Validate graphics asset package
+        run: python GLIKA-SUMMONERS-PATCHES/validate_graphics_assets.py
 
       - name: Install C# syntax parser
         run: python -m pip install tree-sitter tree-sitter-c-sharp
