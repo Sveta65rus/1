@@ -121,7 +121,6 @@ describe("Durak WebSocket gateway", () => {
     await once(socket, "open");
     socket.send(JSON.stringify({ type: "join", roomId: "room-1" }));
     await nextJson(socket);
-    await nextJson(socket); // room.state broadcast following the join
     socket.send(JSON.stringify({
       type: "action",
       roomId: "room-1",
@@ -142,7 +141,6 @@ describe("Durak WebSocket gateway", () => {
     const socket = connect(entry.url, "Bearer invalid");
     const [, response] = await once(socket, "unexpected-response");
     expect((response as import("node:http").IncomingMessage).statusCode).toBe(401);
-    socket.terminate();
   });
 
   it("exposes a minimal health endpoint and no unauthenticated room data", async () => {
