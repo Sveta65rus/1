@@ -117,6 +117,8 @@ Server → client:
 - `TurnClock` восстанавливает дедлайны при старте процесса и использует локальный setTimeout только как механизм пробуждения. Просроченный ход подтверждается атомарной краткосрочной lease-записью; после успешного перехода deadline закрывается, а незавершённая lease восстанавливается после истечения срока и повторяется.
 - `PostgresDurakStore` реализует durable snapshots комнат, журнал команд/событий, проверку версии под `SELECT ... FOR UPDATE`, дедупликацию commandId, атомарное сохранение перехода и дедлайна, атомарный lease claim, восстановление списка активных комнат и reconnect snapshot в `REPEATABLE READ`. Схема — `server/migrations/002_durable_rooms.sql`.
 - Reconnect проверяет членство игрока, выдаёт только его `PlayerView` и возвращает прежний deadline; соединение хранится как versioned room-state update и не сбрасывает ход.
+- `DurakRoomCoordinator` связывает `applyAction`, `resolveRound`, `resolveTurnTimeout`, `PostgresDurakStore` и `TurnClock`: создание комнаты с начальным дедлайном, команды игроков, переходы раунда, тайм-ауты и reconnect проходят через единый versioned flow.
+- При конфликте версии побеждает только одна транзакция; повтор команды с тем же `commandId` возвращает duplicate, а просроченный таймер сверяет актуальный deadline перед применением.
 - Модуль ещё не подключён к HTTP/WebSocket gateway и реальному production PostgreSQL instance. До production нужны интеграционные тесты на настоящем PostgreSQL, миграционный запуск/rollback, несколько процессов и end-to-end восстановление после рестарта.
 - Redis может использоваться для координации/уведомлений, PostgreSQL — для долговременного состояния и дедлайнов.
 - Восстановление матча после рестарта сервера должно быть отдельным тестом до production.
