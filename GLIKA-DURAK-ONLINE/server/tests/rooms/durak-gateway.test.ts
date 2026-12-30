@@ -36,6 +36,7 @@ function makeCoordinator() {
   });
   const coordinator = {
     createRoom: vi.fn(async (_roomId: string, _state: unknown) => ({ roomId: _roomId, version: 0, state: _state, updatedAt: 1 })),
+    ensureRoom: vi.fn(async (_roomId: string, _state: unknown) => ({ roomId: _roomId, version: 0, state: _state, updatedAt: 1 })),
     reconnect: vi.fn(async (_roomId: string, userId: string) => {
       calls.push({ method: "reconnect", args: [_roomId, userId] });
       return { status: "committed" as const, roomVersion: 3, view: privateView(userId), deadline: snapshot(userId).deadline };
@@ -264,6 +265,7 @@ describe("Durak WebSocket gateway", () => {
         status: "waiting" as const, createdAt: 1, expiresAt: 999_999,
       })),
       claimStart: vi.fn(async (roomId: string) => roomId === "full-room" ? ["user-1", "other"] : null),
+      getStartingRoom: vi.fn(async () => null),
       markActive: vi.fn(async () => undefined),
       getRoomMembership: vi.fn(async (roomId: string, userId: string) =>
         roomId === "full-room" && userId === "user-1"),
@@ -282,7 +284,7 @@ describe("Durak WebSocket gateway", () => {
     expect(await joined.json()).toMatchObject({ room: { roomId: "full-room", status: "active" } });
     expect(lobbyStore.claimStart).toHaveBeenCalledWith("full-room");
     expect(lobbyStore.markActive).toHaveBeenCalledOnce();
-    expect((entry.coordinator as unknown as { createRoom: ReturnType<typeof vi.fn> }).createRoom).toHaveBeenCalledOnce();
+    expect((entry.coordinator as unknown as { ensureRoom: ReturnType<typeof vi.fn> }).ensureRoom).toHaveBeenCalledOnce();
 
     const socket = connect(entry.url);
     await once(socket, "open");
