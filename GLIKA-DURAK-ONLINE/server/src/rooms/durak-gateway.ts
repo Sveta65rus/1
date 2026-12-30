@@ -220,7 +220,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
     }
     if (url.pathname.startsWith("/lobby/")) {
       const origin = request.headers.origin;
-      if (!origin || !options.allowedOrigins.includes(origin)) {
+      if ((origin && !options.allowedOrigins.includes(origin)) || (!origin && request.method !== "GET")) {
         writeHttp(response, 403, { error: "ORIGIN_NOT_ALLOWED" });
         return;
       }
