@@ -69,6 +69,21 @@ class MemoryDurakStore implements DurakRoomPersistence {
     return { room, view: toPlayerView(room.state, playerId), deadline: this.deadlines.get(roomId) ?? null };
   }
 
+  async setPlayerConnected(roomId: string, playerId: string, connected: boolean, commandId: string): Promise<CommitResult> {
+    const room = this.rooms.get(roomId);
+    if (!room) return { status: "version-conflict", current: null };
+    if (!room.state.players.some((player) => player.id === playerId)) throw new Error("Player is not a member");
+    const deadline = this.deadlines.get(roomId);
+    const nextState = {
+      ...room.state,
+      players: room.state.players.map((player) => player.id === playerId ? { ...player, connected } : player),
+    };
+    return this.commitTransition({
+      roomId, commandId, expectedVersion: room.version, nextState, events: [],
+      deadline: deadline ? { ...deadline, stateVersion: room.version + 1, leaseUntil: null } : null,
+    });
+  }
+
   async reconnectPlayer(roomId: string, playerId: string, commandId: string) {
     const room = this.rooms.get(roomId);
     if (!room) return { commit: { status: "version-conflict", current: null } as CommitResult, snapshot: null };
