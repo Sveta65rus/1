@@ -35,6 +35,7 @@ export interface TurnDeadlineRepository {
   release(deadline: TurnDeadline): Promise<void>;
 }
 
+/** Handler must be idempotent by timeoutId; it should commit the room transition and its timeout event atomically. */
 export type TimeoutHandler = (deadline: TurnDeadline) => Promise<void>;
 type TimerHandle = ReturnType<typeof setTimeout>;
 
