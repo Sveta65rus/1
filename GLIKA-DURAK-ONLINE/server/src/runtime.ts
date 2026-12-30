@@ -3,6 +3,7 @@ import { runDurakMigrations } from "./database/migrations.js";
 import { DurakRoomCoordinator, type DurakRoomCoordinatorOptions } from "./rooms/durak-room-coordinator.js";
 import { createDurakGateway, type DurakGatewayOptions } from "./rooms/durak-gateway.js";
 import { PostgresDurakStore, type PgPool } from "./rooms/postgres-durak-store.js";
+import { PostgresDurakLobbyStore } from "./rooms/durak-lobby-store.js";
 
 export interface DurakRuntimeOptions {
   readonly databaseUrl: string;
@@ -42,6 +43,7 @@ export async function createDurakRuntime(options: DurakRuntimeOptions): Promise<
     await runDurakMigrations(pool);
 
     const store = new PostgresDurakStore(pool as unknown as PgPool);
+    const lobbyStore = new PostgresDurakLobbyStore(pool as unknown as PgPool);
     const coordinator = new DurakRoomCoordinator(store, {
       turnTimeoutMs: options.turnTimeoutMs,
       ...options.coordinator,
@@ -49,6 +51,7 @@ export async function createDurakRuntime(options: DurakRuntimeOptions): Promise<
     const gateway = createDurakGateway({
       ...options.gateway,
       coordinator,
+      lobbyStore,
     });
 
     await coordinator.start();
