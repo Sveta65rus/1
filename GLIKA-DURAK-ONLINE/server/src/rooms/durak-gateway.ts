@@ -9,6 +9,7 @@ import {
   type VpnEntitlement,
 } from "./access.js";
 import type { DurakRoomCoordinator } from "./durak-room-coordinator.js";
+import { authenticateGuestRequest, issueGuestSession } from "./guest-session.js";
 
 export interface AuthenticatedDurakPrincipal {
   /** Stable subject from a verified server-side session or access token. */
@@ -28,6 +29,9 @@ export interface DurakGatewayOptions {
   readonly maxMessagesPerWindow?: number;
   readonly messageWindowMs?: number;
   readonly createCommandId?: () => string;
+  /** Enables public guest sessions. Keep the secret only in the server environment. */
+  readonly guestSessionSecret?: string;
+  readonly guestSessionTtlMs?: number;
 }
 
 interface SocketSession {
@@ -138,9 +142,44 @@ export function createDurakGateway(options: DurakGatewayOptions): {
   const sessions = new WeakMap<WebSocket, SocketSession>();
   const roomSockets = new Map<string, Set<WebSocket>>();
 
+  const guestIssueWindows = new Map<string, { startedAt: number; count: number }>();
   const server = createServer((request, response) => {
     if (request.method === "GET" && request.url === "/health") {
       writeHttp(response, 200, { status: "ok", service: "glika-durak" });
+      return;
+    }
+    if (request.method === "POST" && request.url === "/auth/guest" && options.guestSessionSecret) {
+      request.resume();
+      const origin = request.headers.origin;
+      if (!origin || !options.allowedOrigins.includes(origin)) {
+        writeHttp(response, 403, { error: "ORIGIN_NOT_ALLOWED" });
+        return;
+      }
+      const address = request.socket.remoteAddress ?? "unknown";
+      const currentTime = now();
+      let window = guestIssueWindows.get(address);
+      if (!window || currentTime - window.startedAt >= 60_000) {
+        window = { startedAt: currentTime, count: 0 };
+        guestIssueWindows.set(address, window);
+      }
+      window.count += 1;
+      if (window.count > 10 || guestIssueWindows.size > 4096) {
+        writeHttp(response, 429, { error: "RATE_LIMITED" });
+        return;
+      }
+      try {
+        const session = issueGuestSession(options.guestSessionSecret, {
+          now: currentTime,
+          ...(options.guestSessionTtlMs ? { ttlMs: options.guestSessionTtlMs } : {}),
+        });
+        writeHttp(response, 201, {
+          token: session.token,
+          userId: session.userId,
+          expiresAt: session.expiresAt,
+        });
+      } catch {
+        writeHttp(response, 503, { error: "GUEST_AUTH_UNAVAILABLE" });
+      }
       return;
     }
     writeHttp(response, 404, { error: "NOT_FOUND" });
@@ -273,7 +312,11 @@ export function createDurakGateway(options: DurakGatewayOptions): {
       socket.destroy();
       return;
     }
-    void options.authenticate(request).then((principal) => {
+    const principalPromise = options.guestSessionSecret
+      ? Promise.resolve(authenticateGuestRequest(request, options.guestSessionSecret, now()))
+          .then((guest) => guest ?? options.authenticate(request))
+      : options.authenticate(request);
+    void principalPromise.then((principal) => {
       if (!principal?.userId || principal.userId.length > 128) {
         socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
         socket.destroy();
