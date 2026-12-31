@@ -25,7 +25,7 @@ const privateView = (userId: string): PlayerView => ({
   loserId: null,
 });
 
-const policy: RoomAccessPolicy = { visibility: "public", mode: "throw-in", capacity: 2 };
+const policy: RoomAccessPolicy = { mode: "throw-in", capacity: 2 };
 
 function makeCoordinator() {
   const calls: Array<{ method: string; args: unknown[] }> = [];
@@ -60,9 +60,9 @@ function makeCoordinator() {
 }
 
 async function startGateway(guestSessionSecret?: string, lobbyStore?: {
-  createRoom: (input: { ownerUserId: string; visibility: "public" | "invite"; capacity: number }) => Promise<unknown>;
+  createRoom: (input: { ownerUserId: string; capacity: number }) => Promise<unknown>;
   listPublicRooms: () => Promise<readonly unknown[]>;
-  joinByCode: (userId: string, code: string) => Promise<unknown | null>;
+  joinRoom: (userId: string, code: string) => Promise<unknown | null>;
 }) {
   const { coordinator, calls } = makeCoordinator();
   const gateway = createDurakGateway({
@@ -172,7 +172,7 @@ describe("Durak WebSocket gateway", () => {
     const lobbyStore = {
       createRoom: vi.fn(async () => null),
       listPublicRooms: vi.fn(async () => []),
-      joinByCode: vi.fn(async () => null),
+      joinRoom: vi.fn(async () => null),
     };
     const entry = await startGateway("test-guest-secret-that-is-long-enough-32", lobbyStore);
     gateways.push(entry);
@@ -255,24 +255,24 @@ describe("Durak WebSocket gateway", () => {
   it("serves authenticated lobby create/list/join endpoints without trusting client user IDs", async () => {
     const calls: unknown[] = [];
     const lobbyStore = {
-      createRoom: vi.fn(async (input: { ownerUserId: string; visibility: "public" | "invite"; capacity: number }) => {
+      createRoom: vi.fn(async (input: { ownerUserId: string; capacity: number }) => {
         calls.push(input);
         return {
-          roomId: "room-created", joinCode: "ABC234", ownerUserId: input.ownerUserId,
-          visibility: input.visibility, capacity: input.capacity, playerCount: 1,
+          roomId: "room-created", ownerUserId: input.ownerUserId,
+          capacity: input.capacity, playerCount: 1,
           status: "waiting", createdAt: 1, expiresAt: 999_999,
         };
       }),
       listPublicRooms: vi.fn(async () => [{
-        roomId: "room-listed", joinCode: "DEF567", ownerUserId: "hidden-owner",
-        visibility: "public", capacity: 4, playerCount: 1, status: "waiting",
+        roomId: "room-listed", ownerUserId: "hidden-owner",
+        capacity: 4, playerCount: 1, status: "waiting",
         createdAt: 1, expiresAt: 999_999,
       }]),
-      joinByCode: vi.fn(async (userId: string, code: string) => {
+      joinRoom: vi.fn(async (userId: string, code: string) => {
         calls.push({ userId, code });
         return {
-          roomId: "room-listed", joinCode: code, ownerUserId: "hidden-owner",
-          visibility: "public", capacity: 4, playerCount: 2, status: "waiting",
+          roomId: "room-listed", ownerUserId: "hidden-owner",
+          capacity: 4, playerCount: 2, status: "waiting",
           createdAt: 1, expiresAt: 999_999,
         };
       }),
@@ -286,10 +286,10 @@ describe("Durak WebSocket gateway", () => {
 
     const created = await fetch(`${base}/lobby/rooms`, {
       method: "POST", headers,
-      body: JSON.stringify({ visibility: "public", capacity: 4, ownerUserId: "spoofed-user" }),
+      body: JSON.stringify({ capacity: 4, ownerUserId: "spoofed-user" }),
     });
     expect(created.status).toBe(201);
-    expect(calls[0]).toEqual({ ownerUserId: "user-1", visibility: "public", capacity: 4 });
+    expect(calls[0]).toEqual({ ownerUserId: "user-1", capacity: 4 });
     expect(await created.json()).toMatchObject({ room: { roomId: "room-created" } });
 
     const listed = await fetch(`${base}/lobby/rooms`, { headers: { origin: headers.origin } });
@@ -298,14 +298,14 @@ describe("Durak WebSocket gateway", () => {
     expect(listBody.rooms[0]).not.toHaveProperty("ownerUserId");
 
     const joined = await fetch(`${base}/lobby/join`, {
-      method: "POST", headers, body: JSON.stringify({ joinCode: "DEF567" }),
+      method: "POST", headers, body: JSON.stringify({ roomId: "room-listed" }),
     });
     expect(joined.status).toBe(200);
     expect(calls[1]).toEqual({ userId: "user-1", code: "DEF567" });
 
     const unauthorized = await fetch(`${base}/lobby/rooms`, {
       method: "POST", headers: { origin: headers.origin, "content-type": "application/json" },
-      body: JSON.stringify({ visibility: "public", capacity: 2 }),
+      body: JSON.stringify({ capacity: 2 }),
     });
     expect(unauthorized.status).toBe(401);
   });
@@ -315,13 +315,13 @@ describe("Durak WebSocket gateway", () => {
     const lobbyStore = {
       createRoom: vi.fn(async () => null),
       listPublicRooms: vi.fn(async () => [{
-        roomId: "quick-room", joinCode: "QCK234", ownerUserId: "table-owner",
-        visibility: "public" as const, capacity: 4, playerCount: 1,
+        roomId: "quick-room", ownerUserId: "table-owner",
+        capacity: 4, playerCount: 1,
         status: "waiting" as const, createdAt: 1, expiresAt: 999_999,
       }]),
-      joinByCode: vi.fn(async (userId: string, code: string) => ({
-        roomId: "quick-room", joinCode: code, ownerUserId: "table-owner",
-        visibility: "public" as const, capacity: 4, playerCount: 2,
+      joinRoom: vi.fn(async (userId: string, code: string) => ({
+        roomId: "quick-room", ownerUserId: "table-owner",
+        capacity: 4, playerCount: 2,
         status: "waiting" as const, createdAt: 1, expiresAt: 999_999,
       })),
       claimStart: vi.fn(async () => null),
@@ -341,16 +341,16 @@ describe("Durak WebSocket gateway", () => {
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ room: { roomId: "quick-room", playerCount: 2 } });
-    expect(lobbyStore.joinByCode).toHaveBeenCalledWith("user-1", "QCK234");
+    expect(lobbyStore.joinRoom).toHaveBeenCalledWith("user-1", "quick-room");
   });
 
   it("starts a full public table and permits only its seated player to join the WebSocket game", async () => {
     const lobbyStore = {
       createRoom: vi.fn(async () => null),
       listPublicRooms: vi.fn(async () => []),
-      joinByCode: vi.fn(async (userId: string, code: string) => ({
-        roomId: "full-room", joinCode: code, ownerUserId: "owner",
-        visibility: "public" as const, capacity: 2, playerCount: 2,
+      joinRoom: vi.fn(async (userId: string, code: string) => ({
+        roomId: "full-room", ownerUserId: "owner",
+        capacity: 2, playerCount: 2,
         status: "waiting" as const, createdAt: 1, expiresAt: 999_999,
       })),
       claimStart: vi.fn(async (roomId: string) => roomId === "full-room" ? ["user-1", "other"] : null),
@@ -367,7 +367,7 @@ describe("Durak WebSocket gateway", () => {
     const base = `http://127.0.0.1:${address.port}`;
     const headers = { origin: "https://game.glika.example", authorization: "Bearer valid", "content-type": "application/json" };
     const joined = await fetch(`${base}/lobby/join`, {
-      method: "POST", headers, body: JSON.stringify({ joinCode: "ABC234" }),
+      method: "POST", headers, body: JSON.stringify({ roomId: "full-room" }),
     });
     expect(joined.status).toBe(200);
     expect(await joined.json()).toMatchObject({ room: { roomId: "full-room", status: "active" } });
