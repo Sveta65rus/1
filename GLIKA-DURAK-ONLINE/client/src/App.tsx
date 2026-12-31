@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createGuestSession, createLobbyRoom, enterLobbyRoom, joinLobbyRoom, leaveLobbyRoom, quickJoinLobbyRoom, listLobbyRooms, setPlayerName, startLobbyRoom, saveProfile, deleteProfile, DurakConnection, type DurakPlayerView, type GuestSession, type LobbyRoom, type SeatState, type Profile } from "./durak-client";
 import { Table, type Action } from "./Table";
 import { Brand, Card, Lock, MatrixRain, Rules } from "./ui";
+import { Coins, type Smiley } from "./smileys";
 
 const VPN_URL = "https://glika.ru/vpn/";
 
@@ -16,6 +17,8 @@ const ERRORS: Record<string, string> = {
   ROOM_CLOSED: "Стол закрыт.",
   NOT_ENOUGH_PLAYERS: "Нужно хотя бы два игрока.",
   WRONG_CODE: "Неверный пароль.",
+  CHAT_TOO_FAST: "Не так быстро: смайлик раз в 3 секунды.",
+  NOT_ENOUGH_BUTTERFLIES: "Не хватает бабочек: смайлик стоит 10.",
   TOO_MANY_CODES: "Слишком много попыток. Подождите 10 минут.",
   INVALID_CODE: "Пароль — ровно 4 цифры.",
   AUTH_REQUIRED: "Гостевой вход истёк — обновите страницу.",
@@ -99,6 +102,18 @@ export default function App() {
   };
 
   const [profile, setProfile] = useState<Profile | null>(null);
+  /** Смайлики над игроками; каждый гаснет через 4 секунды. */
+  const [bubbles, setBubbles] = useState<Record<string, Smiley & { id: number }>>({});
+  const bubbleId = useRef(0);
+  const showBubble = (from: string, smiley: Smiley) => {
+    const id = ++bubbleId.current;
+    setBubbles((current) => ({ ...current, [from]: { ...smiley, id } }));
+    window.setTimeout(() => setBubbles((current) => {
+      if (current[from]?.id !== id) return current;
+      const { [from]: _gone, ...rest } = current;
+      return rest;
+    }), 4000);
+  };
   const [account, setAccount] = useState<"show" | "enter" | "delete" | null>(null);
   const [typedKey, setTypedKey] = useState("");
   const [accountNote, setAccountNote] = useState("");
@@ -202,6 +217,11 @@ export default function App() {
         setDemo(false);
         setScreen("table");
         setMessage(incoming.type === "room.conflict" ? "Стол изменился — повторите ход." : "");
+      } else if (incoming.type === "chat") {
+        showBubble(incoming.from, { kind: incoming.kind, value: incoming.value });
+      } else if (incoming.type === "wallet") {
+        setMessage("");
+        setProfile((current) => current && { ...current, butterflies: incoming.butterflies });
       } else if (incoming.type === "error") {
         if (incoming.code === "ROOM_NOT_FOUND") closeRoom("Стол закрыт.");
         else setMessage(ERRORS[incoming.code] ?? "Ошибка сервера: " + incoming.code);
@@ -355,7 +375,9 @@ export default function App() {
         notice={message} deadline={demo ? null : deadline}
         onAction={(action: Action) => { setMessage(""); connectionRef.current?.action(action); }}
         onExit={exitTable} onLeave={quitGame} onReconnect={() => connect(roomId)}
-        canAgain={(seat?.playerCount ?? 0) >= 2} onAgain={startNow} />
+        canAgain={(seat?.playerCount ?? 0) >= 2} onAgain={startNow}
+        bubbles={demo ? {} : bubbles} butterflies={profile?.butterflies ?? null}
+        onSmiley={(smiley) => { setMessage(""); connectionRef.current?.chat(smiley.kind, smiley.value); }} />
     </>;
   }
 
@@ -430,7 +452,7 @@ export default function App() {
               autoComplete="nickname" onChange={(event) => rename(event.target.value)}
               onBlur={() => { void syncProfile(); }} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
             <div className="profile">
-              {profile && <small>Партий: <strong>{profile.games}</strong> · остались в дураках: <strong>{profile.losses}</strong></small>}
+              {profile && <small><Coins count={profile.butterflies} /> · партий: <strong>{profile.games}</strong> · остались в дураках: <strong>{profile.losses}</strong></small>}
               <div>
                 {profile && load("durak.key") && <button type="button" className="link" onClick={() => openAccount("show")}>Код переноса</button>}
                 <button type="button" className="link" disabled={!guest} onClick={() => openAccount("enter")}>У меня есть код</button>
@@ -483,7 +505,7 @@ export default function App() {
         </>}
         {account === "delete" && <>
           <h2>Удалить профиль?</h2>
-          <p className="notice">Имя и счёт исчезнут навсегда, код переноса перестанет работать.</p>
+          <p className="notice">Имя, счёт и бабочки исчезнут навсегда, код переноса перестанет работать. Начнёте заново.</p>
           <button type="button" className="btn wide danger" onClick={() => { void removeProfile(); }}>Удалить</button>
         </>}
         {accountNote && <p className="notice" role="status">{accountNote}</p>}

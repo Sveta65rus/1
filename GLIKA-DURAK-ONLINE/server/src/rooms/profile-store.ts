@@ -5,7 +5,7 @@ import type { PgPool } from "./postgres-durak-store.js";
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const KEY_LENGTH = 20;
 
-export interface Profile { readonly name: string; readonly games: number; readonly losses: number; }
+export interface Profile { readonly name: string; readonly games: number; readonly losses: number; readonly butterflies: number; }
 
 export function createProfileKey(): string {
   return [...randomBytes(KEY_LENGTH)].map((byte) => ALPHABET[byte % 32]).join("").match(/.{4}/g)!.join("-");
@@ -30,22 +30,32 @@ export class PostgresProfileStore {
 
   async get(userId: string): Promise<Profile | null> {
     const result = await this.pool.query<Profile>(
-      "SELECT name, games, losses FROM durak_profiles WHERE user_id = $1", [userId]);
+      "SELECT name, games, losses, butterflies FROM durak_profiles WHERE user_id = $1", [userId]);
     return result.rows[0] ?? null;
   }
 
-  /** Renames an existing profile, or creates one and returns its key, once. */
+  /** Creates the profile on the first visit (returning its key, once); a non-empty name renames it. */
   async save(userId: string, name: string): Promise<Profile & { readonly key?: string }> {
     const key = createProfileKey();
     const created = await this.pool.query<Profile>(
       `INSERT INTO durak_profiles (user_id, key_hash, name) VALUES ($1, $2, $3)
-       ON CONFLICT (user_id) DO NOTHING RETURNING name, games, losses`,
+       ON CONFLICT (user_id) DO NOTHING RETURNING name, games, losses, butterflies`,
       [userId, hashProfileKey(key), name]);
     if (created.rows[0]) return { ...created.rows[0], key };
     const renamed = await this.pool.query<Profile>(
-      "UPDATE durak_profiles SET name = $2, updated_at = NOW() WHERE user_id = $1 RETURNING name, games, losses",
+      `UPDATE durak_profiles SET name = COALESCE(NULLIF($2, ''), name), updated_at = NOW()
+       WHERE user_id = $1 RETURNING name, games, losses, butterflies`,
       [userId, name]);
     return renamed.rows[0]!;
+  }
+
+  /** Takes the price if the player has it; returns what is left, or null if not. */
+  async spend(userId: string, price: number): Promise<number | null> {
+    const result = await this.pool.query<{ butterflies: number }>(
+      `UPDATE durak_profiles SET butterflies = butterflies - $2
+       WHERE user_id = $1 AND butterflies >= $2 RETURNING butterflies`,
+      [userId, price]);
+    return result.rows[0]?.butterflies ?? null;
   }
 
   async remove(userId: string): Promise<void> {

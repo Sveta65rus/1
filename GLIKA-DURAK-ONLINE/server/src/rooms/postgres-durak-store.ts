@@ -89,19 +89,25 @@ function mapDeadline(row: DeadlineRow): TurnDeadline {
   };
 }
 
+const WIN_REWARD = 20;
+const LOSS_REWARD = 10;
+
 /**
- * Who has just finished playing and whether they lost: leavers at once (quitting
- * with cards in hand is a loss), everyone else when the game ends.
+ * Who has just finished playing, whether they lost and how many butterflies they
+ * earn. Quitting with cards in hand is a loss and earns nothing; a draw earns nothing.
  */
-function scoreChanges(before: GameState, after: GameState): [string, number][] {
+function scoreChanges(before: GameState, after: GameState): [string, number, number][] {
   if (before.phase === "finished") return [];
   const staying = new Set(after.players.map((player) => player.id));
   const deckEmpty = before.drawPile.length === 0 && !before.trumpCardAvailable;
-  const changes: [string, number][] = before.players
+  const changes: [string, number, number][] = before.players
     .filter((player) => !staying.has(player.id))
-    .map((player) => [player.id, deckEmpty && player.hand.length === 0 ? 0 : 1]);
+    .map((player) => deckEmpty && player.hand.length === 0 ? [player.id, 0, WIN_REWARD] : [player.id, 1, 0]);
   if (after.phase === "finished") {
-    for (const player of after.players) changes.push([player.id, player.id === after.loserId ? 1 : 0]);
+    for (const player of after.players) {
+      const lost = player.id === after.loserId;
+      changes.push([player.id, lost ? 1 : 0, lost ? LOSS_REWARD : after.loserId === null ? 0 : WIN_REWARD]);
+    }
   }
   // one lock order for all rooms
   return changes.sort(([a], [b]) => a.localeCompare(b));
@@ -211,10 +217,10 @@ export class PostgresDurakStore implements TurnDeadlineRepository {
         [input.roomId, input.commandId, version, JSON.stringify(input.events)],
       );
 
-      for (const [userId, lost] of scoreChanges(lockedRoom.state, input.nextState)) {
+      for (const [userId, lost, reward] of scoreChanges(lockedRoom.state, input.nextState)) {
         await client.query(
-          "UPDATE durak_profiles SET games = games + 1, losses = losses + $2 WHERE user_id = $1",
-          [userId, lost],
+          "UPDATE durak_profiles SET games = games + 1, losses = losses + $2, butterflies = butterflies + $3 WHERE user_id = $1",
+          [userId, lost, reward],
         );
       }
 

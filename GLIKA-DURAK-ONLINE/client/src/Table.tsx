@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { DurakCard, DurakConnection, DurakPlayerView } from "./durak-client";
 import { Brand, Card, CardBack, SUIT_NAME, SUIT_SIGN, cardName } from "./ui";
+import { Coins, EMOJI, SMILEY_PRICE, STICKERS, SmileyFace, type Smiley } from "./smileys";
 
 export type Action = Parameters<DurakConnection["action"]>[0];
 
@@ -25,7 +26,7 @@ function useSecondsLeft(deadlineAt: number | null) {
   return deadlineAt === null ? null : Math.max(0, Math.ceil((deadlineAt - now) / 1000));
 }
 
-export function Table({ view, online, demo, notice, deadline, onAction, onExit, onLeave, onReconnect, onAgain, canAgain }: {
+export function Table({ view, online, demo, notice, deadline, onAction, onExit, onLeave, onReconnect, onAgain, canAgain, bubbles, butterflies, onSmiley }: {
   view: DurakPlayerView;
   online: boolean;
   demo: boolean;
@@ -37,9 +38,18 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
   onReconnect: () => void;
   onAgain: () => void;
   canAgain: boolean;
+  bubbles: Record<string, Smiley & { id: number }>;
+  butterflies: number | null;
+  onSmiley: (smiley: Smiley) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [muted, setMuted] = useState(() => { try { return localStorage.getItem("durak.muted") === "1"; } catch { return false; } });
+  const mute = () => {
+    try { localStorage.setItem("durak.muted", muted ? "" : "1"); } catch { /* не запомним — не беда */ }
+    setMuted(!muted);
+  };
   const me = view.you.id;
   const seat = view.players.findIndex((player) => player.id === me);
   // соперники по кругу, начиная со следующего за мной
@@ -58,6 +68,14 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
   };
   // в середине фразы «Игрок 2» пишем со строчной, а имя оставляем как есть
   const inSentence = (id: string) => view.players.find((player) => player.id === id)?.name ?? nameOf(id).toLowerCase();
+  // свои смайлики видны всегда, чужие можно выключить
+  const bubbleOf = (id: string) => {
+    const bubble = muted && id !== me ? undefined : bubbles[id];
+    return bubble ? <span key={bubble.id} className="bubble" role="status"><SmileyFace smiley={bubble} /></span> : null;
+  };
+  const pick = (smiley: Smiley) => { setPicking(false); onSmiley(smiley); };
+  const smileyButton = !demo && <button type="button" className="btn small smile" disabled={!online}
+    aria-label="Смайлики" aria-expanded={picking} onClick={() => setPicking(!picking)}>😀</button>;
 
   const send = (action: Action) => { setSelected(null); onAction(action); };
   const myMove = !demo && online && (
@@ -138,6 +156,7 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
         className={`seat ${player.id === view.attackerId ? "attacks" : ""} ${player.id === view.defenderId ? "defends" : ""} ${player.connected ? "" : "away"}`}>
         <div className="backs">{Array.from({ length: Math.min(player.handCount, 6) }, (_, index) => <CardBack key={index} />)}</div>
         <b><span className="seat-name">{nameOf(player.id)}</span> · {player.handCount}</b>
+        {bubbleOf(player.id)}
         <small>{!player.connected ? "отключился" : player.id === view.attackerId ? "ходит" : player.id === view.defenderId ? "отбивается" : "ждёт"}</small>
       </div>)}
 
@@ -169,6 +188,8 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
     </div>
 
     <section className="turn">
+      {bubbleOf(me)}
+      {smileyButton}
       <div>
         <strong>{status}</strong>
         <small>{notice}</small>
@@ -211,7 +232,25 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
         {!demo && <button type="button" className="btn primary" disabled={!canAgain} onClick={onAgain}>Войти в игру</button>}
         {!demo && !canAgain && <small>Ждём второго игрока за столом</small>}
         {notice && <small>{notice}</small>}
+        <div className="result-chat">
+          {view.players.filter((player) => bubbleOf(player.id)).map((player) =>
+            <div key={player.id}>{bubbleOf(player.id)}<small>{player.id === me ? "Вы" : nameOf(player.id)}</small></div>)}
+        </div>
+        {smileyButton}
         <button type="button" className="btn" onClick={onExit}>В лобби</button>
+      </div>
+    </div>}
+    {picking && <div className="overlay sheet" onClick={() => setPicking(false)}>
+      <div className="dialog picker" role="dialog" aria-modal="true" aria-label="Смайлики" onClick={(event) => event.stopPropagation()}>
+        <p>Смайлик стоит <Coins count={SMILEY_PRICE} />{butterflies !== null && <> · у вас <Coins count={butterflies} /></>}</p>
+        <div className="stickers">{Object.entries(STICKERS).map(([value, label]) =>
+          <button type="button" key={value} disabled={butterflies !== null && butterflies < SMILEY_PRICE}
+            onClick={() => pick({ kind: "sticker", value })}><img src={`/stickers/${value}.svg`} alt="" /><small>{label}</small></button>)}</div>
+        <div className="emojis">{EMOJI.map((value) =>
+          <button type="button" key={value} disabled={butterflies !== null && butterflies < SMILEY_PRICE}
+            onClick={() => pick({ kind: "emoji", value })}>{value}</button>)}</div>
+        <button type="button" className="link" onClick={mute}>{muted ? "Показывать чужие смайлики" : "Не показывать чужие смайлики"}</button>
+        <button type="button" className="link" onClick={() => setPicking(false)}>Закрыть</button>
       </div>
     </div>}
   </main>;

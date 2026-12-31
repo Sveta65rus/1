@@ -4,7 +4,7 @@ export const setPlayerName = (name: string) => { playerName = name.trim(); };
 
 export interface GuestSession { token: string; userId: string; expiresAt: number; }
 export interface LobbyRoom { private?: boolean; ownerName?: string; roomId: string; capacity: number; playerCount: number; status: string; createdAt: number; expiresAt: number; }
-export interface Profile { name: string; games: number; losses: number; key?: string; }
+export interface Profile { name: string; games: number; losses: number; butterflies: number; key?: string; }
 export async function saveProfile(apiUrl: string, token: string, name: string): Promise<Profile | null> {
   const body = await lobbyRequest<{ profile: Profile | null }>(apiUrl, token, "/lobby/profile", { method: "POST", body: JSON.stringify({ name }) });
   return body.profile;
@@ -103,7 +103,9 @@ export interface DurakServerError {
   type: "error";
   code: string;
 }
-export type DurakMessage = DurakRoomStateMessage | DurakServerError | { type: "pong"; at: number };
+export type DurakMessage = DurakRoomStateMessage | DurakServerError | { type: "pong"; at: number }
+  | { type: "chat"; from: string; kind: "sticker" | "emoji"; value: string }
+  | { type: "wallet"; butterflies: number };
 
 export class DurakConnection {
   private socket: WebSocket | null = null;
@@ -166,6 +168,10 @@ export class DurakConnection {
       expectedVersion: this.version,
       action,
     }));
+  }
+
+  chat(kind: "sticker" | "emoji", value: string): void {
+    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ type: "chat", roomId: this.roomId, kind, value }));
   }
 
   disconnect(): void {

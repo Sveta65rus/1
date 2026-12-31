@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { cleanName, PlayerNames } from "./player-names.js";
+import { CHAT_PAUSE_MS, SMILEY_PRICE, cleanChat, type ChatKind } from "./chat.js";
 import { hashProfileKey, type PostgresProfileStore } from "./profile-store.js";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
@@ -25,7 +26,7 @@ export interface AuthenticatedDurakPrincipal {
 
 export interface DurakGatewayOptions {
   /** Remembered names and scores; without it everyone is an anonymous guest. */
-  readonly profileStore?: Pick<PostgresProfileStore, "findUserId" | "get" | "save" | "remove">;
+  readonly profileStore?: Pick<PostgresProfileStore, "findUserId" | "get" | "save" | "remove" | "spend">;
   readonly coordinator: DurakRoomCoordinator;
   readonly authenticate: (request: IncomingMessage) => Promise<AuthenticatedDurakPrincipal | null>;
   readonly getRoomPolicy: (roomId: string) => Promise<RoomAccessPolicy | null>;
@@ -50,11 +51,13 @@ interface SocketSession {
   readonly rooms: Set<string>;
   windowStartedAt: number;
   messagesInWindow: number;
+  lastChatAt?: number;
 }
 
 type ClientMessage =
   | { readonly type: "join"; readonly roomId: string; readonly name?: string; readonly numericCode?: string }
   | { readonly type: "action"; readonly roomId: string; readonly commandId: string; readonly expectedVersion: number; readonly action: GameAction }
+  | { readonly type: "chat"; readonly roomId: string; readonly kind: ChatKind; readonly value: string }
   | { readonly type: "ping" };
 
 function send(socket: WebSocket, payload: unknown): void {
@@ -76,6 +79,11 @@ function parseClientMessage(raw: string): ClientMessage | null {
       ...(typeof message.name === "string" ? { name: message.name } : {}),
       ...(typeof message.numericCode === "string" ? { numericCode: message.numericCode } : {}),
     };
+  }
+  if (message.type === "chat") {
+    if (typeof message.roomId !== "string" || message.roomId.length < 1 || message.roomId.length > 80) return null;
+    const chat = cleanChat(message.kind, message.value);
+    return chat ? { type: "chat", roomId: message.roomId, ...chat } : null;
   }
   if (message.type === "action") {
     if (
@@ -306,7 +314,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         const body = await readJsonBody(request);
         const name = cleanName(body?.name);
         if (name) names.set(principal.userId, name);
-        respond( 200, { profile: name ? await profiles.save(principal.userId, name) : await profiles.get(principal.userId) });
+        respond( 200, { profile: await profiles.save(principal.userId, name) });
         return;
       }
 
@@ -743,6 +751,28 @@ export function createDurakGateway(options: DurakGatewayOptions): {
     });
   });
 
+  /** Smileys between the players of one table; nothing is stored. */
+  const handleChat = async (
+    socket: WebSocket,
+    session: SocketSession,
+    message: Extract<ClientMessage, { type: "chat" }>,
+  ): Promise<void> => {
+    const refuse = (code: string) => send(socket, { type: "error", code });
+    if (!session.rooms.has(message.roomId)) return refuse("ROOM_MEMBERSHIP_REQUIRED");
+    const time = now();
+    if (session.lastChatAt !== undefined && time - session.lastChatAt < CHAT_PAUSE_MS) return refuse("CHAT_TOO_FAST");
+    session.lastChatAt = time;
+    const userId = session.principal.userId;
+    if (options.profileStore) {
+      const left = await options.profileStore.spend(userId, SMILEY_PRICE);
+      if (left === null) return refuse("NOT_ENOUGH_BUTTERFLIES");
+      send(socket, { type: "wallet", butterflies: left });
+    }
+    for (const other of roomSockets.get(message.roomId) ?? []) {
+      send(other, { type: "chat", roomId: message.roomId, from: userId, kind: message.kind, value: message.value });
+    }
+  };
+
   webSockets.on("connection", (socket: WebSocket, _request: IncomingMessage) => {
     const session = sessions.get(socket);
     if (!session) {
@@ -777,7 +807,9 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         send(socket, { type: "pong", at: currentTime });
         return;
       }
-      const task = message.type === "join"
+      const task = message.type === "chat"
+        ? handleChat(socket, session, message)
+        : message.type === "join"
         ? handleJoin(socket, session, message)
         : handleAction(socket, session, message);
       void task.catch(() => send(socket, { type: "error", code: "REQUEST_FAILED" }));

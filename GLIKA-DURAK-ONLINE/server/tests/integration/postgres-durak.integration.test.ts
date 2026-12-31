@@ -510,9 +510,8 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
       };
       const a = (await post("/auth/guest", {})).body;
       const b = (await post("/auth/guest", {})).body;
-      expect((await post("/lobby/profile", {}, a.token)).body.profile).toBeNull();
       const saved = (await post("/lobby/profile", { name: "  Анна  " }, a.token)).body.profile;
-      expect(saved).toMatchObject({ name: "Анна", games: 0, losses: 0 });
+      expect(saved).toMatchObject({ name: "Анна", games: 0, losses: 0, butterflies: 200 });
       expect(saved.key).toMatch(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){4}$/);
       expect((await post("/lobby/profile", { name: "Аня" }, a.token)).body.profile).not.toHaveProperty("key");
       await post("/lobby/profile", { name: "Борис" }, b.token);
@@ -533,8 +532,8 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
       for (const commandId of ["end", "end"]) {
         await store.commitTransition({ roomId: first, commandId, expectedVersion: 0, nextState: finished, events: [] });
       }
-      expect(await score(a.token)).toMatchObject({ games: 1, losses: 1 });
-      expect(await score(b.token)).toMatchObject({ games: 1, losses: 0 });
+      expect(await score(a.token)).toMatchObject({ games: 1, losses: 1, butterflies: 210 });
+      expect(await score(b.token)).toMatchObject({ games: 1, losses: 0, butterflies: 220 });
 
       // B walks out with cards in hand: that is B's loss
       const second = roomId();
@@ -542,13 +541,84 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
       await store.createRoom(second, state);
       const coordinator = new DurakRoomCoordinator(store, { turnTimeoutMs: 60_000 });
       await coordinator.removePlayer(second, b.userId, "walk-out");
-      expect(await score(b.token)).toMatchObject({ games: 2, losses: 1 });
-      expect(await score(a.token)).toMatchObject({ games: 2, losses: 1 });
+      expect(await score(b.token)).toMatchObject({ games: 2, losses: 1, butterflies: 220 });
+      expect(await score(a.token)).toMatchObject({ games: 2, losses: 1, butterflies: 230 });
 
       await post("/lobby/profile/delete", {}, a.token);
-      expect(await score(a.token)).toBeNull();
+      // deleting starts over: the next visit is a new, empty profile
+      expect(await score(a.token)).toMatchObject({ games: 0, butterflies: 200 });
       expect((await post("/auth/guest", { profileKey: saved.key })).status).toBe(404);
     } finally {
+      await runtime.close();
+    }
+  });
+
+  it("charges for smileys, refuses anything else and slows chatter", async () => {
+    const origin = "https://game.glika.example";
+    let clock = Date.now();
+    const runtime = await createDurakRuntime({
+      databaseUrl: connectionString!,
+      turnTimeoutMs: 60_000,
+      gateway: {
+        authenticate: async () => null, getRoomPolicy: async () => null, verifyPassword: () => false,
+        allowedOrigins: [origin], guestSessionSecret: "chat-test-".repeat(4), now: () => clock,
+      },
+    });
+    const sockets: WebSocket[] = [];
+    try {
+      runtime.server.listen(0, "127.0.0.1");
+      await once(runtime.server, "listening");
+      const address = runtime.server.address();
+      if (!address || typeof address === "string") throw new Error("Missing runtime test address");
+      const post = async (path: string, body: unknown, token?: string) => (await fetch(`http://127.0.0.1:${address.port}${path}`, {
+        method: "POST", body: JSON.stringify(body),
+        headers: { origin, "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      })).json() as Promise<any>;
+      {
+        const guests = [await post("/auth/guest", {}), await post("/auth/guest", {})];
+        for (const guest of guests) await post("/lobby/profile", {}, guest.token);
+        const roomId = (await post("/lobby/rooms", { capacity: 2 }, guests[0].token)).room.roomId;
+        lobbyRoomIds.push(roomId);
+        roomIds.push(roomId);
+        await post("/lobby/join", { roomId }, guests[1].token);
+        const inbox: any[][] = [[], []];
+        const seated = guests.map((guest, index) => {
+          const socket = new WebSocket(`ws://127.0.0.1:${address.port}/ws?token=${guest.token}`, { origin });
+          sockets.push(socket);
+          socket.on("message", (data) => inbox[index]!.push(JSON.parse(String(data))));
+          socket.on("open", () => socket.send(JSON.stringify({ type: "join", roomId })));
+          return socket;
+        });
+        const next = async (index: number, type: string) => {
+          for (let i = 0; i < 200; i += 1) {
+            const found = inbox[index]!.findIndex((message) => message.type === type);
+            if (found >= 0) return inbox[index]!.splice(found, 1)[0];
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
+          throw new Error(`no ${type}`);
+        };
+        for (const index of [0, 1]) await next(index, "room.joined");
+        const say = (kind: string, value: string) => { clock += 4_000; seated[0]!.send(JSON.stringify({ type: "chat", roomId, kind, value })); };
+
+        say("sticker", "turtle");
+        expect(await next(1, "chat")).toMatchObject({ from: guests[0].userId, kind: "sticker", value: "turtle" });
+        expect(await next(0, "wallet")).toMatchObject({ butterflies: 190 });
+        for (const [kind, value] of [["text", "привет"], ["phrase", "Удачи!"], ["emoji", "текст"]] as const) {
+          say(kind, value);
+          expect(await next(0, "error")).toMatchObject({ code: "INVALID_MESSAGE" });
+        }
+
+        clock += 4_000;
+        seated[0]!.send(JSON.stringify({ type: "chat", roomId, kind: "emoji", value: "👍" }));
+        seated[0]!.send(JSON.stringify({ type: "chat", roomId, kind: "emoji", value: "👍" }));
+        expect(await next(0, "error")).toMatchObject({ code: "CHAT_TOO_FAST" });
+
+        await pool.query("UPDATE durak_profiles SET butterflies = 5 WHERE user_id = $1", [guests[0].userId]);
+        say("emoji", "🔥");
+        expect(await next(0, "error")).toMatchObject({ code: "NOT_ENOUGH_BUTTERFLIES" });
+      }
+    } finally {
+      for (const socket of sockets) socket.close();
       await runtime.close();
     }
   });

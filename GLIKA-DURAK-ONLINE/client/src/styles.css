@@ -153,3 +153,23 @@ footer{display:flex;justify-content:space-between;align-items:center;min-height:
 }
 @media(max-width:400px){.brand{font-size:15px}.brand img{width:32px}.chip{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.coins{display:inline-flex;align-items:center;gap:4px;font-weight:700;color:var(--neon);vertical-align:middle}
+.coins img{width:18px;height:18px;filter:drop-shadow(0 0 4px rgba(0,255,102,.8))}
+.seat{position:relative}
+.bubble{display:flex;align-items:center;justify-content:center;width:72px;height:72px;border:1px solid var(--neon);border-radius:18px;background:#04120a;box-shadow:0 0 18px rgba(0,255,102,.55);animation:pop .25s ease-out;pointer-events:none}
+.bubble img{width:66px;height:66px}
+.bubble .emoji{font-size:40px;line-height:1}
+@keyframes pop{from{opacity:0;scale:.4}}
+.seat .bubble{position:absolute;left:50%;top:50%;translate:-50% -50%;z-index:5}
+.turn{position:relative}
+.turn .bubble{position:absolute;left:0;bottom:100%;z-index:5}
+.smile{font-size:22px;min-width:48px;min-height:44px}
+.result-chat{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;min-height:92px}
+.result-chat .bubble{position:static}
+.picker{width:min(420px,100%);max-height:90dvh;overflow-y:auto}
+.picker .stickers{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}
+.picker .emojis{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:100%}
+.picker button:not(.link){border:1px solid var(--line);border-radius:10px;background:#06110a;min-height:44px;font-size:24px;padding:4px}
+.picker button:disabled{opacity:.35}
+.picker .stickers img{width:100%;max-width:84px}
