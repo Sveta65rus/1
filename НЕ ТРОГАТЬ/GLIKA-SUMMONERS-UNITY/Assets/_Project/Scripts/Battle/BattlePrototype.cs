@@ -16,7 +16,7 @@ namespace Glika.Summoners
         private readonly Dictionary<Combatant, Transform> healthBars = new Dictionary<Combatant, Transform>();
         private readonly Dictionary<Combatant, GameObject> targetMarkers = new Dictionary<Combatant, GameObject>();
         private Text statusText, turnText, logText;
-        private Button ultimateButton, attackButton, skillButton, defendButton, continueButton;
+        private Button attackButton, skillButton, defendButton, continueButton;
         private Button previousStageButton, nextStageButton, startStageButton, shopButton, shopCloseButton, guardianButton;
         private Button collectionButton, collectionCloseButton;
         private Button pauseButton, resumeButton, returnToCampaignButton;
@@ -68,7 +68,7 @@ namespace Glika.Summoners
         {
             public string Name, Element;
             public SkillDefinition SignatureSkill;
-            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown, UltimateCooldown, EnemySkillCooldown, BossControlCooldown, Shield, BurnTurns, BurnDamage, StunTurns, FreezeTurns;
+            public int MaxHp, Hp, Attack, Defense, Speed, Cooldown, EnemySkillCooldown, BossControlCooldown, Shield, BurnTurns, BurnDamage, StunTurns, FreezeTurns;
             public bool IsAlly, IsBoss, Defending, BossAbilityPrimed, BossPhaseTwo;
             public int Lane;
             public bool Alive => Hp > 0;
@@ -482,7 +482,6 @@ namespace Glika.Summoners
             logText=MakeText(safeAreaRoot,"",new Vector2(0,0),new Vector2(0,0),new Vector2(38,34),18,TextAnchor.LowerLeft,new Color(.75f,.92f,.82f));
             MakeButton(safeAreaRoot,"ATTACK",new Vector2(.56f,.09f),new Vector2(210,70),()=>PlayerAction("attack"),out attackButton);
             MakeButton(safeAreaRoot,"SKILL",new Vector2(.73f,.09f),new Vector2(210,70),()=>PlayerAction("skill"),out skillButton);
-            MakeButton(safeAreaRoot,"МОЩНЫЙ УДАР",new Vector2(.50f,.09f),new Vector2(210,70),()=>PlayerAction("ultimate"),out ultimateButton);
             MakeButton(safeAreaRoot,"DEFEND",new Vector2(.90f,.09f),new Vector2(210,70),()=>PlayerAction("defend"),out defendButton);
             MakeButton(safeAreaRoot,"NEXT STAGE",new Vector2(.80f,.20f),new Vector2(250,64),RestartStage,out continueButton);
             continueButton.gameObject.SetActive(false);
@@ -606,7 +605,6 @@ namespace Glika.Summoners
             if(active.Cooldown>0)active.Cooldown--;
             if(active.EnemySkillCooldown>0)active.EnemySkillCooldown--;
             if(active.BossControlCooldown>0)active.BossControlCooldown--;
-            if(active.UltimateCooldown>0)active.UltimateCooldown--;
             if(active.BurnTurns>0)
             {
                 active.Hp=Mathf.Max(0,active.Hp-active.BurnDamage);active.BurnTurns--;
@@ -800,8 +798,7 @@ namespace Glika.Summoners
         private void PlayerAction(string action)
         {
             if(!battleStarted||battleOver||paused||enemyTurnPending||active==null||!active.IsAlly)return;
-            if(action!="attack"&&action!="skill"&&action!="defend"&&action!="ultimate")return;
-            if(action=="ultimate"&&active.UltimateCooldown>0){WriteLog("Мощный удар перезаряжается: "+active.UltimateCooldown+" ходов.");RefreshHud();return;}
+            if(action!="attack"&&action!="skill"&&action!="defend")return;
             if(action=="skill"&&active.Cooldown>0)
             {
                 WriteLog("Skill recharging: "+active.Cooldown+" turns.");
@@ -812,11 +809,10 @@ namespace Glika.Summoners
             lastPlayerActionTime=Time.unscaledTime;
             SetButtons(false);
             var target=selectedTarget!=null&&selectedTarget.Alive?selectedTarget:enemies.FirstOrDefault(x=>x.Alive);
-            if ((action == "attack" || action == "ultimate") && (target == null || target.IsAlly))
+            if (action == "attack" && (target == null || target.IsAlly))
                 target = enemies.FirstOrDefault(x => x.Alive);
             if(action=="defend"){active.Defending=true;WriteLog(active.Name+" braces behind an energy guard.");}
             else if(action=="attack"&&target!=null)DealDamage(active,target,active.Attack,"attacks");
-            else if(action=="ultimate"&&target!=null&&!target.IsAlly){DealDamage(active,target,Mathf.RoundToInt(active.Attack*2.5f),"crushes");active.UltimateCooldown=5;}
             else if(action=="skill")
             {
                 if(active.Cooldown>0){WriteLog("Skill recharging: "+active.Cooldown+" turns.");return;}
@@ -1538,7 +1534,6 @@ namespace Glika.Summoners
             if(attackButton!=null)attackButton.interactable=canAct;
             if(skillButton!=null)skillButton.interactable=canAct&&active.Cooldown==0;
             if(defendButton!=null)defendButton.interactable=canAct;
-            if(ultimateButton!=null){ultimateButton.interactable=canAct&&active.UltimateCooldown==0;var label=ultimateButton.GetComponentInChildren<Text>(true);if(label!=null)label.text=active!=null&&active.UltimateCooldown>0?"МОЩНЫЙ УДАР // "+active.UltimateCooldown:"МОЩНЫЙ УДАР";}
         }
         private void WriteLog(string message)
         {
