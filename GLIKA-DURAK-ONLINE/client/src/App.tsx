@@ -118,7 +118,6 @@ export default function App() {
       const room = await joinLobbyRoom(apiUrl, guest.token, targetRoomId);
       setRoomId(room.roomId);
       setAutoJoinRoomId(room.playerCount < room.capacity ? room.roomId : null);
-      setRoomCode("");
       if (room.playerCount < room.capacity) {
         setMessage(`Вы за столом ${room.roomId.slice(0, 8)}: ожидаем остальных игроков (${room.playerCount}/${room.capacity}).`);
       } else {
