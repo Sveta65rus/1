@@ -97,8 +97,8 @@ nginx -t && systemctl reload nginx
 1. `curl -fsS https://durak.glika.ru/health` returns the Durak health JSON.
 2. Open `https://durak.glika.ru`; guest session initialization succeeds.
 3. Create a public 2-player table in one browser.
-4. Join its six-character code in a second browser; the server starts the game when the table fills.
+4. Open the public lobby in a second browser and join the listed open table; the server starts the game when the table fills.
 5. Both browsers receive private player views and can make legal moves.
 6. Restart the service and verify the active match is restored from PostgreSQL.
 
-The public guest flow is intended for the initial open throw-in mode. Do not expose transfer/Chinese modes or claim GLIKA VPN entitlement until a trusted VPN entitlement adapter is connected.
+The public guest flow is intended for the initial open throw-in mode. Tables are discoverable in the open lobby and joined by their room ID; there are no private rooms or join codes. Do not expose transfer/Chinese modes or claim GLIKA VPN entitlement until a trusted VPN entitlement adapter is connected.
