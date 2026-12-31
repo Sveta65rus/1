@@ -204,3 +204,5 @@ footer{display:flex;justify-content:space-between;align-items:center;min-height:
 .my-packs button{width:40px;padding:0;border:0;background:none;border-radius:6px}
 .my-packs button:not(:disabled) .card{outline:2px solid #ffd25a;box-shadow:0 0 14px rgba(255,210,90,.7)}
 .my-packs small{color:var(--muted);font-size:12px}
+.sound{display:inline-flex;align-items:center;justify-content:center;min-width:44px}
+.sound svg{width:20px;height:20px}

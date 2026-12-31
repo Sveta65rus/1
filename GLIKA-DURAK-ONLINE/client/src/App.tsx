@@ -5,6 +5,8 @@ import { Brand, Card, Lock, MatrixRain, Rules } from "./ui";
 import { Coins, type Smiley } from "./smileys";
 
 const VPN_URL = "https://glika.ru/vpn/";
+/* из VIP-блока человек попадает сразу на вход в кабинет с инструкцией */
+const VIP_URL = `${VPN_URL}?from=durak#login`;
 
 const ERRORS: Record<string, string> = {
   NO_OPEN_TABLES: "Свободных столов пока нет — создайте свой.",
@@ -533,7 +535,7 @@ export default function App() {
                 </>}
                 <small>Смайлики бесплатно и короткие сообщения</small>
               </> : <small>Переводной и китайский дурак, второй козырь, смайлики без бабочек и свои сообщения — для пользователей Безопасного интернета.{" "}
-                <a href={VPN_URL} target="_blank" rel="noopener noreferrer">Получить доступ в личном кабинете</a></small>}
+                <a href={VIP_URL} target="_blank" rel="noopener noreferrer">Получить доступ в личном кабинете</a></small>}
             </div>
             <label className="check">
               <input type="checkbox" checked={locked} onChange={(event) => setLocked(event.target.checked)} />

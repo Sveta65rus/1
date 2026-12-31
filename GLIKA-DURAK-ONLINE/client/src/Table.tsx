@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { DurakCard, DurakConnection, DurakPlayerView } from "./durak-client";
 import { Brand, Card, CardBack, SUIT_NAME, SUIT_SIGN, cardName } from "./ui";
+import { unlockSound, warnTurnEnd } from "./sound";
 import { Coins, EMOJI, SMILEY_PRICE, STICKERS, SmileyFace, type Smiley } from "./smileys";
 
 export type Action = Parameters<DurakConnection["action"]>[0];
@@ -98,6 +99,16 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
   const hand = [...view.you.hand].sort((a, b) =>
     Number(isTrump(a)) - Number(isTrump(b)) || a.suit.localeCompare(b.suit) || a.rank - b.rank);
   const seconds = useSecondsLeft(playing && deadline ? deadline.deadlineAt : null);
+  const [quiet, setQuiet] = useState(() => { try { return localStorage.getItem("durak.quiet") === "1"; } catch { return false; } });
+  const toggleSound = () => {
+    try { localStorage.setItem("durak.quiet", quiet ? "" : "1"); } catch { /* не запомним — не беда */ }
+    setQuiet(!quiet);
+  };
+  useEffect(unlockSound, []);
+  const myClock = !demo && online && deadline?.playerId === me;
+  useEffect(() => {
+    if (!quiet && myClock && seconds !== null && seconds > 0 && seconds <= 5) warnTurnEnd(seconds);
+  }, [seconds, myClock]);
   const nameOf = (id: string) => {
     const index = view.players.findIndex((player) => player.id === id);
     return view.players[index]?.name ?? `Игрок ${index + 1}`;
@@ -226,6 +237,11 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
     <header className="topbar">
       <Brand onClick={() => demo || view.phase === "finished" ? onExit() : setAsking(true)} />
       <span className={`chip ${online ? "live" : "off"}`}>{demo ? "Пример стола" : online ? "В сети" : "Нет связи"}</span>
+      {!demo && <button type="button" className="btn small sound" aria-pressed={!quiet} aria-label="Звук конца хода"
+        title={quiet ? "Звук выключен" : "Звук включён"} onClick={toggleSound}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
+          <path d={quiet ? "M16 9l6 6m0-6l-6 6" : "M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+      </button>}
       <button type="button" className="btn small" onClick={() => demo || view.phase === "finished" ? onExit() : setAsking(true)}>Выйти</button>
     </header>
 
