@@ -18,6 +18,8 @@ export interface RoomRules {
   readonly mode: GameMode;
   readonly allowOtherPlayersThrowIn: boolean;
   readonly maxAttackCards: number;
+  /** After "take" or "bito" the others get a short last chance to throw in. */
+  readonly lastChance?: boolean;
 }
 
 export interface GameState {
@@ -40,6 +42,8 @@ export interface GameState {
   readonly lastRoundWasTaken: boolean;
   /** Set only when the draw pile, including the exposed trump, is empty. */
   readonly loserId: string | null;
+  /** The round is about to end: cards may still be thrown in until the server's short deadline. */
+  readonly closing?: "take" | "bito";
   /** Present only in Chinese Durak, which keeps its own pile and face-down triples. */
   readonly chinese?: ChineseState;
 }
@@ -65,6 +69,7 @@ export type GameEvent =
   | { readonly type: "attack-finished"; readonly attackerId: string; readonly defenderId: string; readonly discardedCount: number }
   | { readonly type: "cards-drawn"; readonly playerId: string; readonly cards: readonly Card[] }
   | { readonly type: "chinese-move"; readonly playerId: string; readonly move: "play" | "under" | "take" | "blind-failed"; readonly cards: readonly Card[]; readonly burnt: boolean }
+  | { readonly type: "round-closing"; readonly kind: "take" | "bito" }
   | { readonly type: "turn-timed-out"; readonly playerId: string }
   | { readonly type: "player-skipped"; readonly playerId: string };
 
@@ -95,6 +100,7 @@ export interface PlayerView {
   readonly winnerIds: readonly string[];
   readonly loserId: string | null;
   readonly chinese?: ChineseView;
+  readonly closing?: "take" | "bito";
 }
 
 /** Creates an immutable server-side state from a completed initial deal. */
@@ -106,6 +112,7 @@ export function createGameState(
     readonly defenderId: string;
     readonly maxAttackCards?: number;
     readonly allowOtherPlayersThrowIn?: boolean;
+    readonly lastChance?: boolean;
   },
 ): GameState {
   if (options.mode === "chinese") {
@@ -144,6 +151,7 @@ export function createGameState(
       mode: options.mode,
       allowOtherPlayersThrowIn: options.allowOtherPlayersThrowIn ?? true,
       maxAttackCards,
+      ...(options.lastChance ? { lastChance: true } : {}),
     },
     winnerIds: [],
     lastRoundWasTaken: false,
@@ -203,6 +211,52 @@ export function isFullyDefended(state: GameState): boolean {
   return state.table.length > 0 && state.table.every((pair) => pair.defense !== undefined);
 }
 
+/** Could anybody still add a card? Looks only at public facts, so the pause reveals nothing about hands. */
+function canStillThrow(state: GameState, kind: "take" | "bito"): boolean {
+  if (state.table.length >= Math.min(state.defenderInitialHandSize, state.rules.maxAttackCards)) return false;
+  return state.players.some((player) => player.id !== state.defenderId && player.hand.length > 0
+    // whoever said "bito" has already had their say
+    && (kind === "take" || player.id !== state.attackerId)
+    && (player.id === state.attackerId || state.rules.allowOtherPlayersThrowIn));
+}
+
+const tableCardsOf = (state: GameState): Card[] =>
+  state.table.flatMap((pair) => pair.defense ? [pair.attack, pair.defense] : [pair.attack]);
+
+const withoutClosing = ({ closing: _closing, ...state }: GameState): GameState => state;
+
+/** The defender picks up the whole table. */
+function takeTable(state: GameState): ActionResult {
+  const cards = tableCardsOf(state);
+  const players = state.players.map((player) => player.id === state.defenderId
+    ? { ...player, hand: [...player.hand, ...cards] }
+    : player);
+  return {
+    state: { ...withoutClosing(state), phase: "round-resolution", players, table: [], lastRoundWasTaken: true },
+    events: [{ type: "defender-took", playerId: state.defenderId, cards }],
+  };
+}
+
+/** A beaten table goes to the discard pile. */
+function discardTable(state: GameState): ActionResult {
+  const cards = tableCardsOf(state);
+  return {
+    state: {
+      ...withoutClosing(state),
+      phase: "round-resolution",
+      table: [],
+      discardPile: [...state.discardPile, ...cards],
+      lastRoundWasTaken: false,
+    },
+    events: [{
+      type: "attack-finished",
+      attackerId: state.attackerId,
+      defenderId: state.defenderId,
+      discardedCount: cards.length,
+    }],
+  };
+}
+
 /** Applies one validated player command. Round progression is performed by resolveRound. */
 export function applyAction(state: GameState, actorId: string, action: GameAction): ActionResult {
   requirePlayer(state, actorId);
@@ -212,6 +266,10 @@ export function applyAction(state: GameState, actorId: string, action: GameActio
   if (state.chinese) return applyChineseAction(state, actorId, action);
   if (action.type === "play" || action.type === "under" || action.type === "blind") {
     throw new Error("This action belongs to Chinese Durak");
+  }
+  if (state.closing) {
+    if (action.type !== "throw-in") throw new Error("Only throw-ins are accepted while the round is closing");
+    if (state.closing === "bito" && actorId === state.attackerId) throw new Error("The attacker has already finished");
   }
 
   if (action.type === "attack") {
@@ -241,10 +299,15 @@ export function applyAction(state: GameState, actorId: string, action: GameActio
       maxPlayers: state.players.length,
     })) throw new Error("This card cannot be added to the attack");
     const removed = removeFromHand(state.players, actorId, action.cardId);
-    return {
-      state: { ...state, players: removed.players, table: [...state.table, { attack: removed.card }] },
-      events: [{ type: "card-thrown-in", playerId: actorId, card: removed.card }],
-    };
+    const thrown: GameState = { ...state, players: removed.players, table: [...state.table, { attack: removed.card }] };
+    const event: GameEvent = { type: "card-thrown-in", playerId: actorId, card: removed.card };
+    // a card added after "bito" reopens the defence; after "take" it only goes into the defender's pile
+    if (state.closing === "bito") return { state: withoutClosing(thrown), events: [event] };
+    if (state.closing === "take" && !canStillThrow(thrown, "take")) {
+      const taken = takeTable(thrown);
+      return { state: taken.state, events: [event, ...taken.events] };
+    }
+    return { state: thrown, events: [event] };
   }
 
   if (action.type === "transfer") {
@@ -305,14 +368,10 @@ export function applyAction(state: GameState, actorId: string, action: GameActio
     if (state.phase !== "defense" || actorId !== state.defenderId) {
       throw new Error("Only the defender may take the table");
     }
-    const cards = state.table.flatMap((pair) => pair.defense ? [pair.attack, pair.defense] : [pair.attack]);
-    const players = state.players.map((player) => player.id === actorId
-      ? { ...player, hand: [...player.hand, ...cards] }
-      : player);
-    return {
-      state: { ...state, phase: "round-resolution", players, table: [], lastRoundWasTaken: true },
-      events: [{ type: "defender-took", playerId: actorId, cards }],
-    };
+    if (state.rules.lastChance && canStillThrow(state, "take")) {
+      return { state: { ...state, closing: "take" }, events: [{ type: "round-closing", kind: "take" }] };
+    }
+    return takeTable(state);
   }
 
   if (action.type === "finish-attack") {
@@ -322,22 +381,10 @@ export function applyAction(state: GameState, actorId: string, action: GameActio
     if (state.table.length === 0 || state.table.some((pair) => pair.defense === undefined)) {
       throw new Error("Every attack card must be defended before finishing");
     }
-    const cards = state.table.flatMap((pair) => pair.defense ? [pair.attack, pair.defense] : [pair.attack]);
-    return {
-      state: {
-        ...state,
-        phase: "round-resolution",
-        table: [],
-        discardPile: [...state.discardPile, ...cards],
-        lastRoundWasTaken: false,
-      },
-      events: [{
-        type: "attack-finished",
-        attackerId: state.attackerId,
-        defenderId: state.defenderId,
-        discardedCount: cards.length,
-      }],
-    };
+    if (state.rules.lastChance && canStillThrow(state, "bito")) {
+      return { state: { ...state, closing: "bito" }, events: [{ type: "round-closing", kind: "bito" }] };
+    }
+    return discardTable(state);
   }
 
   const exhaustive: never = action;
@@ -356,6 +403,8 @@ export function resolveTurnTimeout(state: GameState, playerId: string): ActionRe
     throw new Error("No timeout can be resolved in this phase");
   }
   if (state.chinese) return chineseTimeout(state, playerId);
+  // the last chance is over, whoever the deadline was recorded for
+  if (state.closing) return state.closing === "take" ? takeTable(state) : discardTable(state);
 
   // Nothing left to beat: an expired turn ends the round, it never makes the defender take.
   // The defender is accepted too, for deadlines persisted before this rule.
@@ -557,7 +606,7 @@ export function removePlayer(state: GameState, playerId: string): GameState {
   if (stillPlaying.length < 2) {
     const loserId = players.length < 2 ? playerId : stillPlaying[0]?.id ?? null;
     return {
-      ...next,
+      ...withoutClosing(next),
       phase: "finished",
       table: [],
       discardPile: [...state.discardPile, ...leaver.hand,
@@ -573,7 +622,7 @@ export function removePlayer(state: GameState, playerId: string): GameState {
     : nextPlayerId(state, playerId === state.attackerId ? playerId : state.attackerId, eligible);
   const defenderId = nextPlayerId(next, attackerId, eligible);
   return {
-    ...next,
+    ...withoutClosing(next),
     phase: "attack",
     attackerId,
     defenderId,
@@ -606,5 +655,6 @@ export function toPlayerView(state: GameState, playerId: string): PlayerView {
     winnerIds: [...state.winnerIds],
     loserId: state.loserId,
     ...(state.chinese ? { chinese: toChineseView(state.chinese) } : {}),
+    ...(state.closing ? { closing: state.closing } : {}),
   };
 }

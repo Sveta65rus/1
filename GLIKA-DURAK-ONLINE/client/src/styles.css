@@ -75,6 +75,7 @@ footer{display:flex;justify-content:space-between;align-items:center;min-height:
 .card{display:block;width:100%;aspect-ratio:240/326;border-radius:9.5%/7%;user-select:none}
 
 .table-page{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;--card:clamp(58px,9vw,96px)}
+.opponents{display:contents}
 .arena{flex:1;display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) minmax(0,auto);grid-template-rows:auto 1fr;grid-template-areas:"tl top tr" "left felt right";gap:8px;padding:10px 0 0}
 .seat{align-self:center;justify-self:center}
 .seat{min-width:104px;padding:8px 10px;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:13px}
@@ -218,3 +219,34 @@ footer{display:flex;justify-content:space-between;align-items:center;min-height:
 .hint-text::after{content:"";position:absolute;left:0;right:0;top:100%;height:8px}
 @media(hover:hover){.hint:hover .hint-text{display:block}}
 .hint:has(:focus-visible) .hint-text{display:block}
+/* Телефон: стол, рука и кнопки всегда на одном экране, даже при шести парах.
+   Соперники — рядом сверху, столу вся ширина; размер карт считается от высоты экрана. */
+@media(max-width:760px){
+  .table-page{--card:clamp(38px,7.6dvh,62px);height:100vh;height:100dvh;min-height:0;overflow:hidden}
+  .table-page .topbar{padding-block:6px;min-height:0}
+  .table-page .brand img{width:30px;height:auto}
+  .table-page .arena{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:5px;padding-top:6px}
+  .table-page .opponents{display:flex;justify-content:center;gap:4px;flex:0 0 auto}
+  .table-page .seat{flex:0 1 72px;min-width:0;width:auto;padding:3px 2px}
+  .table-page .felt{flex:1 1 0;min-height:0;padding:6px;gap:6px;justify-content:flex-start}
+  .table-page .backs{height:24px;margin-bottom:2px}.table-page .backs .card{width:17px;margin-left:-12px}
+  .table-page .deck{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 10px;font-size:11px}
+  .table-page .deck-cards .card,.table-page .trump-sign{width:calc(var(--card)*.7)}
+  .table-page .trump-sign{font-size:calc(var(--card)*.6)}
+  .table-page .deck-note{flex-basis:100%}
+  .table-page .pairs,.table-page .pile{flex:1 1 0;min-height:0;width:100%;align-content:center;overflow-y:auto}
+  .table-page .pairs{display:grid;grid-template-columns:repeat(3,calc(var(--card)*1.3));justify-content:center;align-content:safe center;gap:6px 10px}
+  .table-page .pairs .empty{grid-column:1/-1;text-align:center}
+  .table-page .turn{min-height:44px;gap:10px}
+  .table-page .turn strong{font-size:15px}
+  .table-page .timer{width:36px;height:36px}
+  .table-page .smile{min-height:38px}
+  .table-page .hand{--w:clamp(52px,9.6dvh,76px);flex:0 0 auto;padding:12px 4px 4px;min-height:calc(var(--w)*1.36 + 16px)}
+  .table-page .my-packs{padding-top:2px}.table-page .my-packs button{width:26px}
+  .table-page .actions{flex:0 0 auto;min-height:52px;padding:4px 0 max(6px,env(safe-area-inset-bottom))}
+}
+@media(max-width:760px) and (max-height:700px){
+  .table-page .backs{display:none}
+  .table-page .seat small{display:none}
+  .table-page .deck-note,.table-page .trump-name+.trump-name{font-size:10px}
+}

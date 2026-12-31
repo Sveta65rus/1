@@ -105,7 +105,7 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
     setQuiet(!quiet);
   };
   useEffect(unlockSound, []);
-  const myClock = !demo && online && deadline?.playerId === me;
+  const myClock = !demo && online && !view.closing && deadline?.playerId === me;
   useEffect(() => {
     if (!quiet && myClock && seconds !== null && seconds > 0 && seconds <= 5) warnTurnEnd(seconds);
   }, [seconds, myClock]);
@@ -152,7 +152,7 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
   }, [view.discardCount]);
   const myMove = !demo && online && (
     (view.phase === "attack" && attacking) ||
-    (view.phase === "defense" && (!defending || open >= 0)));
+    (view.phase === "defense" && (view.closing ? !defending && !(view.closing === "bito" && attacking) : !defending || open >= 0)));
   const canPlay = myMove && chosen !== null;
   const play = (cardId = chosen, pairIndex?: number) => {
     const card = view.you.hand.find((entry) => entry.id === cardId);
@@ -228,6 +228,8 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
   const status = view.phase === "finished" ? "Партия окончена"
     : chinese ? (!attacking ? `Ходит ${inSentence(view.attackerId)}`
       : openBlind ? "Откройте закрытую карту" : pile.length ? "Бейте или берите нижнюю" : "Ваш ход")
+    : view.closing === "take" ? (defending ? "Берёте — вам могут подкинуть" : `${nameOf(view.defenderId)} берёт — успейте подкинуть`)
+    : view.closing === "bito" ? (attacking || defending ? "Бито — ждём остальных" : "Бито — успейте подкинуть")
     : view.phase === "attack" ? (attacking ? "Ваш ход" : `Ходит ${inSentence(view.attackerId)}`)
     : open < 0 && view.table.length > 0 ? (attacking ? "Всё побито — подкиньте или «Бито»" : "Всё побито")
     : defending ? "Отбивайтесь"
@@ -246,6 +248,8 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
     </header>
 
     <div className="arena">
+      {/* на широком экране обёртка «прозрачна», на телефоне это общий ряд соперников */}
+      <div className="opponents">
       {others.map((player, index) => <div key={player.id} style={{ gridArea: PLACES[others.length]![index] }}
         className={`seat ${player.id === view.attackerId ? "attacks" : ""} ${!chinese && player.id === view.defenderId ? "defends" : ""} ${player.connected ? "" : "away"}`}>
         <div className="backs">{Array.from({ length: Math.min(player.handCount, 6) }, (_, index) => <CardBack key={index} />)}</div>
@@ -254,6 +258,7 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
         {bubbleOf(player.id)}
         <small>{!player.connected ? "отключился" : player.id === view.attackerId ? "ходит" : chinese?.out.includes(player.id) ? "вышел из игры" : !chinese && player.id === view.defenderId ? "отбивается" : "ждёт"}</small>
       </div>)}
+      </div>
 
     <section className={`felt ${drag && myMove ? "drop" : ""}`}>
       <img className="felt-butterfly" src="/butterfly.webp" alt="" />
@@ -319,16 +324,16 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
 
     <div className="actions">
       {!online && !demo && <button type="button" className="btn primary" onClick={onReconnect}>Переподключиться</button>}
-      {defending && view.phase === "defense" &&
+      {defending && view.phase === "defense" && !view.closing &&
         <button type="button" className="btn" disabled={!online || demo} onClick={() => send({ type: "take" })}>Беру</button>}
-      {attacking && view.phase === "defense" &&
+      {attacking && view.phase === "defense" && !view.closing &&
         <button type="button" className="btn" disabled={!online || demo || open >= 0} onClick={() => send({ type: "finish-attack" })}>Бито</button>}
       {canTransfer && <button type="button" className="btn" onClick={() => send({ type: "transfer", cardId: chosen! })}>Перевести</button>}
       {myTurn && pile.length > 0 && <button type="button" className="btn" onClick={() => send({ type: "take" })}>Взять нижнюю</button>}
       {canSlip && <button type="button" className="btn" onClick={() => send({ type: "under", cardIds: chosenCards.map((card) => card.id) })}>Под низ</button>}
       {chinese && view.phase === "attack" && attacking && <button type="button" className="btn primary" disabled={!canPut(chosenCards)}
         onClick={() => put(chosenCards)}>{pile.length ? "Побить" : "Ходить"}</button>}
-      {!chinese && (view.phase === "defense" || (view.phase === "attack" && attacking)) && <button type="button" className="btn primary" disabled={!canPlay} onClick={() => play()}>{playLabel}</button>}
+      {!chinese && !(view.closing && (defending || (view.closing === "bito" && attacking))) && (view.phase === "defense" || (view.phase === "attack" && attacking)) && <button type="button" className="btn primary" disabled={!canPlay} onClick={() => play()}>{playLabel}</button>}
     </div>
 
     {reveal && second && <div className="reveal" role="status" onClick={() => setReveal(false)}>

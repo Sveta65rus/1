@@ -97,6 +97,8 @@ export interface DurakPlayerView {
   discardCount: number;
   winnerIds: string[];
   loserId: string | null;
+  /** The round is ending: a few seconds to throw in more cards. */
+  closing?: "take" | "bito";
   /** Present only in Chinese Durak. */
   chinese?: {
     pile: DurakCard[];

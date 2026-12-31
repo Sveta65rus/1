@@ -51,6 +51,8 @@ export interface DurakRoomPersistence extends TurnDeadlineRepository {
 
 export interface DurakRoomCoordinatorOptions {
   readonly turnTimeoutMs: number;
+  /** How long the last chance to throw in lasts. */
+  readonly closingTimeoutMs?: number;
   readonly now?: () => number;
   readonly createTimeoutId?: () => string;
 }
@@ -71,6 +73,7 @@ export type RoomCommandResult =
 
 function activeTurnPlayer(state: GameState): string | null {
   if (state.phase === "attack") return state.attackerId;
+  if (state.closing) return state.defenderId;
   if (state.phase === "defense") return isFullyDefended(state) ? state.attackerId : state.defenderId;
   return null;
 }
@@ -408,7 +411,7 @@ export class DurakRoomCoordinator {
       playerId,
       stateVersion,
       timeoutId: this.createTimeoutId(),
-      deadlineAt: this.now() + this.options.turnTimeoutMs,
+      deadlineAt: this.now() + (state.closing ? this.options.closingTimeoutMs ?? 5_000 : this.options.turnTimeoutMs),
       leaseUntil: null,
     };
   }

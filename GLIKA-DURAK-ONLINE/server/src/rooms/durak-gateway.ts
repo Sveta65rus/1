@@ -164,6 +164,7 @@ function dealTable(playerIds: readonly string[], rules: TableRules) {
   if (rules.mode === "chinese") return createChineseGame(playerIds, rules.chinese ?? { packs: 1, single: false, fast: false });
   return createGameState(createInitialDeal(playerIds, undefined, { secondTrump: rules.secondTrump }), {
     mode: rules.mode, attackerId: playerIds[0]!, defenderId: playerIds[1]!, allowOtherPlayersThrowIn: true,
+    lastChance: true,
   });
 }
 
