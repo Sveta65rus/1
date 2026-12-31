@@ -329,3 +329,8 @@ failed = [name for name, ok in checks.items() if not ok]
 if failed:
     raise SystemExit("Rune patch validation failed: " + ", ".join(failed))
 print("Installed six-slot rune equipment, persistent inventory, 2/4/6 set bonuses, battle stat integration and post-victory drops.")
+
+# Install dependent combat and progression features after rune data exists.
+import runpy
+runpy.run_path(str(Path(__file__).with_name("ApplyThreeSkills.py")), run_name="__main__")
+runpy.run_path(str(Path(__file__).with_name("ApplyRuneUpgrades.py")), run_name="__main__")
