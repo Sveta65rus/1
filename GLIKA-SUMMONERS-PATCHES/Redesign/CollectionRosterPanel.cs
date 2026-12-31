@@ -23,12 +23,13 @@ namespace Glika.Summoners
         private readonly List<GameObject> cards = new List<GameObject>();
         private string selectedId, rarityFilter = "", classFilter = "";
         private bool ownedOnly;
-        private Transform runeOverlay;
+        private RectTransform runeOverlay;
         private Text runeHeader, runeSummary, runeMessage;
         private string runeOwnerInstanceId;
         private readonly Button[] runeEquipButtons = new Button[6];
         private readonly Button[] runeBuyButtons = new Button[6];
         private readonly Button[] runeRemoveButtons = new Button[6];
+        private readonly Button[] runeUpgradeButtons = new Button[6];
         private readonly int[] runeShopIndices = new int[6];
 
         public void Initialize(Transform parent, Action close)
@@ -150,9 +151,11 @@ namespace Glika.Summoners
                 GlikaUi.Label(runeOverlay, "СЛОТ " + (i + 1), x, y - 70f, 400, 48, 22, GlikaUi.GoldText);
                 runeEquipButtons[i] = GlikaUi.Button(runeOverlay, "ЭКИПИРОВАТЬ", x, y, 500, 58, 20,
                     GlikaUi.Green, GlikaUi.Dark, () => EquipNextRune(slot));
-                runeBuyButtons[i] = GlikaUi.Button(runeOverlay, "КУПИТЬ", x - 125f, y + 75f, 240, 52, 18,
+                runeBuyButtons[i] = GlikaUi.Button(runeOverlay, "КУПИТЬ", x - 172f, y + 75f, 164, 52, 16,
                     GlikaUi.Blue, GlikaUi.Dark, () => BuyRuneForSlot(slot));
-                runeRemoveButtons[i] = GlikaUi.Button(runeOverlay, "СНЯТЬ", x + 125f, y + 75f, 240, 52, 18,
+                runeUpgradeButtons[i] = GlikaUi.Button(runeOverlay, "УСИЛИТЬ", x, y + 75f, 164, 52, 16,
+                    GlikaUi.Gold, GlikaUi.Dark, () => UpgradeRuneInSlot(slot));
+                runeRemoveButtons[i] = GlikaUi.Button(runeOverlay, "СНЯТЬ", x + 172f, y + 75f, 164, 52, 16,
                     GlikaUi.Red, GlikaUi.Dark, () => RemoveRune(slot));
             }
             runeOverlay.gameObject.SetActive(false);
@@ -195,9 +198,16 @@ namespace Glika.Summoners
             for (int slot = 0; slot < 6; slot++)
             {
                 var current = equipped[slot];
+                float power = current == null ? 1f : CampaignProgress.GetRuneMultiplier(current.Id);
                 string caption = current == null ? "ПУСТО" :
-                    current.Name + "\n" + current.SetId + "  •  +" + current.Health + " HP / +" +
-                    current.Attack + " ATK / +" + current.Defense + " DEF / +" + current.Speed + " SPD";
+                    current.Name + " +" + CampaignProgress.GetRuneLevel(current.Id) + "\n" + current.SetId + "  •  +" +
+                    Mathf.RoundToInt(current.Health * power) + " HP / +" + Mathf.RoundToInt(current.Attack * power) +
+                    " ATK / +" + Mathf.RoundToInt(current.Defense * power) + " DEF / +" +
+                    Mathf.RoundToInt(current.Speed * power) + " SPD";
+                bool maxed = current != null && CampaignProgress.GetRuneLevel(current.Id) >= CampaignProgress.MaxRuneLevel;
+                int price = current == null ? 0 : CampaignProgress.GetRuneUpgradeCost(current.Id);
+                Caption(runeUpgradeButtons[slot], current == null ? "УСИЛИТЬ" : maxed ? "МАКСИМУМ" : "УСИЛИТЬ " + price);
+                runeUpgradeButtons[slot].interactable = current != null && !maxed && CampaignProgress.Current.GoldBalance >= price;
                 Caption(runeEquipButtons[slot], caption + "\nНАЖМИТЕ: СМЕНИТЬ");
                 runeRemoveButtons[slot].interactable = current != null;
 
@@ -205,7 +215,7 @@ namespace Glika.Summoners
                 int owned = 0;
                 foreach (var rune in options) owned += CampaignProgress.GetInventoryQuantity(rune.Id);
                 inventoryCounts[slot] = owned;
-                Caption(runeBuyButtons[slot], "КУПИТЬ • " + options[0].Cost + " ЗОЛОТА");
+                Caption(runeBuyButtons[slot], "КУПИТЬ " + options[0].Cost);
                 runeBuyButtons[slot].interactable = CampaignProgress.Current.GoldBalance >= options[0].Cost;
 
                 if (current != null)
@@ -264,6 +274,16 @@ namespace Glika.Summoners
                 runeShopIndices[slot] = (index + 1) % options.Length;
                 runeMessage.text = "Куплена руна: " + rune.Name + ". Теперь нажмите на слот, чтобы экипировать её.";
             }
+            RefreshRuneOverlay();
+        }
+
+        private void UpgradeRuneInSlot(int slot)
+        {
+            var rune = CampaignProgress.GetEquippedRunes(runeOwnerInstanceId)[slot];
+            if (rune == null) return;
+            runeMessage.text = CampaignProgress.UpgradeRune(rune.Id)
+                ? "Руна усилена: " + rune.Name + " +" + CampaignProgress.GetRuneLevel(rune.Id) + "."
+                : "Не удалось усилить руну. Проверьте золото.";
             RefreshRuneOverlay();
         }
 
