@@ -152,12 +152,12 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
     const owner = "lobby-owner-" + randomUUID();
     const first = "lobby-first-" + randomUUID();
     const second = "lobby-second-" + randomUUID();
-    const room = await lobbyStore.createRoom({ ownerUserId: owner, visibility: "public", capacity: 2 });
+    const room = await lobbyStore.createRoom({ ownerUserId: owner, capacity: 2 });
     lobbyRoomIds.push(room.roomId);
 
     const joins = await Promise.all([
-      lobbyStore.joinByCode(first, room.joinCode),
-      lobbyStore.joinByCode(second, room.joinCode),
+      lobbyStore.joinRoom(first, room.roomId),
+      lobbyStore.joinRoom(second, room.roomId),
     ]);
     expect(joins.filter(Boolean)).toHaveLength(1);
     const started = await lobbyStore.claimStart(room.roomId);
@@ -178,9 +178,9 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
   it("recovers a lobby interrupted after claiming start but before game creation", async () => {
     const owner = "recover-owner-" + randomUUID();
     const guest = "recover-guest-" + randomUUID();
-    const room = await lobbyStore.createRoom({ ownerUserId: owner, visibility: "public", capacity: 2 });
+    const room = await lobbyStore.createRoom({ ownerUserId: owner, capacity: 2 });
     lobbyRoomIds.push(room.roomId);
-    const joined = await lobbyStore.joinByCode(guest, room.joinCode);
+    const joined = await lobbyStore.joinRoom(guest, room.roomId);
     expect(joined?.playerCount).toBe(2);
     expect(await lobbyStore.claimStart(room.roomId)).toEqual([owner, guest]);
 
@@ -214,9 +214,9 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
   it("reconciles an already-created durable game without dealing a second hand", async () => {
     const owner = "recover-existing-owner-" + randomUUID();
     const guest = "recover-existing-guest-" + randomUUID();
-    const room = await lobbyStore.createRoom({ ownerUserId: owner, visibility: "public", capacity: 2 });
+    const room = await lobbyStore.createRoom({ ownerUserId: owner, capacity: 2 });
     lobbyRoomIds.push(room.roomId);
-    expect((await lobbyStore.joinByCode(guest, room.joinCode))?.playerCount).toBe(2);
+    expect((await lobbyStore.joinRoom(guest, room.roomId))?.playerCount).toBe(2);
     expect(await lobbyStore.claimStart(room.roomId)).toEqual([owner, guest]);
 
     const originalState = createGameState(createInitialDeal([owner, guest]), {
@@ -286,17 +286,17 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
 
       const created = await fetch(`${base}/lobby/rooms`, {
         method: "POST", headers: { ...headers, authorization: `Bearer ${owner.token}` },
-        body: JSON.stringify({ visibility: "public", capacity: 2 }),
+        body: JSON.stringify({ capacity: 2 }),
       });
       expect(created.status).toBe(201);
-      const createdBody = await created.json() as { room: { roomId: string; joinCode: string; status: string } };
+      const createdBody = await created.json() as { room: { roomId: string; status: string } };
       const roomId = createdBody.room.roomId;
       lobbyRoomIds.push(roomId);
       expect(createdBody.room.status).toBe("waiting");
 
       const joined = await fetch(`${base}/lobby/join`, {
         method: "POST", headers: { ...headers, authorization: `Bearer ${second.token}` },
-        body: JSON.stringify({ joinCode: createdBody.room.joinCode }),
+        body: JSON.stringify({ roomId: createdBody.room.roomId }),
       });
       expect(joined.status).toBe(200);
       expect(await joined.json()).toMatchObject({ room: { roomId, status: "active", playerCount: 2 } });
