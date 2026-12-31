@@ -309,7 +309,7 @@ export class PostgresDurakStore implements TurnDeadlineRepository {
 
   /**
    * Mark the authenticated member online, then return a private resync snapshot.
-   * The caller must pass a stable commandId and retry on version conflict.
+   * The caller supplies a stable commandId; this method retries transient version conflicts.
    */
   async reconnectPlayer(
     roomId: string,
