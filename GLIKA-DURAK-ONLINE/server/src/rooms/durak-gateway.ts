@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { cleanName, PlayerNames } from "./player-names.js";
-import { CHAT_PAUSE_MS, SMILEY_PRICE, cleanChat, type ChatKind } from "./chat.js";
+import { CHAT_PAUSE_MS, SMILEY_PRICE, VIP_PAUSE_MS, cleanChat, type ChatKind } from "./chat.js";
+import { readVipPass, type SubscriptionCheck } from "./vip.js";
 import { hashProfileKey, type PostgresProfileStore } from "./profile-store.js";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
@@ -26,7 +27,9 @@ export interface AuthenticatedDurakPrincipal {
 
 export interface DurakGatewayOptions {
   /** Remembered names and scores; without it everyone is an anonymous guest. */
-  readonly profileStore?: Pick<PostgresProfileStore, "findUserId" | "get" | "save" | "remove" | "spend">;
+  readonly profileStore?: Pick<PostgresProfileStore, "findUserId" | "get" | "save" | "remove" | "spend" | "usePass" | "linkSubscription" | "getSubscription">;
+  /** GlikaVIP: the secret shared with the VPN cabinet and the way to ask whether a subscription is live. */
+  readonly vip?: { readonly secret: string; readonly check: SubscriptionCheck };
   readonly coordinator: DurakRoomCoordinator;
   readonly authenticate: (request: IncomingMessage) => Promise<AuthenticatedDurakPrincipal | null>;
   readonly getRoomPolicy: (roomId: string) => Promise<RoomAccessPolicy | null>;
@@ -147,6 +150,8 @@ async function readJsonBody(request: IncomingMessage, maxBytes = 8 * 1024): Prom
   }
 }
 
+const ORDINARY_TABLE = { vip: false, mode: "throw-in", secondTrump: false } as const;
+
 async function ensureLobbyGame(
   roomId: string,
   playerIds: readonly string[],
@@ -154,9 +159,10 @@ async function ensureLobbyGame(
   coordinator: DurakRoomCoordinator,
 ): Promise<void> {
   if (playerIds.length < 2) throw new Error("A Durak lobby needs at least two players");
-  const deal = createInitialDeal(playerIds);
+  const rules = await lobbyStore.getTableRules?.(roomId) ?? ORDINARY_TABLE;
+  const deal = createInitialDeal(playerIds, undefined, { secondTrump: rules.secondTrump });
   const state = createGameState(deal, {
-    mode: "throw-in",
+    mode: rules.mode,
     attackerId: playerIds[0]!,
     defenderId: playerIds[1]!,
     allowOtherPlayersThrowIn: true,
@@ -228,6 +234,23 @@ export function createDurakGateway(options: DurakGatewayOptions): {
   // Четыре цифры перебираются быстро, поэтому ошибки считаются на стол, а не на гостя.
   const wrongCodes = new Map<string, { startedAt: number; count: number }>();
   const roomSockets = new Map<string, Set<WebSocket>>();
+  const vipCache = new Map<string, { until: number; checkedAt: number }>();
+  /** Live subscription, re-asked every five minutes. A failed check keeps the last answer. */
+  const isVip = async (userId: string): Promise<boolean> => {
+    if (!options.vip || !options.profileStore) return false;
+    const subject = await options.profileStore.getSubscription(userId);
+    if (!subject) return false;
+    const time = now();
+    let entry = vipCache.get(subject);
+    if (!entry || time - entry.checkedAt >= 300_000) {
+      try {
+        entry = { until: await options.vip.check(subject), checkedAt: time };
+        if (vipCache.size >= 10_000) vipCache.clear();
+        vipCache.set(subject, entry);
+      } catch { if (!entry) return false; }
+    }
+    return entry.until > time;
+  };
 
   const guestIssueWindows = new Map<string, { startedAt: number; count: number }>();
   const lobbyApiWindows = new Map<string, { startedAt: number; count: number }>();
@@ -285,7 +308,10 @@ export function createDurakGateway(options: DurakGatewayOptions): {
       }
 
       if (request.method === "GET" && url.pathname === "/lobby/rooms") {
-        const rooms = await options.lobbyStore.listPublicRooms();
+        const all = await options.lobbyStore.listPublicRooms();
+        // VIP tables are listed only for subscribers
+        const vip = signedGuest ? await isVip(signedGuest.userId) : false;
+        const rooms = all.filter((room) => vip || !room.vip);
         respond( 200, { rooms: rooms.map(({ ownerUserId, ...room }) => ({ ...room, ownerName: names.get(ownerUserId) })) });
         return;
       }
@@ -314,7 +340,26 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         const body = await readJsonBody(request);
         const name = cleanName(body?.name);
         if (name) names.set(principal.userId, name);
-        respond( 200, { profile: await profiles.save(principal.userId, name) });
+        const saved = await profiles.save(principal.userId, name);
+        respond( 200, { profile: { ...saved, vip: await isVip(principal.userId) } });
+        return;
+      }
+
+      if (request.method === "POST" && url.pathname === "/lobby/vip") {
+        const profiles = options.profileStore;
+        const pass = options.vip ? readVipPass((await readJsonBody(request))?.pass, options.vip.secret, currentTime) : null;
+        if (!profiles || !pass) {
+          respond( 403, { error: "PASS_INVALID" });
+          return;
+        }
+        if (!await profiles.usePass(pass.nonce, pass.expiresAt)) {
+          respond( 403, { error: "PASS_USED" });
+          return;
+        }
+        await profiles.save(principal.userId, "");
+        await profiles.linkSubscription(principal.userId, pass.subject);
+        vipCache.delete(pass.subject);
+        respond( 200, { vip: await isVip(principal.userId) });
         return;
       }
 
@@ -328,7 +373,13 @@ export function createDurakGateway(options: DurakGatewayOptions): {
           respond( 400, { error: "INVALID_CODE" });
           return;
         }
+        const vip = body.vip === true;
+        if (vip && !await isVip(principal.userId)) {
+          respond( 403, { error: "VIP_REQUIRED" });
+          return;
+        }
         const room = await options.lobbyStore.createRoom({
+          ...(vip ? { vip, mode: body.mode === "transfer" ? "transfer" as const : "throw-in" as const, secondTrump: body.secondTrump === true } : {}),
           ownerUserId: principal.userId,
           capacity: body.capacity as number,
           ...(typeof body.code === "string" ? { codeHash: hashCode(body.code) } : {}),
@@ -359,7 +410,8 @@ export function createDurakGateway(options: DurakGatewayOptions): {
           const playing = game?.playerIds.includes(principal.userId) ?? false;
           // waiting — партия не начата; active — я играю; queued — жду конца чужой; over — можно начинать новую
           const status = !game ? "waiting" : game.over ? "over" : playing ? "active" : "queued";
-          respond( 200, { roomId, status, playing, ...seat });
+          const rules = await lobby.getTableRules?.(roomId) ?? ORDINARY_TABLE;
+          respond( 200, { roomId, status, playing, ...rules, ...seat });
           return;
         }
         if (url.pathname === "/lobby/leave") {
@@ -404,6 +456,10 @@ export function createDurakGateway(options: DurakGatewayOptions): {
           respond( 200, { roomId, status: "active" });
           return;
         }
+        if ((await lobby.getTableRules?.(roomId))?.vip && !await isVip(principal.userId)) {
+          respond( 403, { error: "VIP_REQUIRED" });
+          return;
+        }
         const codeHash = await lobby.getCodeHash(roomId);
         // сидящего за столом повторно не спрашиваем
         if (codeHash && !await lobby.touchSeat(roomId, principal.userId)) {
@@ -438,7 +494,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         const rooms = [...await options.lobbyStore.listPublicRooms(100)]
           .sort((a, b) => Number(a.status !== "waiting") - Number(b.status !== "waiting"));
         for (const candidate of rooms) {
-          if (candidate.ownerUserId === principal.userId || candidate.private) continue;
+          if (candidate.ownerUserId === principal.userId || candidate.private || candidate.vip) continue;
           const room = await options.lobbyStore.joinRoom(principal.userId, candidate.roomId);
           if (!room) continue;
           const started = room.status === "waiting" && room.playerCount === room.capacity
@@ -588,8 +644,9 @@ export function createDurakGateway(options: DurakGatewayOptions): {
       removeFromRoom(socket, roomId);
       send(socket, { type: "error", code: "ROOM_NOT_FOUND" });
     }
-    const state = createGameState(createInitialDeal(players), {
-      mode: "throw-in", attackerId: players[0]!, defenderId: players[1]!, allowOtherPlayersThrowIn: true,
+    const rules = await options.lobbyStore!.getTableRules?.(roomId) ?? ORDINARY_TABLE;
+    const state = createGameState(createInitialDeal(players, undefined, { secondTrump: rules.secondTrump }), {
+      mode: rules.mode, attackerId: players[0]!, defenderId: players[1]!, allowOtherPlayersThrowIn: true,
     });
     if (!await options.coordinator.nextGame(roomId, state, createCommandId())) return false;
     await broadcastSnapshots(roomId);
@@ -759,11 +816,14 @@ export function createDurakGateway(options: DurakGatewayOptions): {
   ): Promise<void> => {
     const refuse = (code: string) => send(socket, { type: "error", code });
     if (!session.rooms.has(message.roomId)) return refuse("ROOM_MEMBERSHIP_REQUIRED");
+    const vipTable = (await options.lobbyStore?.getTableRules?.(message.roomId))?.vip ?? false;
+    if (message.kind === "text" && !vipTable) return refuse("CHAT_VIP_ONLY");
     const time = now();
-    if (session.lastChatAt !== undefined && time - session.lastChatAt < CHAT_PAUSE_MS) return refuse("CHAT_TOO_FAST");
+    const pause = vipTable ? VIP_PAUSE_MS : CHAT_PAUSE_MS;
+    if (session.lastChatAt !== undefined && time - session.lastChatAt < pause) return refuse("CHAT_TOO_FAST");
     session.lastChatAt = time;
     const userId = session.principal.userId;
-    if (options.profileStore) {
+    if (!vipTable && options.profileStore) {
       const left = await options.profileStore.spend(userId, SMILEY_PRICE);
       if (left === null) return refuse("NOT_ENOUGH_BUTTERFLIES");
       send(socket, { type: "wallet", butterflies: left });

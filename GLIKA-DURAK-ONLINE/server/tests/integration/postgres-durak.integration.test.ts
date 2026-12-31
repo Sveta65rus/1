@@ -8,6 +8,7 @@ import { createInitialDeal } from "../../src/game/engine/deal.js";
 import type { InitialDeal } from "../../src/game/engine/types.js";
 import { runDurakMigrations } from "../../src/database/migrations.js";
 import { createDurakRuntime } from "../../src/runtime.js";
+import { createHmac } from "node:crypto";
 import { DurakRoomCoordinator } from "../../src/rooms/durak-room-coordinator.js";
 import { PostgresDurakStore } from "../../src/rooms/postgres-durak-store.js";
 import { PostgresDurakLobbyStore } from "../../src/rooms/durak-lobby-store.js";
@@ -603,7 +604,9 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
         say("sticker", "turtle");
         expect(await next(1, "chat")).toMatchObject({ from: guests[0].userId, kind: "sticker", value: "turtle" });
         expect(await next(0, "wallet")).toMatchObject({ butterflies: 190 });
-        for (const [kind, value] of [["text", "привет"], ["phrase", "Удачи!"], ["emoji", "текст"]] as const) {
+        say("text", "привет");
+        expect(await next(0, "error")).toMatchObject({ code: "CHAT_VIP_ONLY" });
+        for (const [kind, value] of [["phrase", "Удачи!"], ["emoji", "текст"]] as const) {
           say(kind, value);
           expect(await next(0, "error")).toMatchObject({ code: "INVALID_MESSAGE" });
         }
@@ -617,6 +620,91 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
         say("emoji", "🔥");
         expect(await next(0, "error")).toMatchObject({ code: "NOT_ENOUGH_BUTTERFLIES" });
       }
+    } finally {
+      for (const socket of sockets) socket.close();
+      await runtime.close();
+    }
+  });
+
+  it("opens GlikaVIP by a one-time pass and only while the subscription is live", async () => {
+    const origin = "https://game.glika.example";
+    const secret = "vip-test-".repeat(4);
+    const paid = new Set<string>(["web:1"]);
+    const runtime = await createDurakRuntime({
+      databaseUrl: connectionString!,
+      turnTimeoutMs: 60_000,
+      gateway: {
+        authenticate: async () => null, getRoomPolicy: async () => null, verifyPassword: () => false,
+        allowedOrigins: [origin], guestSessionSecret: "vip-guest-".repeat(4),
+        vip: { secret, check: async (subject) => paid.has(subject) ? Date.now() + 3_600_000 : 0 },
+      },
+    });
+    const sockets: WebSocket[] = [];
+    try {
+      runtime.server.listen(0, "127.0.0.1");
+      await once(runtime.server, "listening");
+      const address = runtime.server.address();
+      if (!address || typeof address === "string") throw new Error("Missing runtime test address");
+      const call = async (path: string, body: unknown, token?: string) => {
+        const response = await fetch(`http://127.0.0.1:${address.port}${path}`, {
+          method: body === null ? "GET" : "POST", ...(body === null ? {} : { body: JSON.stringify(body) }),
+          headers: { origin, "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        });
+        return { status: response.status, body: await response.json() as any };
+      };
+      const pass = (sub: string, key = secret) => {
+        const body = Buffer.from(JSON.stringify({ sub, exp: Math.floor(Date.now() / 1000) + 600, n: randomUUID() })).toString("base64url");
+        return `${body}.${createHmac("sha256", key).update(body).digest("base64url")}`;
+      };
+      const guest = async () => (await call("/auth/guest", {})).body as { token: string; userId: string };
+      const [a, b, c] = [await guest(), await guest(), await guest()];
+
+      expect((await call("/lobby/rooms", { capacity: 2, vip: true }, a.token)).status).toBe(403);
+      expect((await call("/lobby/vip", { pass: pass("web:1", "x".repeat(32)) }, a.token)).status).toBe(403);
+      const first = pass("web:1");
+      expect((await call("/lobby/vip", { pass: first }, a.token)).body).toEqual({ vip: true });
+      expect((await call("/lobby/vip", { pass: first }, b.token)).body).toEqual({ error: "PASS_USED" });
+      expect((await call("/lobby/vip", { pass: pass("web:2") }, c.token)).body).toEqual({ vip: false });
+
+      const created = await call("/lobby/rooms", { capacity: 2, vip: true, mode: "transfer", secondTrump: true }, a.token);
+      expect(created.body.room).toMatchObject({ vip: true, mode: "transfer", secondTrump: true });
+      const roomId = created.body.room.roomId;
+      lobbyRoomIds.push(roomId);
+      roomIds.push(roomId);
+      expect((await call("/lobby/rooms", null, b.token)).body.rooms.map((room: any) => room.roomId)).not.toContain(roomId);
+      expect((await call("/lobby/join", { roomId }, b.token)).body).toEqual({ error: "VIP_REQUIRED" });
+
+      // the subscription moves to a second profile and leaves the first one
+      paid.add("web:3");
+      await call("/lobby/vip", { pass: pass("web:3") }, b.token);
+      expect((await call("/lobby/join", { roomId }, b.token)).status).toBe(200);
+      const game = await store.loadRoom(roomId);
+      expect(game!.state.rules.mode).toBe("transfer");
+      expect(game!.state.secondTrump!.revealed).toBe(false);
+
+      const inbox: any[] = [];
+      for (const player of [a, b]) {
+        const socket = new WebSocket(`ws://127.0.0.1:${address.port}/ws?token=${player.token}`, { origin });
+        sockets.push(socket);
+        socket.on("message", (data) => inbox.push({ to: player.userId, ...JSON.parse(String(data)) }));
+        socket.on("open", () => socket.send(JSON.stringify({ type: "join", roomId })));
+      }
+      const wait = async (match: (message: any) => boolean) => {
+        for (let i = 0; i < 300; i += 1) {
+          const found = inbox.find(match);
+          if (found) return found;
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        throw new Error("message did not arrive");
+      };
+      for (const player of [a, b]) await wait((m) => m.to === player.userId && m.type === "room.joined");
+      sockets[0]!.send(JSON.stringify({ type: "chat", roomId, kind: "text", value: "  ну   держись " }));
+      expect(await wait((m) => m.to === b.userId && m.type === "chat")).toMatchObject({ value: "ну держись" });
+      sockets[1]!.send(JSON.stringify({ type: "chat", roomId, kind: "text", value: "это уже три" }));
+      expect(await wait((m) => m.to === b.userId && m.type === "error")).toMatchObject({ code: "INVALID_MESSAGE" });
+      sockets[1]!.send(JSON.stringify({ type: "chat", roomId, kind: "emoji", value: "🔥" }));
+      await wait((m) => m.to === a.userId && m.type === "chat" && m.value === "🔥");
+      expect(inbox.filter((m) => m.type === "wallet")).toHaveLength(0);
     } finally {
       for (const socket of sockets) socket.close();
       await runtime.close();

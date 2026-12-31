@@ -1,4 +1,5 @@
 import { createDurakRuntime } from "./runtime.js";
+import { httpSubscriptionCheck } from "./rooms/vip.js";
 
 const databaseUrl = process.env.DATABASE_URL?.trim();
 const guestSessionSecret = process.env.DURAK_GUEST_TOKEN_SECRET ?? "";
@@ -8,6 +9,9 @@ const allowedOrigins = (process.env.DURAK_ALLOWED_ORIGINS ?? "https://durak.glik
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
+
+const vipSecret = process.env.DURAK_VIP_SECRET ?? "";
+const vipCheckUrl = process.env.DURAK_VIP_CHECK_URL ?? "";
 
 if (!databaseUrl) throw new Error("DATABASE_URL is required");
 if (guestSessionSecret.length < 32) {
@@ -31,6 +35,8 @@ const runtime = await createDurakRuntime({
     verifyPassword: () => false,
     allowedOrigins,
     guestSessionSecret,
+    // GlikaVIP stays closed until both settings are present.
+    ...(vipSecret.length >= 32 && vipCheckUrl ? { vip: { secret: vipSecret, check: httpSubscriptionCheck(vipCheckUrl, vipSecret) } } : {}),
     guestSessionTtlMs: 60 * 60_000,
   },
 });

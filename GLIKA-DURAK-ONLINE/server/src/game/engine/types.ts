@@ -23,6 +23,8 @@ export interface InitialDeal {
   readonly drawPile: Card[];
   readonly trumpCard: Card;
   readonly trumpSuit: Suit;
+  /** A face-down card under the trump, drawn last of all; its suit then becomes a second trump. */
+  readonly secondTrumpCard?: Card;
 }
 
 export interface RandomSource {

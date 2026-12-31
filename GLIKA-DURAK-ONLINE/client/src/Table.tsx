@@ -5,8 +5,8 @@ import { Coins, EMOJI, SMILEY_PRICE, STICKERS, SmileyFace, type Smiley } from ".
 
 export type Action = Parameters<DurakConnection["action"]>[0];
 
-const beats = (attack: DurakCard, card: DurakCard, trump: string) =>
-  attack.suit === card.suit ? card.rank > attack.rank : card.suit === trump;
+const beats = (attack: DurakCard, card: DurakCard, trumps: string[]) =>
+  attack.suit === card.suit ? card.rank > attack.rank : trumps.includes(card.suit) && !trumps.includes(attack.suit);
 
 /* Места по часовой стрелке от меня: слева снизу вверх, дальше напротив и вниз справа. */
 const PLACES: Record<number, string[]> = {
@@ -26,7 +26,7 @@ function useSecondsLeft(deadlineAt: number | null) {
   return deadlineAt === null ? null : Math.max(0, Math.ceil((deadlineAt - now) / 1000));
 }
 
-export function Table({ view, online, demo, notice, deadline, onAction, onExit, onLeave, onReconnect, onAgain, canAgain, bubbles, butterflies, onSmiley }: {
+export function Table({ view, online, demo, notice, deadline, onAction, onExit, onLeave, onReconnect, onAgain, canAgain, bubbles, butterflies, onSmiley, vip, transferGame }: {
   view: DurakPlayerView;
   online: boolean;
   demo: boolean;
@@ -41,6 +41,8 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
   bubbles: Record<string, Smiley & { id: number }>;
   butterflies: number | null;
   onSmiley: (smiley: Smiley) => void;
+  vip: boolean;
+  transferGame: boolean;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -51,6 +53,20 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
     setMuted(!muted);
   };
   const me = view.you.id;
+  const second = view.secondTrump?.card;
+  const trumps: string[] = second ? [view.trumpSuit, second.suit] : [view.trumpSuit];
+  const isTrump = (card: DurakCard) => trumps.includes(card.suit);
+  // второй козырь открылся — показываем всем несколько секунд
+  const [reveal, setReveal] = useState(false);
+  const hadSecond = useRef(Boolean(second));
+  useEffect(() => {
+    if (!second || hadSecond.current) { hadSecond.current = Boolean(second); return; }
+    hadSecond.current = true;
+    setReveal(true);
+    const timer = window.setTimeout(() => setReveal(false), 3500);
+    return () => window.clearTimeout(timer);
+  }, [second?.id]);
+  const [words, setWords] = useState("");
   const seat = view.players.findIndex((player) => player.id === me);
   // соперники по кругу, начиная со следующего за мной
   const others = view.players.slice(seat + 1).concat(view.players.slice(0, seat));
@@ -60,7 +76,7 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
   const open = view.table.findIndex((pair) => !pair.defense);
   const chosen = view.you.hand.some((card) => card.id === selected) ? selected : null;
   const hand = [...view.you.hand].sort((a, b) =>
-    Number(a.suit === view.trumpSuit) - Number(b.suit === view.trumpSuit) || a.suit.localeCompare(b.suit) || a.rank - b.rank);
+    Number(isTrump(a)) - Number(isTrump(b)) || a.suit.localeCompare(b.suit) || a.rank - b.rank);
   const seconds = useSecondsLeft(playing && deadline ? deadline.deadlineAt : null);
   const nameOf = (id: string) => {
     const index = view.players.findIndex((player) => player.id === id);
@@ -89,7 +105,7 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
     else if (!defending) send({ type: "throw-in", cardId: card.id });
     else {
       // без указанной цели бьём первую карту, которую эта карта берёт
-      const fits = view.table.findIndex((pair) => !pair.defense && beats(pair.attack, card, view.trumpSuit));
+      const fits = view.table.findIndex((pair) => !pair.defense && beats(pair.attack, card, trumps));
       send({ type: "defend", pairIndex: pairIndex ?? (fits >= 0 ? fits : open), cardId: card.id });
     }
   };
@@ -136,6 +152,13 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
     },
     onPointerCancel: () => { press.current = null; setDrag(null); },
   });
+  // перевод: пока ничего не отбито, картой того же достоинства и если следующему хватает карт
+  const nextPlayer = others.find((player) => view.drawPileCount > 0 || player.handCount > 0);
+  const chosenCard = view.you.hand.find((card) => card.id === chosen);
+  const canTransfer = transferGame && myMove && defending && view.phase === "defense" && chosenCard !== undefined
+    && view.table.length > 0 && view.table.every((pair) => !pair.defense)
+    && view.table.some((pair) => pair.attack.rank === chosenCard.rank)
+    && nextPlayer !== undefined && view.table.length + 1 <= Math.min(6, nextPlayer.handCount);
   const playLabel = view.phase === "attack" ? "Ходить" : defending ? "Побить" : "Подкинуть";
 
   const status = view.phase === "finished" ? "Партия окончена"
@@ -169,8 +192,10 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
             ? <Card card={view.trumpCard} className="trump" />
             : <span className={`trump-sign ${view.trumpSuit}`} aria-hidden="true">{SUIT_SIGN[view.trumpSuit]}</span>}
         </div>
+        {view.secondTrump && !second && <span className="hidden-trump"><CardBack />второй козырь скрыт</span>}
         <span>{view.drawPileCount ? `в колоде ${view.drawPileCount}` : "колода пуста"}</span>
         <span className={`trump-name ${view.trumpSuit}`}>козырь {SUIT_SIGN[view.trumpSuit]} {SUIT_NAME[view.trumpSuit]}</span>
+        {second && <span className={`trump-name ${second.suit}`}>и {SUIT_SIGN[second.suit]} {SUIT_NAME[second.suit]}</span>}
       </div>
       <div className="pairs">
         {view.table.length === 0 && view.phase !== "finished" && <p className="empty">Стол свободен</p>}
@@ -199,7 +224,7 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
 
     <section className="hand" style={{ "--count": hand.length } as React.CSSProperties}>
       {hand.map((card) => <button type="button" key={card.id}
-        className={`hand-card ${chosen === card.id ? "selected" : ""} ${card.suit === view.trumpSuit ? "is-trump" : ""}`}
+        className={`hand-card ${chosen === card.id ? "selected" : ""} ${isTrump(card) ? "is-trump" : ""}`}
         aria-pressed={chosen === card.id} onClick={(event) => tap(card.id, event.timeStamp)} {...dragHandlers(card)}>
         <Card card={card} />
       </button>)}
@@ -211,8 +236,15 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
         <button type="button" className="btn" disabled={!online || demo} onClick={() => send({ type: "take" })}>Беру</button>}
       {attacking && view.phase === "defense" &&
         <button type="button" className="btn" disabled={!online || demo || open >= 0} onClick={() => send({ type: "finish-attack" })}>Бито</button>}
+      {canTransfer && <button type="button" className="btn" onClick={() => send({ type: "transfer", cardId: chosen! })}>Перевести</button>}
       {(view.phase === "defense" || (view.phase === "attack" && attacking)) && <button type="button" className="btn primary" disabled={!canPlay} onClick={() => play()}>{playLabel}</button>}
     </div>
+
+    {reveal && second && <div className="reveal" role="status" onClick={() => setReveal(false)}>
+      <b>Второй козырь!</b>
+      <Card card={second} />
+      <span className={`trump-name ${second.suit}`}>{SUIT_SIGN[second.suit]} {SUIT_NAME[second.suit]}</span>
+    </div>}
 
     {drag && <div className="drag-card" style={{ left: drag.x, top: drag.y }}><Card card={drag.card} /></div>}
 
@@ -242,12 +274,22 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
     </div>}
     {picking && <div className="overlay sheet" onClick={() => setPicking(false)}>
       <div className="dialog picker" role="dialog" aria-modal="true" aria-label="Смайлики" onClick={(event) => event.stopPropagation()}>
-        <p>Смайлик стоит <Coins count={SMILEY_PRICE} />{butterflies !== null && <> · у вас <Coins count={butterflies} /></>}</p>
+        {vip ? <><p>GlikaVIP: всё бесплатно</p>
+          <form className="say" onSubmit={(event) => {
+            event.preventDefault();
+            const text = words.trim();
+            if (text) { pick({ kind: "text", value: text }); setWords(""); }
+          }}>
+            <input className="nick" aria-label="Сообщение из одного-двух слов" placeholder="Одно-два слова" maxLength={24} value={words}
+              onChange={(event) => setWords(event.target.value.replace(/^\s+/, "").split(/\s+/).slice(0, 2).join(" "))} />
+            <button type="submit" className="btn small" disabled={!words.trim()}>Сказать</button>
+          </form></>
+        : <p>Смайлик стоит <Coins count={SMILEY_PRICE} />{butterflies !== null && <> · у вас <Coins count={butterflies} /></>}</p>}
         <div className="stickers">{Object.entries(STICKERS).map(([value, label]) =>
-          <button type="button" key={value} disabled={butterflies !== null && butterflies < SMILEY_PRICE}
+          <button type="button" key={value} disabled={!vip && butterflies !== null && butterflies < SMILEY_PRICE}
             onClick={() => pick({ kind: "sticker", value })}><img src={`/stickers/${value}.svg`} alt="" /><small>{label}</small></button>)}</div>
         <div className="emojis">{EMOJI.map((value) =>
-          <button type="button" key={value} disabled={butterflies !== null && butterflies < SMILEY_PRICE}
+          <button type="button" key={value} disabled={!vip && butterflies !== null && butterflies < SMILEY_PRICE}
             onClick={() => pick({ kind: "emoji", value })}>{value}</button>)}</div>
         <button type="button" className="link" onClick={mute}>{muted ? "Показывать чужие смайлики" : "Не показывать чужие смайлики"}</button>
         <button type="button" className="link" onClick={() => setPicking(false)}>Закрыть</button>

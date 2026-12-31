@@ -26,6 +26,8 @@ export interface GameState {
   /** Hidden server-only draw pile. The exposed trump is drawn after this pile. */
   readonly drawPile: readonly Card[];
   readonly trumpCardAvailable: boolean;
+  /** Optional second trump: hidden until drawn, then `revealed` for the rest of the game. */
+  readonly secondTrump?: { readonly card: Card; readonly revealed: boolean };
   readonly discardPile: readonly Card[];
   readonly table: readonly AttackPair[];
   readonly defenderInitialHandSize: number;
@@ -76,6 +78,8 @@ export interface PlayerView {
   readonly trumpCardAvailable: boolean;
   readonly table: readonly AttackPair[];
   readonly drawPileCount: number;
+  /** Present when the game has a second trump; the card only once everyone may see it. */
+  readonly secondTrump?: { readonly card?: Card };
   readonly discardCount: number;
   readonly winnerIds: readonly string[];
   readonly loserId: string | null;
@@ -120,6 +124,7 @@ export function createGameState(
     trumpSuit: deal.trumpSuit,
     drawPile: [...deal.drawPile],
     trumpCardAvailable: true,
+    ...(deal.secondTrumpCard ? { secondTrump: { card: deal.secondTrumpCard, revealed: false } } : {}),
     discardPile: [],
     table: [],
     defenderInitialHandSize: defender.hand.length,
@@ -164,8 +169,13 @@ function nextPlayerId(state: GameState, playerId: string, eligibleIds?: Readonly
   throw new Error("No eligible player remains");
 }
 
-function availableDrawCount(state: GameState): number {
-  return state.drawPile.length + (state.trumpCardAvailable ? 1 : 0);
+export function availableDrawCount(state: GameState): number {
+  return state.drawPile.length + (state.trumpCardAvailable ? 1 : 0)
+    + (state.secondTrump && !state.secondTrump.revealed ? 1 : 0);
+}
+
+export function trumpSuits(state: GameState): readonly Suit[] {
+  return state.secondTrump?.revealed ? [state.trumpSuit, state.secondTrump.card.suit] : [state.trumpSuit];
 }
 
 /** Once the deck is empty, a player without cards has left the game. */
@@ -264,7 +274,7 @@ export function applyAction(state: GameState, actorId: string, action: GameActio
     if (!pair) throw new Error("Unknown attack pair");
     const player = state.players.find((entry) => entry.id === actorId)!;
     const card = player.hand.find((entry) => entry.id === action.cardId);
-    if (!card || !canDefend(pair, card, state.trumpSuit)) throw new Error("This card cannot defend that attack");
+    if (!card || !canDefend(pair, card, trumpSuits(state))) throw new Error("This card cannot defend that attack");
     const removed = removeFromHand(state.players, actorId, action.cardId);
     const table = state.table.map((entry, index) => index === action.pairIndex
       ? { ...entry, defense: removed.card }
@@ -405,18 +415,23 @@ export function resolveRound(state: GameState): RoundResolutionResult {
 
   let drawPile = [...state.drawPile];
   let trumpCardAvailable = state.trumpCardAvailable;
+  let secondTrump = state.secondTrump;
   const players = state.players.map((player) => ({ ...player, hand: [...player.hand] }));
   const drawn: Array<{ playerId: string; cards: Card[] }> = [];
 
   for (const playerId of drawOrder) {
     const player = players.find((entry) => entry.id === playerId)!;
     const cards: Card[] = [];
-    while (player.hand.length + cards.length < 6 && (drawPile.length > 0 || trumpCardAvailable)) {
+    while (player.hand.length + cards.length < 6
+        && (drawPile.length > 0 || trumpCardAvailable || (secondTrump && !secondTrump.revealed))) {
       if (drawPile.length > 0) {
         cards.push(drawPile.pop()!);
-      } else {
+      } else if (trumpCardAvailable) {
         cards.push(state.trumpCard);
         trumpCardAvailable = false;
+      } else {
+        cards.push(secondTrump!.card);
+        secondTrump = { card: secondTrump!.card, revealed: true };
       }
     }
     if (cards.length > 0) {
@@ -426,7 +441,7 @@ export function resolveRound(state: GameState): RoundResolutionResult {
     }
   }
 
-  const remainingDrawCount = drawPile.length + (trumpCardAvailable ? 1 : 0);
+  const remainingDrawCount = availableDrawCount({ ...state, drawPile, trumpCardAvailable, ...(secondTrump ? { secondTrump } : {}) });
   if (remainingDrawCount === 0) {
     const stillInGame = players.filter((player) => player.hand.length > 0);
     if (stillInGame.length <= 1) {
@@ -438,6 +453,7 @@ export function resolveRound(state: GameState): RoundResolutionResult {
         players,
         drawPile,
         trumpCardAvailable,
+        ...(secondTrump ? { secondTrump } : {}),
         winnerIds,
         loserId,
         table: [],
@@ -483,6 +499,7 @@ export function resolveRound(state: GameState): RoundResolutionResult {
     defenderId: nextDefenderId,
     drawPile,
     trumpCardAvailable,
+    ...(secondTrump ? { secondTrump } : {}),
     table: [],
     defenderInitialHandSize: nextDefender.hand.length,
     winnerIds: [],
@@ -566,6 +583,7 @@ export function toPlayerView(state: GameState, playerId: string): PlayerView {
     trumpCardAvailable: state.trumpCardAvailable,
     table: state.table.map((pair) => ({ ...pair })),
     drawPileCount: availableDrawCount(state),
+    ...(state.secondTrump ? { secondTrump: state.secondTrump.revealed ? { card: state.secondTrump.card } : {} } : {}),
     discardCount: state.discardPile.length,
     winnerIds: [...state.winnerIds],
     loserId: state.loserId,

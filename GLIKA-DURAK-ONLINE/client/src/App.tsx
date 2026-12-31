@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createGuestSession, createLobbyRoom, enterLobbyRoom, joinLobbyRoom, leaveLobbyRoom, quickJoinLobbyRoom, listLobbyRooms, setPlayerName, startLobbyRoom, saveProfile, deleteProfile, DurakConnection, type DurakPlayerView, type GuestSession, type LobbyRoom, type SeatState, type Profile } from "./durak-client";
+import { createGuestSession, createLobbyRoom, enterLobbyRoom, joinLobbyRoom, leaveLobbyRoom, quickJoinLobbyRoom, listLobbyRooms, setPlayerName, startLobbyRoom, saveProfile, deleteProfile, redeemVipPass, DurakConnection, type DurakPlayerView, type GuestSession, type LobbyRoom, type SeatState, type Profile, type TableOptions } from "./durak-client";
 import { Table, type Action } from "./Table";
 import { Brand, Card, Lock, MatrixRain, Rules } from "./ui";
 import { Coins, type Smiley } from "./smileys";
@@ -17,7 +17,11 @@ const ERRORS: Record<string, string> = {
   ROOM_CLOSED: "Стол закрыт.",
   NOT_ENOUGH_PLAYERS: "Нужно хотя бы два игрока.",
   WRONG_CODE: "Неверный пароль.",
-  CHAT_TOO_FAST: "Не так быстро: смайлик раз в 3 секунды.",
+  CHAT_TOO_FAST: "Не так быстро.",
+  CHAT_VIP_ONLY: "Сообщения доступны только за столами GlikaVIP.",
+  VIP_REQUIRED: "Это стол GlikaVIP — доступ для пользователей Безопасного интернета.",
+  PASS_INVALID: "Пропуск в VIP устарел — нажмите кнопку в личном кабинете ещё раз.",
+  PASS_USED: "Этот пропуск уже использован — получите новый в личном кабинете.",
   NOT_ENOUGH_BUTTERFLIES: "Не хватает бабочек: смайлик стоит 10.",
   TOO_MANY_CODES: "Слишком много попыток. Подождите 10 минут.",
   INVALID_CODE: "Пароль — ровно 4 цифры.",
@@ -83,6 +87,9 @@ export default function App() {
   const [seat, setSeat] = useState<SeatState | null>(null);
   const connectionRef = useRef<DurakConnection | null>(null);
   const [locked, setLocked] = useState(false);
+  const [vipTable, setVipTable] = useState(false);
+  const [transferMode, setTransferMode] = useState(false);
+  const [secondTrump, setSecondTrump] = useState(false);
   const [newCode, setNewCode] = useState("");
   /** Пароль моего приватного стола — чтобы продиктовать друзьям. */
   const [myCode, setMyCode] = useState(() => load("durak.code"));
@@ -298,7 +305,9 @@ export default function App() {
   const createTable = () => {
     if (locked && newCode.length !== 4) { setMessage(ERRORS.INVALID_CODE!); return; }
     void run("Не удалось создать стол.", async (token) => {
-      await take(token, await createLobbyRoom(API_URL, token, capacity, locked ? newCode : undefined));
+      const options: TableOptions = profile?.vip && vipTable
+        ? { vip: true, mode: transferMode ? "transfer" : "throw-in", secondTrump } : {};
+      await take(token, await createLobbyRoom(API_URL, token, capacity, locked ? newCode : undefined, options));
       if (locked) { save("durak.code", newCode); setMyCode(newCode); }
     });
   };
@@ -311,6 +320,20 @@ export default function App() {
     if (code) { save("durak.code", code); setMyCode(code); }
     setAsked(null);
   });
+
+  // Пришли по кнопке из кабинета или бота — открываем GlikaVIP.
+  useEffect(() => {
+    const pass = invite.current.get("vip");
+    if (!guest || !pass) return;
+    invite.current = new URLSearchParams();
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    void run("Не удалось открыть GlikaVIP.", async (token) => {
+      const open = await redeemVipPass(API_URL, token, pass);
+      await syncProfile();
+      setVipTable(open);
+      setMessage(open ? "Добро пожаловать в GlikaVIP!" : "Подписка не активна — VIP пока закрыт.");
+    });
+  }, [guest]);
 
   // Пришли по приглашению — садимся сразу; без верного пароля спрашиваем его.
   useEffect(() => {
@@ -376,7 +399,7 @@ export default function App() {
         onAction={(action: Action) => { setMessage(""); connectionRef.current?.action(action); }}
         onExit={exitTable} onLeave={quitGame} onReconnect={() => connect(roomId)}
         canAgain={(seat?.playerCount ?? 0) >= 2} onAgain={startNow}
-        bubbles={demo ? {} : bubbles} butterflies={profile?.butterflies ?? null}
+        bubbles={demo ? {} : bubbles} butterflies={profile?.butterflies ?? null} vip={!demo && Boolean(seat?.vip)} transferGame={!demo && seat?.mode === "transfer"}
         onSmiley={(smiley) => { setMessage(""); connectionRef.current?.chat(smiley.kind, smiley.value); }} />
     </>;
   }
@@ -392,7 +415,8 @@ export default function App() {
   /* Мой стол — первая строка списка: состояние и действия в одном месте. */
   const mine = roomId && <li className="mine">
     <div>
-      <b>{myCode && <Lock />}Ваш стол</b>
+      <b>{myCode && <Lock />}Ваш стол{seat?.vip && <span className="vip-tag">VIP</span>}</b>
+      {seat?.vip && <small>{seat.mode === "transfer" ? "Переводной" : "Подкидной"}{seat.secondTrump ? " · два козыря" : ""}</small>}
       <small>{waiting ? `${places} · ${enough ? "можно начинать" : "ждём игроков"}`
         : queued ? `${places} · идёт партия, вы играете со следующей`
         : over ? `${places} · партия окончена`
@@ -417,7 +441,7 @@ export default function App() {
       : <ul>
           {mine}
           {openRooms.map((room) => <li key={room.roomId}>
-            <div><b>{room.private && <Lock />}{room.ownerName ? `Стол игрока ${room.ownerName}` : `Стол ${room.roomId.slice(0, 4).toUpperCase()}`}</b><small>{room.playerCount} из {room.capacity} мест занято{room.status === "active" ? " · идёт партия, сядете в следующую" : ""}</small></div>
+            <div><b>{room.private && <Lock />}{room.ownerName ? `Стол игрока ${room.ownerName}` : `Стол ${room.roomId.slice(0, 4).toUpperCase()}`}{room.vip && <span className="vip-tag">VIP</span>}</b><small>{room.playerCount} из {room.capacity} мест занято{room.vip ? ` · ${room.mode === "transfer" ? "переводной" : "подкидной"}${room.secondTrump ? ", два козыря" : ""}` : ""}{room.status === "active" ? " · идёт партия, сядете в следующую" : ""}</small></div>
             <button type="button" className="btn small" disabled={!guest || busy}
               onClick={() => { if (room.private) { setMessage(""); setAsked({ roomId: room.roomId, code: "" }); } else void sitAt(room.roomId); }}>Сесть</button>
           </li>)}
@@ -465,6 +489,27 @@ export default function App() {
                 aria-pressed={capacity === count} onClick={() => setCapacity(count)}>{count}</button>)}
             </div>
             <button type="button" className="btn primary wide" disabled={!guest || busy} onClick={quickJoin}>Быстрая игра</button>
+            <div className="vip-box">
+              <b>Glika<em>VIP</em></b>
+              {profile?.vip ? <>
+                <label className="check">
+                  <input type="checkbox" checked={vipTable} onChange={(event) => setVipTable(event.target.checked)} />
+                  Создать VIP-стол
+                </label>
+                {vipTable && <>
+                  <div className="seats two" role="group" aria-label="Режим игры">
+                    <button type="button" className={transferMode ? "" : "active"} aria-pressed={!transferMode} onClick={() => setTransferMode(false)}>Подкидной</button>
+                    <button type="button" className={transferMode ? "active" : ""} aria-pressed={transferMode} onClick={() => setTransferMode(true)}>Переводной</button>
+                  </div>
+                  <label className="check">
+                    <input type="checkbox" checked={secondTrump} onChange={(event) => setSecondTrump(event.target.checked)} />
+                    Второй козырь
+                  </label>
+                </>}
+                <small>Смайлики бесплатно и короткие сообщения</small>
+              </> : <small>Переводной дурак, второй козырь, смайлики без бабочек и свои сообщения — для пользователей Безопасного интернета.{" "}
+                <a href={VPN_URL} target="_blank" rel="noopener noreferrer">Получить доступ в личном кабинете</a></small>}
+            </div>
             <label className="check">
               <input type="checkbox" checked={locked} onChange={(event) => setLocked(event.target.checked)} />
               Приватный стол с паролем

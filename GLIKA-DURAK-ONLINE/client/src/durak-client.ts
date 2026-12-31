@@ -3,11 +3,16 @@ let playerName = "";
 export const setPlayerName = (name: string) => { playerName = name.trim(); };
 
 export interface GuestSession { token: string; userId: string; expiresAt: number; }
-export interface LobbyRoom { private?: boolean; ownerName?: string; roomId: string; capacity: number; playerCount: number; status: string; createdAt: number; expiresAt: number; }
-export interface Profile { name: string; games: number; losses: number; butterflies: number; key?: string; }
+export interface TableOptions { vip?: boolean; mode?: "throw-in" | "transfer"; secondTrump?: boolean; }
+export interface LobbyRoom extends TableOptions { private?: boolean; ownerName?: string; roomId: string; capacity: number; playerCount: number; status: string; createdAt: number; expiresAt: number; }
+export interface Profile { name: string; games: number; losses: number; butterflies: number; vip?: boolean; key?: string; }
 export async function saveProfile(apiUrl: string, token: string, name: string): Promise<Profile | null> {
   const body = await lobbyRequest<{ profile: Profile | null }>(apiUrl, token, "/lobby/profile", { method: "POST", body: JSON.stringify({ name }) });
   return body.profile;
+}
+export async function redeemVipPass(apiUrl: string, token: string, pass: string): Promise<boolean> {
+  const body = await lobbyRequest<{ vip: boolean }>(apiUrl, token, "/lobby/vip", { method: "POST", body: JSON.stringify({ pass }) });
+  return body.vip;
 }
 export async function deleteProfile(apiUrl: string, token: string): Promise<void> {
   await lobbyRequest(apiUrl, token, "/lobby/profile/delete", { method: "POST", body: "{}" });
@@ -37,13 +42,13 @@ export async function listLobbyRooms(apiUrl: string, token: string): Promise<Lob
   const body = await lobbyRequest<{ rooms: LobbyRoom[] }>(apiUrl, token, "/lobby/rooms");
   return body.rooms;
 }
-export async function createLobbyRoom(apiUrl: string, token: string, capacity: number, code?: string): Promise<LobbyRoom> {
+export async function createLobbyRoom(apiUrl: string, token: string, capacity: number, code?: string, options: TableOptions = {}): Promise<LobbyRoom> {
   const body = await lobbyRequest<{ room: LobbyRoom }>(apiUrl, token, "/lobby/rooms", {
-    method: "POST", body: JSON.stringify({ capacity, name: playerName, ...(code ? { code } : {}) }),
+    method: "POST", body: JSON.stringify({ capacity, name: playerName, ...options, ...(code ? { code } : {}) }),
   });
   return body.room;
 }
-export interface SeatState { status: "waiting" | "active" | "queued" | "over"; playing?: boolean; playerCount?: number; capacity?: number; }
+export interface SeatState extends TableOptions { status: "waiting" | "active" | "queued" | "over"; playing?: boolean; playerCount?: number; capacity?: number; }
 const roomRequest = <T,>(apiUrl: string, token: string, path: string, roomId: string) =>
   lobbyRequest<T>(apiUrl, token, path, { method: "POST", body: JSON.stringify({ roomId, name: playerName }) });
 export const enterLobbyRoom = (apiUrl: string, token: string, roomId: string) =>
@@ -84,6 +89,7 @@ export interface DurakPlayerView {
   defenderId: string;
   trumpCard: DurakCard;
   trumpSuit: DurakSuit;
+  secondTrump?: { card?: DurakCard };
   trumpCardAvailable: boolean;
   table: DurakPair[];
   drawPileCount: number;
@@ -104,7 +110,7 @@ export interface DurakServerError {
   code: string;
 }
 export type DurakMessage = DurakRoomStateMessage | DurakServerError | { type: "pong"; at: number }
-  | { type: "chat"; from: string; kind: "sticker" | "emoji"; value: string }
+  | { type: "chat"; from: string; kind: "sticker" | "emoji" | "text"; value: string }
   | { type: "wallet"; butterflies: number };
 
 export class DurakConnection {
@@ -170,7 +176,7 @@ export class DurakConnection {
     }));
   }
 
-  chat(kind: "sticker" | "emoji", value: string): void {
+  chat(kind: "sticker" | "emoji" | "text", value: string): void {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ type: "chat", roomId: this.roomId, kind, value }));
   }
 

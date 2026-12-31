@@ -6,11 +6,13 @@ export function compareRanks(a: Card, b: Card): number {
 }
 
 /** Whether attack can be beaten by defense under standard Durak rules. */
-export function canBeat(attack: Card, defense: Card, trumpSuit: Suit): boolean {
+export function canBeat(attack: Card, defense: Card, trumps: Suit | readonly Suit[]): boolean {
   if (attack.suit === defense.suit) {
     return defense.rank > attack.rank;
   }
-  return defense.suit === trumpSuit && attack.suit !== trumpSuit;
+  // With two trump suits neither beats the other: only a higher card of the same suit does.
+  const isTrump = (suit: Suit) => typeof trumps === "string" ? suit === trumps : trumps.includes(suit);
+  return isTrump(defense.suit) && !isTrump(attack.suit);
 }
 
 /** A card can be transferred by rank only; table/turn limits are checked by the engine. */

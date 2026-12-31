@@ -38,7 +38,7 @@ export function canAddAttack(
 export function canDefend(
   pair: AttackPair,
   defense: Card,
-  trumpSuit: Suit,
+  trumpSuit: Suit | readonly Suit[],
 ): boolean {
   return pair.defense === undefined && canBeat(pair.attack, defense, trumpSuit);
 }

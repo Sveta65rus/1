@@ -7,7 +7,12 @@ export interface CreateLobbyRoomInput {
   readonly expiresInMs?: number;
   /** Set for a private table. */
   readonly codeHash?: string;
+  readonly vip?: boolean;
+  readonly mode?: "throw-in" | "transfer";
+  readonly secondTrump?: boolean;
 }
+
+export interface TableRules { readonly vip: boolean; readonly mode: "throw-in" | "transfer"; readonly secondTrump: boolean; }
 
 export interface LobbyRoomSummary {
   readonly roomId: string;
@@ -15,6 +20,9 @@ export interface LobbyRoomSummary {
   readonly capacity: number;
   readonly playerCount: number;
   readonly private: boolean;
+  readonly vip: boolean;
+  readonly mode: "throw-in" | "transfer";
+  readonly secondTrump: boolean;
   readonly status: "waiting" | "starting" | "active";
   readonly createdAt: number;
   readonly expiresAt: number;
@@ -29,6 +37,9 @@ interface LobbyRoomRow {
   created_at: Date | string;
   expires_at: Date | string;
   code_hash?: string | null;
+  vip?: boolean;
+  mode?: "throw-in" | "transfer";
+  second_trump?: boolean;
 }
 
 const DEFAULT_EXPIRY_MS = 30 * 60_000;
@@ -48,6 +59,9 @@ function mapRoom(row: LobbyRoomRow): LobbyRoomSummary {
     playerCount: Number(row.player_count),
     status: row.status,
     private: Boolean(row.code_hash),
+    vip: Boolean(row.vip),
+    mode: row.mode ?? "throw-in",
+    secondTrump: Boolean(row.second_trump),
     createdAt: toTime(row.created_at),
     expiresAt: toTime(row.expires_at),
   };
@@ -73,10 +87,11 @@ export class PostgresDurakLobbyStore {
     try {
       await client.query("BEGIN");
       const inserted = await client.query<LobbyRoomRow>(
-        `INSERT INTO durak_lobby_rooms (room_id, owner_user_id, mode, capacity, expires_at, code_hash)
-         VALUES ($1, $2, 'throw-in', $3, to_timestamp($4 / 1000.0), $5)
-         RETURNING room_id, owner_user_id, capacity, status, created_at, expires_at, code_hash, 1::bigint AS player_count`,
-        [roomId, input.ownerUserId, input.capacity, this.now() + expiresInMs, input.codeHash ?? null],
+        `INSERT INTO durak_lobby_rooms (room_id, owner_user_id, mode, capacity, expires_at, code_hash, vip, second_trump)
+         VALUES ($1, $2, $6, $3, to_timestamp($4 / 1000.0), $5, $7, $8)
+         RETURNING room_id, owner_user_id, capacity, status, created_at, expires_at, code_hash, vip, mode, second_trump, 1::bigint AS player_count`,
+        [roomId, input.ownerUserId, input.capacity, this.now() + expiresInMs, input.codeHash ?? null,
+          input.mode ?? "throw-in", input.vip ?? false, input.secondTrump ?? false],
       );
       await client.query("INSERT INTO durak_lobby_seats (room_id, seat_number, user_id) VALUES ($1, 1, $2)", [roomId, input.ownerUserId]);
       await client.query("COMMIT");
@@ -113,7 +128,7 @@ export class PostgresDurakLobbyStore {
     for (const seat of silent.rows) await this.leaveRoom(seat.user_id, seat.room_id);
     const result = await this.pool.query<LobbyRoomRow>(
       `SELECT r.room_id, r.owner_user_id, r.capacity, r.status,
-              COUNT(s.user_id)::bigint AS player_count, r.created_at, r.expires_at, r.code_hash
+              COUNT(s.user_id)::bigint AS player_count, r.created_at, r.expires_at, r.code_hash, r.vip, r.mode, r.second_trump
        FROM durak_lobby_rooms r
        JOIN durak_lobby_seats s ON s.room_id = r.room_id
        WHERE (r.status = 'waiting' AND r.expires_at > to_timestamp($1 / 1000.0))
@@ -282,6 +297,13 @@ export class PostgresDurakLobbyStore {
     finally { client.release(); }
   }
 
+  async getTableRules(roomId: string): Promise<TableRules> {
+    const result = await this.pool.query<{ vip: boolean; mode: "throw-in" | "transfer"; second_trump: boolean }>(
+      "SELECT vip, mode, second_trump FROM durak_lobby_rooms WHERE room_id = $1", [roomId]);
+    const row = result.rows[0];
+    return { vip: Boolean(row?.vip), mode: row?.mode ?? "throw-in", secondTrump: Boolean(row?.second_trump) };
+  }
+
   async getCodeHash(roomId: string): Promise<string | null> {
     const result = await this.pool.query<{ code_hash: string | null }>(
       "SELECT code_hash FROM durak_lobby_rooms WHERE room_id = $1", [roomId]);
@@ -317,7 +339,7 @@ export class PostgresDurakLobbyStore {
     try {
       await client.query("BEGIN");
       const locked = await client.query<LobbyRoomRow>(
-        `SELECT room_id, owner_user_id, capacity, status, 0::bigint AS player_count, created_at, expires_at, code_hash
+        `SELECT room_id, owner_user_id, capacity, status, 0::bigint AS player_count, created_at, expires_at, code_hash, vip, mode, second_trump
          FROM durak_lobby_rooms WHERE room_id = $1 FOR UPDATE`, [roomId]);
       const row = locked.rows[0];
       // за идущий стол тоже можно сесть: новичок ждёт следующей партии

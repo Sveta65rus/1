@@ -12,6 +12,7 @@ export const SIX_PLAYER_HAND_SIZE = 5;
 export function createInitialDeal(
   playerIds: readonly string[],
   random?: RandomSource,
+  options: { readonly secondTrump?: boolean } = {},
 ): InitialDeal {
   if (playerIds.length < 2 || playerIds.length > 6) {
     throw new RangeError("A Durak table must have between 2 and 6 players");
@@ -39,7 +40,12 @@ export function createInitialDeal(
     throw new Error("Unable to select trump card");
   }
 
+  // The hidden card must bring a new suit, so take the first such card out of the draw pile.
+  const hidden = options.secondTrump ? remaining.findIndex((card) => card.suit !== trumpCard.suit) : -1;
+  const secondTrumpCard = hidden >= 0 ? remaining.splice(hidden, 1)[0] : undefined;
+
   return {
+    ...(secondTrumpCard ? { secondTrumpCard } : {}),
     players: playerIds.map((playerId, index) => ({
       playerId,
       hand: hands[index]!,

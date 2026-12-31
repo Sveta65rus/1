@@ -1,5 +1,5 @@
 import type { GameEvent, GameState, PlayerView } from "../game/engine/state.js";
-import { toPlayerView } from "../game/engine/state.js";
+import { availableDrawCount, toPlayerView } from "../game/engine/state.js";
 import type { TurnDeadline, TurnDeadlineRepository } from "./turn-clock.js";
 
 /** Minimal structural subset of node-postgres; inject a Pool from the host server. */
@@ -99,7 +99,7 @@ const LOSS_REWARD = 10;
 function scoreChanges(before: GameState, after: GameState): [string, number, number][] {
   if (before.phase === "finished") return [];
   const staying = new Set(after.players.map((player) => player.id));
-  const deckEmpty = before.drawPile.length === 0 && !before.trumpCardAvailable;
+  const deckEmpty = availableDrawCount(before) === 0;
   const changes: [string, number, number][] = before.players
     .filter((player) => !staying.has(player.id))
     .map((player) => deckEmpty && player.hand.length === 0 ? [player.id, 0, WIN_REWARD] : [player.id, 1, 0]);

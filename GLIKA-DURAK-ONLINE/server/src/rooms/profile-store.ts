@@ -49,6 +49,27 @@ export class PostgresProfileStore {
     return renamed.rows[0]!;
   }
 
+  /** Burns a pass; false if it was already used. */
+  async usePass(nonce: string, expiresAt: number): Promise<boolean> {
+    await this.pool.query("DELETE FROM durak_vip_passes WHERE expires_at < NOW()");
+    const result = await this.pool.query(
+      "INSERT INTO durak_vip_passes (nonce, expires_at) VALUES ($1, to_timestamp($2 / 1000.0)) ON CONFLICT DO NOTHING",
+      [nonce, expiresAt]);
+    return result.rowCount === 1;
+  }
+
+  /** One subscription opens VIP for one profile at a time: linking a new one takes it from the old. */
+  async linkSubscription(userId: string, subject: string): Promise<void> {
+    await this.pool.query("UPDATE durak_profiles SET vip_subject = NULL WHERE vip_subject = $1 AND user_id <> $2", [subject, userId]);
+    await this.pool.query("UPDATE durak_profiles SET vip_subject = $2 WHERE user_id = $1", [userId, subject]);
+  }
+
+  async getSubscription(userId: string): Promise<string | null> {
+    const result = await this.pool.query<{ vip_subject: string | null }>(
+      "SELECT vip_subject FROM durak_profiles WHERE user_id = $1", [userId]);
+    return result.rows[0]?.vip_subject ?? null;
+  }
+
   /** Takes the price if the player has it; returns what is left, or null if not. */
   async spend(userId: string, price: number): Promise<number | null> {
     const result = await this.pool.query<{ butterflies: number }>(
