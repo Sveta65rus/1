@@ -485,6 +485,73 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
     await expect(store.getReconnectSnapshot(id, "intruder")).rejects.toThrow("Player is not a member");
     expect(await store.getRoomEvents(id, 0)).toHaveLength(1);
   });
+
+  it("remembers a player by key and counts finished games and walk-outs", async () => {
+    const origin = "https://game.glika.example";
+    const runtime = await createDurakRuntime({
+      databaseUrl: connectionString!,
+      turnTimeoutMs: 60_000,
+      gateway: {
+        authenticate: async () => null, getRoomPolicy: async () => null, verifyPassword: () => false,
+        allowedOrigins: [origin], guestSessionSecret: "profile-test-".repeat(4),
+      },
+    });
+    try {
+      runtime.server.listen(0, "127.0.0.1");
+      await once(runtime.server, "listening");
+      const address = runtime.server.address();
+      if (!address || typeof address === "string") throw new Error("Missing runtime test address");
+      const post = async (path: string, body: unknown, token?: string) => {
+        const response = await fetch(`http://127.0.0.1:${address.port}${path}`, {
+          method: "POST", body: JSON.stringify(body),
+          headers: { origin, "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        });
+        return { status: response.status, body: await response.json() as any };
+      };
+      const a = (await post("/auth/guest", {})).body;
+      const b = (await post("/auth/guest", {})).body;
+      expect((await post("/lobby/profile", {}, a.token)).body.profile).toBeNull();
+      const saved = (await post("/lobby/profile", { name: "  Анна  " }, a.token)).body.profile;
+      expect(saved).toMatchObject({ name: "Анна", games: 0, losses: 0 });
+      expect(saved.key).toMatch(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){4}$/);
+      expect((await post("/lobby/profile", { name: "Аня" }, a.token)).body.profile).not.toHaveProperty("key");
+      await post("/lobby/profile", { name: "Борис" }, b.token);
+
+      // another device: the key alone brings the same player back, however it is typed
+      const back = await post("/auth/guest", { profileKey: saved.key.toLowerCase().replace(/-/g, " ") });
+      expect(back.body.userId).toBe(a.userId);
+      expect((await post("/auth/guest", { profileKey: "0000-0000-0000-0000-0000" })).status).toBe(404);
+
+      const deal = (): GameState => createGameState(createInitialDeal([a.userId, b.userId]),
+        { mode: "throw-in", attackerId: a.userId, defenderId: b.userId });
+      const score = async (token: string) => (await post("/lobby/profile", {}, token)).body.profile;
+
+      // A plays the game to its end and loses; B wins
+      const first = roomId();
+      await store.createRoom(first, deal());
+      const finished: GameState = { ...deal(), phase: "finished", loserId: a.userId, winnerIds: [b.userId] };
+      for (const commandId of ["end", "end"]) {
+        await store.commitTransition({ roomId: first, commandId, expectedVersion: 0, nextState: finished, events: [] });
+      }
+      expect(await score(a.token)).toMatchObject({ games: 1, losses: 1 });
+      expect(await score(b.token)).toMatchObject({ games: 1, losses: 0 });
+
+      // B walks out with cards in hand: that is B's loss
+      const second = roomId();
+      const state = deal();
+      await store.createRoom(second, state);
+      const coordinator = new DurakRoomCoordinator(store, { turnTimeoutMs: 60_000 });
+      await coordinator.removePlayer(second, b.userId, "walk-out");
+      expect(await score(b.token)).toMatchObject({ games: 2, losses: 1 });
+      expect(await score(a.token)).toMatchObject({ games: 2, losses: 1 });
+
+      await post("/lobby/profile/delete", {}, a.token);
+      expect(await score(a.token)).toBeNull();
+      expect((await post("/auth/guest", { profileKey: saved.key })).status).toBe(404);
+    } finally {
+      await runtime.close();
+    }
+  });
 });
 
 void suite;

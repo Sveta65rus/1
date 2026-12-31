@@ -4,10 +4,22 @@ export const setPlayerName = (name: string) => { playerName = name.trim(); };
 
 export interface GuestSession { token: string; userId: string; expiresAt: number; }
 export interface LobbyRoom { private?: boolean; ownerName?: string; roomId: string; capacity: number; playerCount: number; status: string; createdAt: number; expiresAt: number; }
-export async function createGuestSession(apiUrl: string, token?: string): Promise<GuestSession> {
+export interface Profile { name: string; games: number; losses: number; key?: string; }
+export async function saveProfile(apiUrl: string, token: string, name: string): Promise<Profile | null> {
+  const body = await lobbyRequest<{ profile: Profile | null }>(apiUrl, token, "/lobby/profile", { method: "POST", body: JSON.stringify({ name }) });
+  return body.profile;
+}
+export async function deleteProfile(apiUrl: string, token: string): Promise<void> {
+  await lobbyRequest(apiUrl, token, "/lobby/profile/delete", { method: "POST", body: "{}" });
+}
+export async function createGuestSession(apiUrl: string, token?: string, profileKey?: string): Promise<GuestSession> {
   const response = await fetch(new URL("/auth/guest", apiUrl), {
     method: "POST",
-    ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
+    headers: {
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...(profileKey ? { "content-type": "application/json" } : {}),
+    },
+    ...(profileKey ? { body: JSON.stringify({ profileKey }) } : {}),
   });
   if (!response.ok) throw new Error(`GUEST_AUTH_${response.status}`);
   return response.json() as Promise<GuestSession>;

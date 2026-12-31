@@ -4,6 +4,7 @@ import { DurakRoomCoordinator, type DurakRoomCoordinatorOptions } from "./rooms/
 import { createDurakGateway, recoverStartingLobbyRooms, type DurakGatewayOptions } from "./rooms/durak-gateway.js";
 import { PostgresDurakStore, type PgPool } from "./rooms/postgres-durak-store.js";
 import { PostgresDurakLobbyStore } from "./rooms/durak-lobby-store.js";
+import { PostgresProfileStore } from "./rooms/profile-store.js";
 
 export interface DurakRuntimeOptions {
   readonly databaseUrl: string;
@@ -52,6 +53,7 @@ export async function createDurakRuntime(options: DurakRuntimeOptions): Promise<
       ...options.gateway,
       coordinator,
       lobbyStore,
+      profileStore: new PostgresProfileStore(pool as unknown as PgPool),
     });
 
     await recoverStartingLobbyRooms(lobbyStore, coordinator);

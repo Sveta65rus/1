@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
-import { PlayerNames } from "./player-names.js";
+import { cleanName, PlayerNames } from "./player-names.js";
+import { hashProfileKey, type PostgresProfileStore } from "./profile-store.js";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
 import { WebSocket, WebSocketServer, type RawData } from "ws";
@@ -23,6 +24,8 @@ export interface AuthenticatedDurakPrincipal {
 }
 
 export interface DurakGatewayOptions {
+  /** Remembered names and scores; without it everyone is an anonymous guest. */
+  readonly profileStore?: Pick<PostgresProfileStore, "findUserId" | "get" | "save" | "remove">;
   readonly coordinator: DurakRoomCoordinator;
   readonly authenticate: (request: IncomingMessage) => Promise<AuthenticatedDurakPrincipal | null>;
   readonly getRoomPolicy: (roomId: string) => Promise<RoomAccessPolicy | null>;
@@ -288,6 +291,25 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         return;
       }
 
+      if (request.method === "POST" && (url.pathname === "/lobby/profile" || url.pathname === "/lobby/profile/delete")) {
+        const profiles = options.profileStore;
+        if (!profiles) {
+          respond( 503, { error: "PROFILES_UNAVAILABLE" });
+          return;
+        }
+        if (url.pathname === "/lobby/profile/delete") {
+          await profiles.remove(principal.userId);
+          names.set(principal.userId, "");
+          respond( 200, { profile: null });
+          return;
+        }
+        const body = await readJsonBody(request);
+        const name = cleanName(body?.name);
+        if (name) names.set(principal.userId, name);
+        respond( 200, { profile: name ? await profiles.save(principal.userId, name) : await profiles.get(principal.userId) });
+        return;
+      }
+
       if (request.method === "POST" && url.pathname === "/lobby/rooms") {
         const body = await readJsonBody(request);
         if (!body || !Number.isInteger(body.capacity) || (body.capacity as number) < 2 || (body.capacity as number) > 6) {
@@ -442,7 +464,10 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         return;
       }
       const respond = (status: number, body: unknown) => writeHttp(response, status, body, origin);
-      request.resume();
+      // A saved key brings the same player back after the short token has expired, or on another device.
+      const body = await readJsonBody(request).catch(() => null);
+      const keyHash = options.profileStore ? hashProfileKey(body?.profileKey) : null;
+      const remembered = keyHash ? await options.profileStore!.findUserId(keyHash) : null;
       const address = request.socket.remoteAddress ?? "unknown";
       const currentTime = now();
       // Expire old buckets before allocating a new one. Keep the map bounded:
@@ -460,15 +485,20 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         guestIssueWindows.set(address, window);
       }
       const returning = authenticateGuestBearerRequest(request, options.guestSessionSecret, currentTime);
-      if (!returning) window.count += 1;
-      if (!returning && window.count > 10) {
+      const known = remembered ?? returning?.userId;
+      if (!known) window.count += 1;
+      if (!known && window.count > 10) {
         respond( 429, { error: "RATE_LIMITED" });
+        return;
+      }
+      if (body?.profileKey !== undefined && !remembered) {
+        respond( 404, { error: "PROFILE_NOT_FOUND" });
         return;
       }
       try {
         const session = issueGuestSession(options.guestSessionSecret, {
           now: currentTime,
-          ...(returning ? { userId: returning.userId } : {}),
+          ...(known ? { userId: known } : {}),
           ...(options.guestSessionTtlMs ? { ttlMs: options.guestSessionTtlMs } : {}),
         });
         respond( 201, {

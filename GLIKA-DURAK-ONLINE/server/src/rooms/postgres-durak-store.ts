@@ -90,6 +90,24 @@ function mapDeadline(row: DeadlineRow): TurnDeadline {
 }
 
 /**
+ * Who has just finished playing and whether they lost: leavers at once (quitting
+ * with cards in hand is a loss), everyone else when the game ends.
+ */
+function scoreChanges(before: GameState, after: GameState): [string, number][] {
+  if (before.phase === "finished") return [];
+  const staying = new Set(after.players.map((player) => player.id));
+  const deckEmpty = before.drawPile.length === 0 && !before.trumpCardAvailable;
+  const changes: [string, number][] = before.players
+    .filter((player) => !staying.has(player.id))
+    .map((player) => [player.id, deckEmpty && player.hand.length === 0 ? 0 : 1]);
+  if (after.phase === "finished") {
+    for (const player of after.players) changes.push([player.id, player.id === after.loserId ? 1 : 0]);
+  }
+  // one lock order for all rooms
+  return changes.sort(([a], [b]) => a.localeCompare(b));
+}
+
+/**
  * PostgreSQL-backed room state, command deduplication, event journal and
  * turn-deadline repository. The host must authenticate room membership before
  * exposing snapshots or invoking connection-state changes.
@@ -192,6 +210,13 @@ export class PostgresDurakStore implements TurnDeadlineRepository {
          VALUES ($1, $2, $3, $4::jsonb)`,
         [input.roomId, input.commandId, version, JSON.stringify(input.events)],
       );
+
+      for (const [userId, lost] of scoreChanges(lockedRoom.state, input.nextState)) {
+        await client.query(
+          "UPDATE durak_profiles SET games = games + 1, losses = losses + $2 WHERE user_id = $1",
+          [userId, lost],
+        );
+      }
 
       if (input.deadline === null) {
         await client.query("DELETE FROM durak_turn_deadlines WHERE room_id = $1", [input.roomId]);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createGuestSession, createLobbyRoom, enterLobbyRoom, joinLobbyRoom, leaveLobbyRoom, quickJoinLobbyRoom, listLobbyRooms, setPlayerName, startLobbyRoom, DurakConnection, type DurakPlayerView, type GuestSession, type LobbyRoom, type SeatState } from "./durak-client";
+import { createGuestSession, createLobbyRoom, enterLobbyRoom, joinLobbyRoom, leaveLobbyRoom, quickJoinLobbyRoom, listLobbyRooms, setPlayerName, startLobbyRoom, saveProfile, deleteProfile, DurakConnection, type DurakPlayerView, type GuestSession, type LobbyRoom, type SeatState, type Profile } from "./durak-client";
 import { Table, type Action } from "./Table";
 import { Brand, Card, Lock, MatrixRain, Rules } from "./ui";
 
@@ -50,6 +50,17 @@ const DEMO_VIEW: DurakPlayerView = {
   drawPileCount: 23, discardCount: 0, winnerIds: [], loserId: null,
 };
 
+/** Гость по умолчанию; с сохранённым кодом профиля — тот же игрок, что и раньше. */
+async function signIn(token?: string): Promise<GuestSession> {
+  const key = load("durak.key");
+  try { return await createGuestSession(API_URL, token, key || undefined); }
+  catch (error) {
+    if (!key || !(error instanceof Error) || error.message !== "GUEST_AUTH_404") throw error;
+    save("durak.key", "");
+    return createGuestSession(API_URL, token);
+  }
+}
+
 export default function App() {
   const [screen, setScreen] = useState<"home" | "table">("home");
   const [demo, setDemo] = useState(false);
@@ -87,10 +98,15 @@ export default function App() {
     stayOut.current = false;
   };
 
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [account, setAccount] = useState<"show" | "enter" | "delete" | null>(null);
+  const [typedKey, setTypedKey] = useState("");
+  const [accountNote, setAccountNote] = useState("");
+
   const adopt = (session: GuestSession) => { save("durak.guest", session.token); setGuest(session); };
 
   useEffect(() => {
-    createGuestSession(API_URL, load("durak.guest") || undefined).then(adopt)
+    signIn(load("durak.guest") || undefined).then(adopt)
       .catch(() => setMessage("Сервер игры не отвечает. Обновите страницу через минуту."));
     return () => connectionRef.current?.disconnect();
   }, []);
@@ -99,7 +115,7 @@ export default function App() {
     const sync = (event: StorageEvent) => {
       if (event.key === "durak.room") { setRoomIdState(event.newValue ?? ""); setSeat(null); }
       if (event.key === "durak.guest" && event.newValue) {
-        createGuestSession(API_URL, event.newValue).then(setGuest).catch(() => undefined);
+        signIn(event.newValue).then(setGuest).catch(() => undefined);
       }
     };
     window.addEventListener("storage", sync);
@@ -110,10 +126,62 @@ export default function App() {
   useEffect(() => {
     if (!guest) return;
     const timer = window.setTimeout(() => {
-      createGuestSession(API_URL, guest.token).then(adopt).catch(() => setGuest({ ...guest }));
+      signIn(guest.token).then(adopt).catch(() => setGuest({ ...guest }));
     }, 13 * 60_000);
     return () => window.clearTimeout(timer);
   }, [guest]);
+
+  /** Запоминает имя (с первым именем заводится профиль) и обновляет счёт. */
+  const syncProfile = async () => {
+    if (!guest) return;
+    try {
+      const saved = await saveProfile(API_URL, load("durak.guest") || guest.token, load("durak.name"));
+      if (saved?.key) save("durak.key", saved.key);
+      if (saved && !load("durak.name")) rename(saved.name);
+      setProfile(saved);
+    } catch { /* без профиля играть всё равно можно */ }
+  };
+
+  useEffect(() => {
+    if (screen === "home") void syncProfile();
+  }, [guest?.userId, screen]);
+
+  const openAccount = (view: "show" | "enter" | "delete") => { setAccountNote(""); setTypedKey(""); setAccount(view); };
+
+  const copyKey = async () => {
+    try { await navigator.clipboard.writeText(load("durak.key")); setAccountNote("Код скопирован."); }
+    catch { setAccountNote("Не получилось скопировать — перепишите код."); }
+  };
+
+  const restoreProfile = async () => {
+    const key = typedKey.toUpperCase().replace(/[^0-9A-Z]/g, "").match(/.{1,4}/g)?.join("-") ?? "";
+    setBusy(true);
+    setAccountNote("");
+    try {
+      const session = await createGuestSession(API_URL, undefined, key);
+      if (roomId && guest) await leaveLobbyRoom(API_URL, load("durak.guest") || guest.token, roomId).catch(() => undefined);
+      save("durak.key", key);
+      save("durak.guest", session.token);
+      save("durak.name", "");
+      save("durak.room", "");
+      save("durak.code", "");
+      window.location.reload();
+    } catch (error) {
+      setAccountNote(error instanceof Error && error.message === "GUEST_AUTH_404" ? "Такого кода нет." : "Не получилось, попробуйте через минуту.");
+      setBusy(false);
+    }
+  };
+
+  const removeProfile = async () => {
+    if (!guest) return;
+    try {
+      await deleteProfile(API_URL, load("durak.guest") || guest.token);
+      save("durak.key", "");
+      rename("");
+      setProfile(null);
+      setAccount(null);
+    } catch { setAccountNote("Не получилось удалить профиль."); }
+  };
 
   const closeRoom = (notice: string) => {
     connectionRef.current?.disconnect();
@@ -359,7 +427,16 @@ export default function App() {
           <div className="panel">
             <label className="label" htmlFor="nick">Ваше имя</label>
             <input id="nick" className="nick" value={name} maxLength={16} placeholder="Как вас называть?"
-              autoComplete="nickname" onChange={(event) => rename(event.target.value)} />
+              autoComplete="nickname" onChange={(event) => rename(event.target.value)}
+              onBlur={() => { void syncProfile(); }} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
+            <div className="profile">
+              {profile && <small>Партий: <strong>{profile.games}</strong> · остались в дураках: <strong>{profile.losses}</strong></small>}
+              <div>
+                {profile && load("durak.key") && <button type="button" className="link" onClick={() => openAccount("show")}>Код переноса</button>}
+                <button type="button" className="link" disabled={!guest} onClick={() => openAccount("enter")}>У меня есть код</button>
+                {profile && <button type="button" className="link" onClick={() => openAccount("delete")}>Удалить профиль</button>}
+              </div>
+            </div>
             <span className="label">Игроков за новым столом</span>
             <div className="seats" role="group" aria-label="Игроков за новым столом">
               {[2, 3, 4, 5, 6].map((count) => <button type="button" key={count} className={capacity === count ? "active" : ""}
@@ -388,6 +465,31 @@ export default function App() {
       </footer>
     </main>
     {rules && <Rules onClose={() => setRules(false)} />}
+    {account && <div className="overlay" onClick={() => setAccount(null)}>
+      <form className="dialog leave" role="dialog" aria-modal="true" aria-label="Профиль" onClick={(event) => event.stopPropagation()}
+        onSubmit={(event) => { event.preventDefault(); if (account === "enter") void restoreProfile(); }}>
+        {account === "show" && <>
+          <h2>Код переноса</h2>
+          <p className="key">{load("durak.key")}</p>
+          <p className="notice">Введите его на другом устройстве, чтобы вернуть имя и счёт. Никому не показывайте: кто знает код, тот играет под вашим профилем.</p>
+          <button type="button" className="btn primary wide" onClick={() => { void copyKey(); }}>Скопировать</button>
+        </>}
+        {account === "enter" && <>
+          <h2>Введите код</h2>
+          {profile && <p className="notice">Нынешний профиль на этом устройстве заменится. Чтобы не потерять его, сначала сохраните его код.</p>}
+          <input className="nick" aria-label="Код переноса" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" autoComplete="off" autoFocus
+            maxLength={40} value={typedKey} onChange={(event) => setTypedKey(event.target.value)} />
+          <button type="submit" className="btn primary wide" disabled={busy || typedKey.replace(/[^0-9a-z]/gi, "").length !== 20}>Открыть профиль</button>
+        </>}
+        {account === "delete" && <>
+          <h2>Удалить профиль?</h2>
+          <p className="notice">Имя и счёт исчезнут навсегда, код переноса перестанет работать.</p>
+          <button type="button" className="btn wide danger" onClick={() => { void removeProfile(); }}>Удалить</button>
+        </>}
+        {accountNote && <p className="notice" role="status">{accountNote}</p>}
+        <button type="button" className="link" onClick={() => setAccount(null)}>Закрыть</button>
+      </form>
+    </div>}
     {asked && <div className="overlay" onClick={() => setAsked(null)}>
       <form className="dialog leave" role="dialog" aria-modal="true" aria-label="Пароль стола" onClick={(event) => event.stopPropagation()}
         onSubmit={(event) => { event.preventDefault(); if (asked.code.length === 4) void sitAt(asked.roomId, asked.code); }}>
