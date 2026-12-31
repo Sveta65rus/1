@@ -245,14 +245,15 @@ export class PostgresDurakLobbyStore {
     return row ? { playerCount: Number(row.player_count), capacity: Number(row.capacity) } : null;
   }
 
-  /** Give up a seat at a table that has not started; an empty table is closed. */
+  /** Give up a seat; an empty table is closed. The game itself is updated by the caller. */
   async leaveRoom(userId: string, roomId: string): Promise<void> {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
       const room = await client.query<{ status: string }>(
         "SELECT status FROM durak_lobby_rooms WHERE room_id = $1 FOR UPDATE", [roomId]);
-      if (room.rows[0]?.status === "waiting") {
+      const status = room.rows[0]?.status;
+      if (status === "waiting" || status === "active") {
         const seats = await client.query<{ user_id: string }>(
           "SELECT user_id FROM durak_lobby_seats WHERE room_id = $1 ORDER BY seat_number", [roomId]);
         const left = seats.rows.map((seat) => seat.user_id).filter((id) => id !== userId);
@@ -264,7 +265,8 @@ export class PostgresDurakLobbyStore {
               [roomId, left[index], index + 1]);
           }
           if (left.length === 0) {
-            await client.query("UPDATE durak_lobby_rooms SET status = 'cancelled', updated_at = NOW() WHERE room_id = $1", [roomId]);
+            await client.query("UPDATE durak_lobby_rooms SET status = $2, updated_at = NOW() WHERE room_id = $1",
+              [roomId, status === "active" ? "finished" : "cancelled"]);
           }
         }
       }

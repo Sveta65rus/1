@@ -513,6 +513,54 @@ export function addLatePlayer(state: GameState, playerId: string): GameState {
   return { ...state, drawPile, players: [...state.players, { id: playerId, hand, connected: true }] };
 }
 
+/**
+ * A player gives up their seat for good. Their cards go to the discard pile; if
+ * they were attacking or defending, the unfinished round is discarded too.
+ */
+export function removePlayer(state: GameState, playerId: string): GameState {
+  const leaver = state.players.find((player) => player.id === playerId);
+  if (!leaver || state.phase === "finished") return state;
+  const players = state.players.filter((player) => player !== leaver);
+  const inRound = playerId === state.attackerId || playerId === state.defenderId;
+  const tableCards = inRound
+    ? state.table.flatMap((pair) => pair.defense ? [pair.attack, pair.defense] : [pair.attack])
+    : [];
+  const next: GameState = {
+    ...state,
+    players,
+    discardPile: [...state.discardPile, ...leaver.hand, ...tableCards],
+    table: inRound ? [] : state.table,
+  };
+  const deckEmpty = availableDrawCount(state) === 0;
+  const stillPlaying = players.filter((player) => !deckEmpty || player.hand.length > 0);
+  if (stillPlaying.length < 2) {
+    const loserId = players.length < 2 ? playerId : stillPlaying[0]?.id ?? null;
+    return {
+      ...next,
+      phase: "finished",
+      table: [],
+      discardPile: [...state.discardPile, ...leaver.hand,
+        ...state.table.flatMap((pair) => pair.defense ? [pair.attack, pair.defense] : [pair.attack])],
+      loserId,
+      winnerIds: players.filter((player) => player.id !== loserId).map((player) => player.id),
+    };
+  }
+  if (!inRound) return next;
+  const eligible = new Set(stillPlaying.map((player) => player.id));
+  const attackerId = playerId !== state.attackerId && eligible.has(state.attackerId)
+    ? state.attackerId
+    : nextPlayerId(state, playerId === state.attackerId ? playerId : state.attackerId, eligible);
+  const defenderId = nextPlayerId(next, attackerId, eligible);
+  return {
+    ...next,
+    phase: "attack",
+    attackerId,
+    defenderId,
+    defenderInitialHandSize: players.find((player) => player.id === defenderId)!.hand.length,
+    lastRoundWasTaken: false,
+  };
+}
+
 /** Safe projection for one client: never exposes opponents' cards or the draw pile. */
 export function toPlayerView(state: GameState, playerId: string): PlayerView {
   const self = state.players.find((player) => player.id === playerId);

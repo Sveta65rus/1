@@ -22,7 +22,7 @@ if (allowedOrigins.length === 0) {
 
 const runtime = await createDurakRuntime({
   databaseUrl,
-  turnTimeoutMs: Number(process.env.DURAK_TURN_TIMEOUT_MS ?? 60_000),
+  turnTimeoutMs: Number(process.env.DURAK_TURN_TIMEOUT_MS ?? 15_000),
   gateway: {
     // Public rooms use short-lived, HMAC-signed guest identities.
     // GLIKA account/VPN adapters can be added without trusting browser IDs.

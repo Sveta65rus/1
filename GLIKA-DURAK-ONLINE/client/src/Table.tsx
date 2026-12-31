@@ -25,7 +25,7 @@ function useSecondsLeft(deadlineAt: number | null) {
   return deadlineAt === null ? null : Math.max(0, Math.ceil((deadlineAt - now) / 1000));
 }
 
-export function Table({ view, online, demo, notice, deadline, onAction, onExit, onReconnect }: {
+export function Table({ view, online, demo, notice, deadline, onAction, onExit, onLeave, onReconnect }: {
   view: DurakPlayerView;
   online: boolean;
   demo: boolean;
@@ -33,9 +33,11 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
   deadline: { playerId: string; deadlineAt: number } | null;
   onAction: (action: Action) => void;
   onExit: () => void;
+  onLeave: () => void;
   onReconnect: () => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
   const me = view.you.id;
   const seat = view.players.findIndex((player) => player.id === me);
   // соперники по кругу, начиная со следующего за мной
@@ -48,7 +50,12 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
   const hand = [...view.you.hand].sort((a, b) =>
     Number(a.suit === view.trumpSuit) - Number(b.suit === view.trumpSuit) || a.suit.localeCompare(b.suit) || a.rank - b.rank);
   const seconds = useSecondsLeft(playing && deadline ? deadline.deadlineAt : null);
-  const nameOf = (id: string) => id === me ? "Вы" : `Игрок ${view.players.findIndex((player) => player.id === id) + 1}`;
+  const nameOf = (id: string) => {
+    const index = view.players.findIndex((player) => player.id === id);
+    return view.players[index]?.name ?? `Игрок ${index + 1}`;
+  };
+  // в середине фразы «Игрок 2» пишем со строчной, а имя оставляем как есть
+  const inSentence = (id: string) => view.players.find((player) => player.id === id)?.name ?? nameOf(id).toLowerCase();
 
   const send = (action: Action) => { setSelected(null); onAction(action); };
   const myMove = !demo && online && (
@@ -72,10 +79,9 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
   const press = useRef<{ id: string; x: number; y: number; moved: boolean } | null>(null);
   const swallowClick = useRef(false);
   const [drag, setDrag] = useState<{ card: DurakCard; x: number; y: number } | null>(null);
-  const tap = (id: string) => {
+  const tap = (id: string, now: number) => {
     if (swallowClick.current) { swallowClick.current = false; return; }
-    const now = Date.now();
-    const double = lastTap.current.id === id && now - lastTap.current.at < 400;
+    const double = lastTap.current.id === id && now - lastTap.current.at < 500;
     lastTap.current = { id: double ? "" : id, at: now };
     if (double) { setSelected(id); play(id); }
     else setSelected(chosen === id ? null : id);
@@ -113,23 +119,23 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
   const playLabel = view.phase === "attack" ? "Ходить" : defending ? "Побить" : "Подкинуть";
 
   const status = view.phase === "finished" ? "Партия окончена"
-    : view.phase === "attack" ? (attacking ? "Ваш ход" : `Ходит ${nameOf(view.attackerId).toLowerCase()}`)
+    : view.phase === "attack" ? (attacking ? "Ваш ход" : `Ходит ${inSentence(view.attackerId)}`)
     : open < 0 && view.table.length > 0 ? (attacking ? "Всё побито — подкиньте или «Бито»" : "Всё побито")
     : defending ? "Отбивайтесь"
-    : `Отбивается ${nameOf(view.defenderId).toLowerCase()} — можно подкинуть`;
+    : `Отбивается ${inSentence(view.defenderId)} — можно подкинуть`;
 
   return <main className="page table-page">
     <header className="topbar">
-      <Brand onClick={onExit} />
+      <Brand onClick={() => demo || view.phase === "finished" ? onExit() : setAsking(true)} />
       <span className={`chip ${online ? "live" : "off"}`}>{demo ? "Пример стола" : online ? "В сети" : "Нет связи"}</span>
-      <button type="button" className="btn small" onClick={onExit}>Выйти</button>
+      <button type="button" className="btn small" onClick={() => demo || view.phase === "finished" ? onExit() : setAsking(true)}>Выйти</button>
     </header>
 
     <div className="arena">
       {others.map((player, index) => <div key={player.id} style={{ gridArea: PLACES[others.length]![index] }}
         className={`seat ${player.id === view.attackerId ? "attacks" : ""} ${player.id === view.defenderId ? "defends" : ""} ${player.connected ? "" : "away"}`}>
         <div className="backs">{Array.from({ length: Math.min(player.handCount, 6) }, (_, index) => <CardBack key={index} />)}</div>
-        <b>{nameOf(player.id)} · {player.handCount}</b>
+        <b><span className="seat-name">{nameOf(player.id)}</span> · {player.handCount}</b>
         <small>{!player.connected ? "отключился" : player.id === view.attackerId ? "ходит" : player.id === view.defenderId ? "отбивается" : "ждёт"}</small>
       </div>)}
 
@@ -165,13 +171,13 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
         <strong>{status}</strong>
         <small>{notice}</small>
       </div>
-      {seconds !== null && <span className={`timer ${seconds <= 10 ? "hurry" : ""} ${deadline?.playerId === me ? "mine" : ""}`}>{seconds}</span>}
+      {seconds !== null && <span className={`timer ${seconds <= 5 ? "hurry" : ""} ${deadline?.playerId === me ? "mine" : ""}`}>{seconds}</span>}
     </section>
 
     <section className="hand" style={{ "--count": hand.length } as React.CSSProperties}>
       {hand.map((card) => <button type="button" key={card.id}
         className={`hand-card ${chosen === card.id ? "selected" : ""} ${card.suit === view.trumpSuit ? "is-trump" : ""}`}
-        aria-pressed={chosen === card.id} onClick={() => tap(card.id)} {...dragHandlers(card)}>
+        aria-pressed={chosen === card.id} onClick={(event) => tap(card.id, event.timeStamp)} {...dragHandlers(card)}>
         <Card card={card} />
       </button>)}
     </section>
@@ -186,6 +192,15 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
     </div>
 
     {drag && <div className="drag-card" style={{ left: drag.x, top: drag.y }}><Card card={drag.card} /></div>}
+
+    {asking && playing && <div className="overlay" onClick={() => setAsking(false)}>
+      <div className="dialog leave" role="dialog" aria-modal="true" aria-label="Выход из партии" onClick={(event) => event.stopPropagation()}>
+        <h2>Выйти из партии?</h2>
+        <button type="button" className="btn primary wide" onClick={onExit}>Выйти ненадолго — место сохранится</button>
+        <button type="button" className="btn wide danger" onClick={onLeave}>Покинуть партию совсем</button>
+        <button type="button" className="link" onClick={() => setAsking(false)}>Остаться</button>
+      </div>
+    </div>}
 
     {view.phase === "finished" && <div className="overlay">
       <div className="dialog result">

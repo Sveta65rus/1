@@ -405,6 +405,11 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
       () => coordinator.addPlayer(table.roomId, "late", randomUUID()));
     expect(late?.playerCount).toBe(4);
     expect((await store.loadRoom(table.roomId))?.state.players.map((player) => player.id)).toContain("late");
+    expect(await coordinator.removePlayer(table.roomId, "third", randomUUID())).toBe(true);
+    await lobby.leaveRoom("third", table.roomId);
+    expect((await store.loadRoom(table.roomId))?.state.players.map((player) => player.id)).not.toContain("third");
+    expect(await lobby.getRoomMembership(table.roomId, "third")).toBe(false);
+    expect(await lobby.getRoomMembership(table.roomId, "late")).toBe(true);
     coordinator.stop();
 
     const silent = await lobby.createRoom({ ownerUserId: "gone", capacity: 2 });

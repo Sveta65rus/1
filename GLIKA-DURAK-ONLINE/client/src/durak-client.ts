@@ -1,5 +1,9 @@
+/* Имя игрока уходит с каждым запросом: сервер хранит его только в памяти. */
+let playerName = "";
+export const setPlayerName = (name: string) => { playerName = name.trim(); };
+
 export interface GuestSession { token: string; userId: string; expiresAt: number; }
-export interface LobbyRoom { roomId: string; capacity: number; playerCount: number; status: string; createdAt: number; expiresAt: number; }
+export interface LobbyRoom { ownerName?: string; roomId: string; capacity: number; playerCount: number; status: string; createdAt: number; expiresAt: number; }
 export async function createGuestSession(apiUrl: string, token?: string): Promise<GuestSession> {
   const response = await fetch(new URL("/auth/guest", apiUrl), {
     method: "POST",
@@ -23,13 +27,13 @@ export async function listLobbyRooms(apiUrl: string, token: string): Promise<Lob
 }
 export async function createLobbyRoom(apiUrl: string, token: string, capacity: number): Promise<LobbyRoom> {
   const body = await lobbyRequest<{ room: LobbyRoom }>(apiUrl, token, "/lobby/rooms", {
-    method: "POST", body: JSON.stringify({ capacity }),
+    method: "POST", body: JSON.stringify({ capacity, name: playerName }),
   });
   return body.room;
 }
 export interface SeatState { status: "waiting" | "active"; playerCount?: number; capacity?: number; }
 const roomRequest = <T,>(apiUrl: string, token: string, path: string, roomId: string) =>
-  lobbyRequest<T>(apiUrl, token, path, { method: "POST", body: JSON.stringify({ roomId }) });
+  lobbyRequest<T>(apiUrl, token, path, { method: "POST", body: JSON.stringify({ roomId, name: playerName }) });
 export const enterLobbyRoom = (apiUrl: string, token: string, roomId: string) =>
   roomRequest<SeatState>(apiUrl, token, "/lobby/enter", roomId);
 export const leaveLobbyRoom = (apiUrl: string, token: string, roomId: string) =>
@@ -38,13 +42,13 @@ export const startLobbyRoom = (apiUrl: string, token: string, roomId: string) =>
   roomRequest<{ roomId: string }>(apiUrl, token, "/lobby/start", roomId);
 export async function quickJoinLobbyRoom(apiUrl: string, token: string): Promise<LobbyRoom> {
   const body = await lobbyRequest<{ room: LobbyRoom }>(apiUrl, token, "/lobby/quick-join", {
-    method: "POST", body: JSON.stringify({}),
+    method: "POST", body: JSON.stringify({ name: playerName }),
   });
   return body.room;
 }
 export async function joinLobbyRoom(apiUrl: string, token: string, roomId: string): Promise<LobbyRoom> {
   const body = await lobbyRequest<{ room: LobbyRoom }>(apiUrl, token, "/lobby/join", {
-    method: "POST", body: JSON.stringify({ roomId }),
+    method: "POST", body: JSON.stringify({ roomId, name: playerName }),
   });
   return body.room;
 }
@@ -63,7 +67,7 @@ export interface DurakPair {
 export interface DurakPlayerView {
   phase: "attack" | "defense" | "round-resolution" | "finished";
   you: { id: string; hand: DurakCard[] };
-  players: { id: string; handCount: number; connected: boolean }[];
+  players: { id: string; name?: string; handCount: number; connected: boolean }[];
   attackerId: string;
   defenderId: string;
   trumpCard: DurakCard;
@@ -113,6 +117,7 @@ export class DurakConnection {
       socket.send(JSON.stringify({
         type: "join",
         roomId,
+        name: playerName,
         ...(numericCode ? { numericCode } : {}),
       }));
     });

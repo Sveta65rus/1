@@ -45,7 +45,7 @@ async function start(turnTimeoutMs = 60_000, abandonAfterMs = 120_000) {
     await gateway.close();
   });
 
-  const join = async (userId: string) => {
+  const join = async (userId: string, name?: string) => {
     const socket = new WebSocket(`ws://127.0.0.1:${address.port}/ws`, { headers: { "x-user": userId } });
     const inbox: Message[] = [];
     let read = 0;
@@ -66,7 +66,7 @@ async function start(turnTimeoutMs = 60_000, abandonAfterMs = 120_000) {
       action: (commandId: string, expectedVersion: number, action: unknown) =>
         client.send({ type: "action", roomId: "room", commandId, expectedVersion, action }),
     };
-    client.send({ type: "join", roomId: "room" });
+    client.send({ type: "join", roomId: "room", ...(name === undefined ? {} : { name }) });
     await client.next((message) => message.type === "room.joined");
     return client;
   };
@@ -197,6 +197,15 @@ describe("WebSocket synchronization", () => {
     a.socket.close();
     await vi.waitFor(() => expect(room.store.rooms.get("room")!.state.phase).toBe("finished"), { timeout: 4_000 });
     expect(room.store.deadlines.has("room")).toBe(false);
+  });
+
+  it("shows chosen names to the table, trimmed and without control characters", async () => {
+    const room = await start();
+    const a = await room.join("a", "  Аня\u202e \n из   Южно-Сахалинска ");
+    await room.join("b");
+    const state = await a.next((message) => message.type === "room.state" && connected(message, "b"));
+    expect(state.view.players.map((player) => (player as { name?: string }).name))
+      .toEqual(["Аня из Южно-Саха", undefined, undefined]);
   });
 
   it("pushes the result of a server timeout to connected players", async () => {

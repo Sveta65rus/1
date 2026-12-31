@@ -1,3 +1,4 @@
+import { PlayerNames } from "./player-names.js";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
 import { WebSocket, WebSocketServer, type RawData } from "ws";
@@ -48,7 +49,7 @@ interface SocketSession {
 }
 
 type ClientMessage =
-  | { readonly type: "join"; readonly roomId: string; readonly numericCode?: string }
+  | { readonly type: "join"; readonly roomId: string; readonly name?: string; readonly numericCode?: string }
   | { readonly type: "action"; readonly roomId: string; readonly commandId: string; readonly expectedVersion: number; readonly action: GameAction }
   | { readonly type: "ping" };
 
@@ -68,6 +69,7 @@ function parseClientMessage(raw: string): ClientMessage | null {
     return {
       type: "join",
       roomId: message.roomId,
+      ...(typeof message.name === "string" ? { name: message.name } : {}),
       ...(typeof message.numericCode === "string" ? { numericCode: message.numericCode } : {}),
     };
   }
@@ -209,6 +211,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
   }
 
   const sessions = new WeakMap<WebSocket, SocketSession>();
+  const names = new PlayerNames();
   const roomSockets = new Map<string, Set<WebSocket>>();
 
   const guestIssueWindows = new Map<string, { startedAt: number; count: number }>();
@@ -268,7 +271,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
 
       if (request.method === "GET" && url.pathname === "/lobby/rooms") {
         const rooms = await options.lobbyStore.listPublicRooms();
-        respond( 200, { rooms: rooms.map(({ ownerUserId: _owner, ...room }) => room) });
+        respond( 200, { rooms: rooms.map(({ ownerUserId, ...room }) => ({ ...room, ownerName: names.get(ownerUserId) })) });
         return;
       }
 
@@ -291,6 +294,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
           ownerUserId: principal.userId,
           capacity: body.capacity as number,
         });
+        names.set(principal.userId, body.name);
         const { ownerUserId: _owner, ...publicRoom } = room;
         respond( 201, { room: publicRoom });
         return;
@@ -303,6 +307,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
           return;
         }
         const roomId = body.roomId;
+        names.set(principal.userId, body.name);
         const lobby = options.lobbyStore;
         if (url.pathname === "/lobby/enter") {
           if (await lobby.getRoomMembership(roomId, principal.userId) === true) {
@@ -315,7 +320,23 @@ export function createDurakGateway(options: DurakGatewayOptions): {
           return;
         }
         if (url.pathname === "/lobby/leave") {
-          await lobby.leaveRoom(principal.userId, roomId);
+          if (await lobby.getRoomMembership(roomId, principal.userId) === true) {
+            // сначала отключаем его окна, чтобы им не слали чужой стол
+            for (const socket of [...(roomSockets.get(roomId) ?? [])]) {
+              if (sessions.get(socket)?.principal.userId !== principal.userId) continue;
+              sessions.get(socket)!.rooms.delete(roomId);
+              removeFromRoom(socket, roomId);
+              send(socket, { type: "error", code: "ROOM_NOT_FOUND" });
+            }
+            if (!await options.coordinator.removePlayer(roomId, principal.userId, createCommandId())) {
+              respond( 409, { error: "REQUEST_FAILED" });
+              return;
+            }
+            await lobby.leaveRoom(principal.userId, roomId);
+            await broadcastSnapshots(roomId);
+          } else {
+            await lobby.leaveRoom(principal.userId, roomId);
+          }
           respond( 200, { roomId });
           return;
         }
@@ -346,6 +367,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
       }
 
       if (request.method === "POST" && url.pathname === "/lobby/quick-join") {
+        names.set(principal.userId, (await readJsonBody(request))?.name);
         const rooms = [...await options.lobbyStore.listPublicRooms(100)]
           .sort((a, b) => Number(a.status !== "waiting") - Number(b.status !== "waiting"));
         for (const candidate of rooms) {
@@ -451,7 +473,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
           type: "room.state",
           roomId,
           version: snapshot.room.version,
-          view: snapshot.view,
+          view: names.decorate(snapshot.view),
           events: publicEvents(events),
           deadline: snapshot.deadline ? {
             playerId: snapshot.deadline.playerId,
@@ -537,6 +559,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
       return;
     }
 
+    names.set(session.principal.userId, message.name);
     const reconnect = await options.coordinator.reconnect(
       message.roomId,
       session.principal.userId,
@@ -562,7 +585,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
       type: "room.joined",
       roomId: message.roomId,
       version: reconnect.roomVersion,
-      view: reconnect.view,
+      view: names.decorate(reconnect.view),
       deadline: reconnect.deadline ? {
         playerId: reconnect.deadline.playerId,
         deadlineAt: reconnect.deadline.deadlineAt,
@@ -596,7 +619,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         type: "room.conflict",
         roomId: message.roomId,
         version: result.roomVersion,
-        view: result.view,
+        view: result.view && names.decorate(result.view),
       });
       return;
     }

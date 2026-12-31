@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   addLatePlayer,
   applyAction,
+  removePlayer,
   isFullyDefended,
   resolveRound,
   resolveTurnTimeout,
@@ -125,6 +126,26 @@ export class DurakRoomCoordinator {
       if (nextState === room.state) return true;
       const current = await this.store.getDeadline(roomId);
       const deadline = current ? { ...current, stateVersion: room.version + 1, leaseUntil: null } : null;
+      const result = await this.store.commitTransition({
+        roomId, commandId: `${commandId}:${attempt}`, expectedVersion: room.version,
+        nextState, events: [], deadline,
+      });
+      if (result.status !== "version-conflict") {
+        this.clock.syncPersisted(roomId, deadline);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Take a player out of a running game; the turn timer restarts for whoever is next. */
+  async removePlayer(roomId: string, playerId: string, commandId: string): Promise<boolean> {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const room = await this.store.loadRoom(roomId);
+      if (!room) return true;
+      const nextState = removePlayer(room.state, playerId);
+      if (nextState === room.state) return true;
+      const deadline = this.makeDeadline(roomId, nextState, room.version + 1);
       const result = await this.store.commitTransition({
         roomId, commandId: `${commandId}:${attempt}`, expectedVersion: room.version,
         nextState, events: [], deadline,

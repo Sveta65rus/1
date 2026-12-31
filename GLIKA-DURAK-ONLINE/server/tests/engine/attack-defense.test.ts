@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLatePlayer, applyAction, resolveTurnTimeout, type GameState } from "../../src/game/engine/state.js";
+import { addLatePlayer, applyAction, removePlayer, resolveTurnTimeout, type GameState } from "../../src/game/engine/state.js";
 import { card, game, handIds } from "../helpers/game.js";
 
 const attack = (state: GameState, cardId: string) =>
@@ -126,5 +126,31 @@ describe("late players", () => {
 
   it("are refused when the deck cannot fill a hand", () => {
     expect(() => addLatePlayer(addLatePlayer(running(), "c"), "d")).toThrow(/no longer/);
+  });
+});
+
+describe("leaving a running game", () => {
+  const three = () => attack(game({ a: "h6 c9", b: "h7 h8", c: "d9 d10" }, { drawPile: "d6 d7" }), "h6");
+  const count = (state: GameState) => state.players.reduce((sum, player) => sum + player.hand.length, 0)
+    + state.discardPile.length + state.table.length;
+
+  it("starts a new round when the attacker or defender leaves", () => {
+    const noAttacker = removePlayer(three(), "a");
+    expect(noAttacker).toMatchObject({ phase: "attack", attackerId: "b", defenderId: "c", table: [] });
+    const noDefender = removePlayer(three(), "b");
+    expect(noDefender).toMatchObject({ phase: "attack", attackerId: "a", defenderId: "c", table: [] });
+    expect([count(noAttacker), count(noDefender)]).toEqual([count(three()), count(three())]);
+  });
+
+  it("leaves the round alone when a bystander leaves", () => {
+    const state = removePlayer(three(), "c");
+    expect(state).toMatchObject({ phase: "defense", attackerId: "a", defenderId: "b" });
+    expect(state.table).toHaveLength(1);
+  });
+
+  it("gives the win to the one who stays", () => {
+    const state = removePlayer(removePlayer(three(), "c"), "a");
+    expect(state).toMatchObject({ phase: "finished", loserId: "a", winnerIds: ["b"] });
+    expect(removePlayer(state, "b")).toBe(state);
   });
 });

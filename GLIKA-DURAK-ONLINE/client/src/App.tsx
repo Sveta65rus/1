@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createGuestSession, createLobbyRoom, enterLobbyRoom, joinLobbyRoom, leaveLobbyRoom, quickJoinLobbyRoom, listLobbyRooms, startLobbyRoom, DurakConnection, type DurakPlayerView, type GuestSession, type LobbyRoom, type SeatState } from "./durak-client";
+import { createGuestSession, createLobbyRoom, enterLobbyRoom, joinLobbyRoom, leaveLobbyRoom, quickJoinLobbyRoom, listLobbyRooms, setPlayerName, startLobbyRoom, DurakConnection, type DurakPlayerView, type GuestSession, type LobbyRoom, type SeatState } from "./durak-client";
 import { Table, type Action } from "./Table";
 import { Brand, Card, MatrixRain, Rules } from "./ui";
 
@@ -54,6 +54,8 @@ export default function App() {
   const [guest, setGuest] = useState<GuestSession | null>(null);
   const [lobbyRooms, setLobbyRooms] = useState<LobbyRoom[]>([]);
   const [capacity, setCapacity] = useState(2);
+  const [name, setName] = useState(() => { const saved = load("durak.name"); setPlayerName(saved); return saved; });
+  const rename = (value: string) => { setName(value); setPlayerName(value); save("durak.name", value); };
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<"disconnected" | "connecting" | "connected" | "error">("disconnected");
   const [serverView, setServerView] = useState<DurakPlayerView | null>(null);
@@ -77,6 +79,17 @@ export default function App() {
     createGuestSession(API_URL, load("durak.guest") || undefined).then(adopt)
       .catch(() => setMessage("Сервер игры не отвечает. Обновите страницу через минуту."));
     return () => connectionRef.current?.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.key === "durak.room") { setRoomIdState(event.newValue ?? ""); setSeat(null); }
+      if (event.key === "durak.guest" && event.newValue) {
+        createGuestSession(API_URL, event.newValue).then(setGuest).catch(() => undefined);
+      }
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
   }, []);
 
   // Токен живёт час; продлеваем его по своим часам, номер игрока сохраняется.
@@ -111,7 +124,7 @@ export default function App() {
         if (incoming.code === "ROOM_NOT_FOUND") closeRoom("Стол закрыт.");
         else setMessage(ERRORS[incoming.code] ?? "Ошибка сервера: " + incoming.code);
       }
-    }, setStatus, guest.token);
+    }, setStatus, load("durak.guest") || guest.token);
     connectionRef.current = connection;
     connection.connect(targetRoomId);
   };
@@ -123,7 +136,7 @@ export default function App() {
     let timer = 0;
     const check = async () => {
       try {
-        const state = await enterLobbyRoom(API_URL, guest.token, roomId);
+        const state = await enterLobbyRoom(API_URL, load("durak.guest") || guest.token, roomId);
         if (cancelled) return;
         setSeat(state);
         if (state.status === "active" && !stayOut.current) { connect(roomId); return; }
@@ -146,7 +159,7 @@ export default function App() {
 
   const refreshLobby = async () => {
     if (!guest) return;
-    try { setLobbyRooms(await listLobbyRooms(API_URL, guest.token)); }
+    try { setLobbyRooms(await listLobbyRooms(API_URL, load("durak.guest") || guest.token)); }
     catch (error) { setMessage(explain(error, "Не удалось загрузить столы.")); }
   };
 
@@ -162,7 +175,11 @@ export default function App() {
     if (!guest) { setMessage("Секунду, подключаемся к серверу…"); return; }
     setBusy(true);
     setMessage("");
-    try { await task(guest.token); await refreshLobby(); }
+    try {
+      // берём общий для всех вкладок токен, чтобы из второй вкладки не сесть за свой же стол
+      await task(load("durak.guest") || guest.token);
+      await refreshLobby();
+    }
     catch (error) { setMessage(explain(error, fallback)); }
     finally { setBusy(false); }
   };
@@ -182,6 +199,15 @@ export default function App() {
     await leaveLobbyRoom(API_URL, token, roomId);
     setRoomId("");
   });
+  /** Покинуть идущую партию насовсем: место освобождается, карты уходят в отбой. */
+  const quitGame = () => {
+    connectionRef.current?.disconnect();
+    connectionRef.current = null;
+    stayOut.current = true;
+    setScreen("home");
+    setServerView(null);
+    void leaveTable();
+  };
   const startNow = () => run("Не удалось начать партию.", async (token) => {
     await startLobbyRoom(API_URL, token, roomId);
     connect(roomId);
@@ -205,7 +231,7 @@ export default function App() {
       <Table view={demo ? DEMO_VIEW : serverView!} online={demo || status === "connected"} demo={demo}
         notice={message} deadline={demo ? null : deadline}
         onAction={(action: Action) => { setMessage(""); connectionRef.current?.action(action); }}
-        onExit={exitTable} onReconnect={() => connect(roomId)} />
+        onExit={exitTable} onLeave={quitGame} onReconnect={() => connect(roomId)} />
     </>;
   }
 
@@ -232,7 +258,8 @@ export default function App() {
       </section>}
       {playing && <section className="panel waiting">
         <div><b>У вас идёт партия</b><small>Место сохранено. Если за столом никого не останется, он закроется</small></div>
-        <button type="button" className="btn small" onClick={comeBack}>Вернуться</button>
+        <button type="button" className="btn small primary" onClick={comeBack}>Вернуться</button>
+        <button type="button" className="btn small danger" disabled={busy} onClick={leaveTable}>Покинуть партию</button>
       </section>}
 
       <section className="hero">
@@ -247,6 +274,9 @@ export default function App() {
           <h1>Дурак <em>онлайн</em></h1>
           <p>Классический подкидной в мире GLIKA. Без регистрации и без оплаты.</p>
           <div className="panel">
+            <label className="label" htmlFor="nick">Ваше имя</label>
+            <input id="nick" className="nick" value={name} maxLength={16} placeholder="Как вас называть?"
+              autoComplete="nickname" onChange={(event) => rename(event.target.value)} />
             <span className="label">Игроков за новым столом</span>
             <div className="seats" role="group" aria-label="Игроков за новым столом">
               {[2, 3, 4, 5, 6].map((count) => <button type="button" key={count} className={capacity === count ? "active" : ""}
@@ -267,7 +297,7 @@ export default function App() {
         {openRooms.length === 0
           ? <p className="empty">Пока никого. Создайте стол и позовите друга.</p>
           : <ul>{openRooms.map((room) => <li key={room.roomId}>
-              <div><b>Стол {room.roomId.slice(0, 4).toUpperCase()}</b><small>{room.playerCount} из {room.capacity} мест занято{room.status === "active" ? " · игра идёт, можно подсесть" : ""}</small></div>
+              <div><b>{room.ownerName ? `Стол игрока ${room.ownerName}` : `Стол ${room.roomId.slice(0, 4).toUpperCase()}`}</b><small>{room.playerCount} из {room.capacity} мест занято{room.status === "active" ? " · игра идёт, можно подсесть" : ""}</small></div>
               <button type="button" className="btn small" disabled={!guest || busy} onClick={() => { void sitAt(room.roomId); }}>Сесть</button>
             </li>)}</ul>}
       </section>
