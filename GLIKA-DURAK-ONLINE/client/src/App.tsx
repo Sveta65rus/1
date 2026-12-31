@@ -62,7 +62,7 @@ export default function App() {
     if (!guest || screen !== "home" || autoJoinRoomId || roomId) return;
     const timer = window.setTimeout(() => {
       createGuestSession(apiUrl).then(setGuest).catch(() => undefined);
-    }, Math.max(5_000, guest.expiresAt - Date.now() - 30_000));
+    }, 13 * 60_000); // по своим часам: часы устройства могут врать
     return () => window.clearTimeout(timer);
   }, [guest, screen, autoJoinRoomId, roomId, apiUrl]);
   const quickJoin = async () => {
