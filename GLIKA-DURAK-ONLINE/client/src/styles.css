@@ -206,3 +206,6 @@ footer{display:flex;justify-content:space-between;align-items:center;min-height:
 .my-packs small{color:var(--muted);font-size:12px}
 .sound{display:inline-flex;align-items:center;justify-content:center;min-width:44px}
 .sound svg{width:20px;height:20px}
+/* свечение в цвет ободка; drop-shadow не мешает рамкам козыря и выбранной карты */
+.card.ruby{filter:drop-shadow(0 0 5px rgba(255,50,80,.45))}
+.card.silver{filter:drop-shadow(0 0 5px rgba(180,215,240,.42))}
