@@ -61,9 +61,9 @@ describe("authoritative game state", () => {
 
   it("discards a fully defended attack and rejects premature completion", () => {
     const attacked = applyAction(start(), "a", { type: "attack", cardId: "a6" }).state;
-    expect(() => applyAction(attacked, "b", { type: "finish-attack" })).toThrow();
+    expect(() => applyAction(attacked, "a", { type: "finish-attack" })).toThrow();
     const defended = applyAction(attacked, "b", { type: "defend", pairIndex: 0, cardId: "b7" }).state;
-    const finished = applyAction(defended, "b", { type: "finish-attack" });
+    const finished = applyAction(defended, "a", { type: "finish-attack" });
     expect(finished.state.phase).toBe("round-resolution");
     expect(finished.state.discardPile.map((entry) => entry.id)).toEqual(["a6", "b7"]);
   });
@@ -87,7 +87,7 @@ describe("complete round progression", () => {
   it("draws in attack order and rotates after a successful defense", () => {
     const attacked = applyAction(start(), "a", { type: "attack", cardId: "a6" }).state;
     const defended = applyAction(attacked, "b", { type: "defend", pairIndex: 0, cardId: "b7" }).state;
-    const completed = applyAction(defended, "b", { type: "finish-attack" }).state;
+    const completed = applyAction(defended, "a", { type: "finish-attack" }).state;
     const result = resolveRound(completed);
 
     expect(result.state.phase).toBe("attack");

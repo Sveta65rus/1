@@ -47,8 +47,9 @@ h1 em{display:block;font-style:normal;color:var(--neon);text-shadow:0 0 30px rgb
 .notice{font-size:14px;color:var(--soft);text-align:center;line-height:1.5}
 
 small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
-.waiting{display:flex;align-items:center;gap:14px;padding:16px 20px;margin-bottom:18px;border-color:var(--neon)}
+.waiting{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:16px 20px;margin:16px 0 0;border-color:var(--neon)}
 .waiting>div{margin-right:auto}
+@media(max-width:760px){.waiting>div{flex:1 0 100%}.waiting .pulse{display:none}.waiting .btn{flex:1;min-height:44px}}
 .pulse{width:12px;height:12px;border-radius:50%;background:var(--neon);animation:pulse 1.4s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(0,255,102,.7)}100%{box-shadow:0 0 0 16px rgba(0,255,102,0)}}
 .tables{padding:8px 0 30px}
@@ -62,22 +63,24 @@ footer{display:flex;justify-content:space-between;align-items:center;min-height:
 .card{display:block;width:100%;aspect-ratio:240/326;border-radius:9.5%/7%;user-select:none}
 
 .table-page{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;--card:clamp(58px,9vw,96px)}
-.opponents{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;padding:10px 0}
+.arena{flex:1;display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) minmax(0,auto);grid-template-rows:auto 1fr;grid-template-areas:"tl top tr" "left felt right";gap:8px;padding:10px 0 0}
+.seat{align-self:center;justify-self:center}
 .seat{min-width:104px;padding:8px 10px;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:13px}
 .seat.attacks{border-color:var(--neon);box-shadow:0 0 16px rgba(0,255,102,.35)}
 .seat.defends{border-color:#ffd25a;box-shadow:0 0 16px rgba(255,210,90,.28)}
 .seat.away{opacity:.45}
 .backs{display:flex;justify-content:center;height:40px;margin-bottom:4px}
 .backs .card{width:29px;margin-left:-15px}.backs .card:first-child{margin-left:0}
-.felt{position:relative;flex:1;display:flex;align-items:center;gap:20px;min-height:250px;padding:18px;border:1px solid rgba(0,255,102,.4);border-radius:28px;background:radial-gradient(ellipse at center,rgba(9,74,38,.82),rgba(3,26,14,.92) 70%);box-shadow:0 0 30px rgba(0,255,102,.14),inset 0 0 70px #000b;overflow:hidden}
+.felt{grid-area:felt;position:relative;min-width:0;display:flex;align-items:center;gap:20px;min-height:250px;padding:18px;border:1px solid rgba(0,255,102,.4);border-radius:28px;background:radial-gradient(ellipse at center,rgba(9,74,38,.82),rgba(3,26,14,.92) 70%);box-shadow:0 0 30px rgba(0,255,102,.14),inset 0 0 70px #000b;overflow:hidden}
 .felt-butterfly{position:absolute;left:50%;top:50%;width:min(52%,380px);transform:translate(-50%,-50%);opacity:.09;pointer-events:none}
-.deck{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--muted);flex:0 0 auto;min-width:calc(var(--card)*1.8)}
-.deck-cards{position:relative;width:calc(var(--card)*1.8);height:calc(var(--card)*1.36);margin-bottom:6px}
-.deck-cards .card{position:absolute;top:0;width:var(--card);box-shadow:0 6px 16px #000a}
-.deck-cards .stack{left:0;box-shadow:3px 3px 0 #0b2a18,6px 6px 0 #07180f,0 8px 18px #000a}
-.deck-cards .trump{left:calc(var(--card)*.62);top:calc(var(--card)*.14);transform:rotate(90deg)}
-.trump-name{color:var(--text);font-weight:700;white-space:nowrap}
-.trump-name.hearts,.trump-name.diamonds{color:var(--red)}
+.deck{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--muted);flex:0 0 auto}
+.deck-cards{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.deck-cards .card{width:var(--card);box-shadow:0 6px 16px #000a}
+.deck-cards .stack{box-shadow:3px 3px 0 #0b2a18,6px 6px 0 #07180f,0 8px 18px #000a}
+.deck-cards .trump{outline:2px solid #ffd25a;box-shadow:0 0 18px rgba(255,210,90,.65)}
+.trump-sign{display:grid;place-items:center;width:var(--card);font-size:calc(var(--card)*.9);line-height:1.3;color:var(--text)}
+.trump-name{font-size:15px;color:var(--text);font-weight:800;white-space:nowrap}
+.trump-sign.hearts,.trump-sign.diamonds,.trump-name.hearts,.trump-name.diamonds{color:var(--red)}
 .pairs{position:relative;flex:1;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:14px 18px}
 .pairs .empty{color:var(--muted);letter-spacing:.1em}
 .pair{position:relative;width:calc(var(--card)*1.25);height:calc(var(--card)*1.62);padding:0;border:0;background:none;animation:deal .25s ease-out}
@@ -93,13 +96,16 @@ footer{display:flex;justify-content:space-between;align-items:center;min-height:
 .timer.mine{border-color:var(--neon)}
 .timer.hurry{border-color:var(--red);color:var(--red)}
 .hand{--w:clamp(64px,10vw,104px);display:flex;justify-content:safe center;overflow-x:auto;padding:18px 4px 8px;min-height:calc(var(--w)*1.36 + 26px)}
-.hand-card{flex:0 0 auto;width:var(--w);padding:0;border:0;background:none;border-radius:9.5%/7%;margin-left:clamp(var(--w)*-.72,(100% - var(--count)*var(--w))/(var(--count) - 1),3px);transition:transform .14s}
+.hand-card{touch-action:pan-x;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;flex:0 0 auto;width:var(--w);padding:0;border:0;background:none;border-radius:9.5%/7%;margin-left:clamp(var(--w)*-.72,(100% - var(--count)*var(--w))/(var(--count) - 1),3px);transition:transform .14s}
 .hand-card:first-child{margin-left:0}
 .hand-card .card{box-shadow:0 6px 16px #000b}
 .hand-card.is-trump .card{box-shadow:0 0 14px rgba(0,255,102,.55)}
 .hand-card.selected{transform:translateY(-16px)}
 .hand-card.selected .card{outline:3px solid var(--neon);box-shadow:0 0 24px rgba(0,255,102,.8)}
 @media(hover:hover){.hand-card:hover:not(.selected){transform:translateY(-8px)}}
+.hand-card .card{pointer-events:none}
+.drag-card{position:fixed;z-index:4;width:clamp(64px,10vw,104px);transform:translate(-50%,-60%) rotate(4deg);pointer-events:none;filter:drop-shadow(0 0 16px var(--neon))}
+.felt.drop{border-color:var(--neon);box-shadow:0 0 36px rgba(0,255,102,.55),inset 0 0 70px #000b}
 .actions{display:flex;justify-content:center;gap:10px;padding:6px 0 16px;min-height:68px}
 .actions .btn{min-width:120px}
 
@@ -120,10 +126,15 @@ footer{display:flex;justify-content:space-between;align-items:center;min-height:
   .fan .card{width:68px;left:-34px}
   .hero-copy>p{margin:10px 0 16px}
   .felt{flex-direction:column;justify-content:center;gap:10px;padding:14px 8px;border-radius:20px}
-  .deck{flex-direction:row;gap:10px;align-self:stretch;justify-content:center}
-  .deck-cards{margin:0;height:calc(var(--card)*1.36);transform:scale(.8)}
+  .deck-cards{margin:0;gap:6px}
+  .trump-name{font-size:14px}
   .pairs{flex:0 0 auto;gap:8px 10px;min-height:calc(var(--card)*1.62)}
-  .seat{min-width:88px;padding:6px}
+  .table-page{--card:54px}
+  .arena{gap:5px}
+  .seat{min-width:0;width:66px;padding:5px 2px;font-size:11px}
+  .seat b{display:block;line-height:1.25}
+  .seat small{font-size:10px}
+  .backs{height:30px}.backs .card{width:22px;margin-left:-16px}
   .actions .btn{min-width:0;flex:1}
 }
 @media(max-width:400px){.brand{font-size:15px}.brand img{width:32px}.chip{display:none}}

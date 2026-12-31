@@ -1,7 +1,10 @@
 export interface GuestSession { token: string; userId: string; expiresAt: number; }
 export interface LobbyRoom { roomId: string; capacity: number; playerCount: number; status: string; createdAt: number; expiresAt: number; }
-export async function createGuestSession(apiUrl: string): Promise<GuestSession> {
-  const response = await fetch(new URL("/auth/guest", apiUrl), { method: "POST" });
+export async function createGuestSession(apiUrl: string, token?: string): Promise<GuestSession> {
+  const response = await fetch(new URL("/auth/guest", apiUrl), {
+    method: "POST",
+    ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
+  });
   if (!response.ok) throw new Error(`GUEST_AUTH_${response.status}`);
   return response.json() as Promise<GuestSession>;
 }
@@ -24,11 +27,15 @@ export async function createLobbyRoom(apiUrl: string, token: string, capacity: n
   });
   return body.room;
 }
-export async function enterLobbyRoom(apiUrl: string, token: string, roomId: string): Promise<void> {
-  await lobbyRequest<{ roomId: string; status: string }>(apiUrl, token, "/lobby/enter", {
-    method: "POST", body: JSON.stringify({ roomId }),
-  });
-}
+export interface SeatState { status: "waiting" | "active"; playerCount?: number; capacity?: number; }
+const roomRequest = <T,>(apiUrl: string, token: string, path: string, roomId: string) =>
+  lobbyRequest<T>(apiUrl, token, path, { method: "POST", body: JSON.stringify({ roomId }) });
+export const enterLobbyRoom = (apiUrl: string, token: string, roomId: string) =>
+  roomRequest<SeatState>(apiUrl, token, "/lobby/enter", roomId);
+export const leaveLobbyRoom = (apiUrl: string, token: string, roomId: string) =>
+  roomRequest<{ roomId: string }>(apiUrl, token, "/lobby/leave", roomId);
+export const startLobbyRoom = (apiUrl: string, token: string, roomId: string) =>
+  roomRequest<{ roomId: string }>(apiUrl, token, "/lobby/start", roomId);
 export async function quickJoinLobbyRoom(apiUrl: string, token: string): Promise<LobbyRoom> {
   const body = await lobbyRequest<{ room: LobbyRoom }>(apiUrl, token, "/lobby/quick-join", {
     method: "POST", body: JSON.stringify({}),

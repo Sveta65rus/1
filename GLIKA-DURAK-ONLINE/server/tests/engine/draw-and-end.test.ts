@@ -15,7 +15,7 @@ function playRound(state: GameState, attackId: string, defenseId?: string) {
   let next = applyAction(state, state.attackerId, { type: "attack", cardId: attackId }).state;
   if (defenseId) {
     next = applyAction(next, next.defenderId, { type: "defend", pairIndex: 0, cardId: defenseId }).state;
-    next = applyAction(next, next.defenderId, { type: "finish-attack" }).state;
+    next = applyAction(next, next.attackerId, { type: "finish-attack" }).state;
   } else {
     next = applyAction(next, next.defenderId, { type: "take" }).state;
   }

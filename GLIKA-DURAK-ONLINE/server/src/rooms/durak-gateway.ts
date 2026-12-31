@@ -33,6 +33,8 @@ export interface DurakGatewayOptions {
   readonly createCommandId?: () => string;
   /** Enables public guest sessions. Keep the secret only in the server environment. */
   readonly guestSessionSecret?: string;
+  /** How long a running table may stay without any connected player. */
+  readonly abandonAfterMs?: number;
   readonly guestSessionTtlMs?: number;
   /** Optional PostgreSQL lobby API; absent in isolated gateway tests/hosts. */
   readonly lobbyStore?: PostgresDurakLobbyStore;
@@ -240,8 +242,12 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         respond(503, { error: "LOBBY_UNAVAILABLE" });
         return;
       }
-      const address = request.socket.remoteAddress ?? "unknown";
       const currentTime = now();
+      // Behind a reverse proxy every visitor shares one address, so signed guests get their own bucket.
+      const signedGuest = options.guestSessionSecret
+        ? authenticateGuestBearerRequest(request, options.guestSessionSecret, currentTime)
+        : null;
+      const address = signedGuest?.userId ?? request.socket.remoteAddress ?? "unknown";
       for (const [key, bucket] of lobbyApiWindows) {
         if (currentTime - bucket.startedAt >= 60_000) lobbyApiWindows.delete(key);
       }
@@ -290,56 +296,71 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         return;
       }
 
-      if (request.method === "POST" && url.pathname === "/lobby/enter") {
+      if (request.method === "POST" && ["/lobby/enter", "/lobby/leave", "/lobby/start", "/lobby/join"].includes(url.pathname)) {
         const body = await readJsonBody(request);
         if (!body || typeof body.roomId !== "string" || body.roomId.length > 80) {
           respond( 400, { error: "INVALID_ROOM_ID" });
           return;
         }
-        const membership = await options.lobbyStore.getRoomMembership(body.roomId, principal.userId);
-        if (membership !== true) {
-          respond( 403, { error: "ROOM_NOT_ACTIVE_OR_NOT_MEMBER" });
+        const roomId = body.roomId;
+        const lobby = options.lobbyStore;
+        if (url.pathname === "/lobby/enter") {
+          if (await lobby.getRoomMembership(roomId, principal.userId) === true) {
+            respond( 200, { roomId, status: "active" });
+            return;
+          }
+          const seat = await lobby.touchSeat(roomId, principal.userId);
+          if (!seat) respond( 404, { error: "ROOM_CLOSED" });
+          else respond( 200, { roomId, status: "waiting", ...seat });
           return;
         }
-        respond( 200, { roomId: body.roomId, status: "active" });
+        if (url.pathname === "/lobby/leave") {
+          await lobby.leaveRoom(principal.userId, roomId);
+          respond( 200, { roomId });
+          return;
+        }
+        if (url.pathname === "/lobby/start") {
+          if (!await lobby.touchSeat(roomId, principal.userId)) {
+            respond( 403, { error: "ROOM_NOT_ACTIVE_OR_NOT_MEMBER" });
+            return;
+          }
+          const claimed = await lobby.claimStart(roomId, 2);
+          if (!claimed) {
+            respond( 409, { error: "NOT_ENOUGH_PLAYERS" });
+            return;
+          }
+          await ensureLobbyGame(roomId, claimed, lobby, options.coordinator);
+          respond( 200, { roomId, status: "active" });
+          return;
+        }
+        const room = await lobby.joinRoom(principal.userId, roomId) ?? await lateJoin(principal.userId, roomId);
+        if (!room) {
+          respond( 404, { error: "ROOM_NOT_FOUND_OR_FULL" });
+          return;
+        }
+        const started = room.status === "waiting" && room.playerCount === room.capacity
+          && await startFullLobbyRoom(room.roomId, lobby, options.coordinator);
+        const { ownerUserId: _owner, ...publicRoom } = room;
+        respond( 200, { room: { ...publicRoom, status: started ? "active" : room.status } });
         return;
       }
 
       if (request.method === "POST" && url.pathname === "/lobby/quick-join") {
-        const rooms = await options.lobbyStore.listPublicRooms(100);
+        const rooms = [...await options.lobbyStore.listPublicRooms(100)]
+          .sort((a, b) => Number(a.status !== "waiting") - Number(b.status !== "waiting"));
         for (const candidate of rooms) {
           if (candidate.ownerUserId === principal.userId) continue;
-          const room = await options.lobbyStore.joinRoom(principal.userId, candidate.roomId);
+          const room = candidate.status === "waiting"
+            ? await options.lobbyStore.joinRoom(principal.userId, candidate.roomId)
+            : await lateJoin(principal.userId, candidate.roomId);
           if (!room) continue;
-          let started = false;
-          if (room.playerCount === room.capacity) {
-            started = await startFullLobbyRoom(room.roomId, options.lobbyStore, options.coordinator);
-          }
+          const started = room.status === "waiting" && room.playerCount === room.capacity
+            && await startFullLobbyRoom(room.roomId, options.lobbyStore, options.coordinator);
           const { ownerUserId: _owner, ...publicRoom } = room;
           respond( 200, { room: { ...publicRoom, status: started ? "active" : room.status } });
           return;
         }
         respond( 404, { error: "NO_OPEN_TABLES" });
-        return;
-      }
-
-      if (request.method === "POST" && url.pathname === "/lobby/join") {
-        const body = await readJsonBody(request);
-        if (!body || typeof body.roomId !== "string" || body.roomId.length > 80) {
-          respond( 400, { error: "INVALID_ROOM_ID" });
-          return;
-        }
-        const room = await options.lobbyStore.joinRoom(principal.userId, body.roomId);
-        if (!room) {
-          respond( 404, { error: "ROOM_NOT_FOUND_OR_FULL" });
-          return;
-        }
-        let started = false;
-        if (room.playerCount === room.capacity) {
-          started = await startFullLobbyRoom(room.roomId, options.lobbyStore, options.coordinator);
-        }
-        const { ownerUserId: _owner, ...publicRoom } = room;
-        respond( 200, { room: { ...publicRoom, status: started ? "active" : room.status } });
         return;
       }
 
@@ -356,7 +377,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         response.writeHead(204, {
           "access-control-allow-origin": origin,
           "access-control-allow-methods": "POST, OPTIONS",
-          "access-control-allow-headers": "content-type",
+          "access-control-allow-headers": "content-type, authorization",
           "access-control-max-age": "600",
           vary: "Origin",
         });
@@ -381,14 +402,16 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         window = { startedAt: currentTime, count: 0 };
         guestIssueWindows.set(address, window);
       }
-      window.count += 1;
-      if (window.count > 10) {
+      const returning = authenticateGuestBearerRequest(request, options.guestSessionSecret, currentTime);
+      if (!returning) window.count += 1;
+      if (!returning && window.count > 10) {
         respond( 429, { error: "RATE_LIMITED" });
         return;
       }
       try {
         const session = issueGuestSession(options.guestSessionSecret, {
           now: currentTime,
+          ...(returning ? { userId: returning.userId } : {}),
           ...(options.guestSessionTtlMs ? { ttlMs: options.guestSessionTtlMs } : {}),
         });
         respond( 201, {
@@ -440,6 +463,28 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         socket.close(1008, "Room access denied");
       }
     }));
+  };
+
+  // Tables with nobody connected are closed after a grace period that covers reloads and restarts.
+  const emptySince = new Map<string, number>();
+  options.coordinator.setAbandonedCheck(async (roomId) => {
+    if (roomSockets.get(roomId)?.size) {
+      emptySince.delete(roomId);
+      return false;
+    }
+    const since = emptySince.get(roomId) ?? now();
+    emptySince.set(roomId, since);
+    if (now() - since < (options.abandonAfterMs ?? 120_000)) return false;
+    emptySince.delete(roomId);
+    await options.lobbyStore?.finishRoom(roomId);
+    return true;
+  });
+
+  const lateJoin = async (userId: string, roomId: string) => {
+    const room = await options.lobbyStore!.seatLatePlayer(userId, roomId,
+      () => options.coordinator.addPlayer(roomId, userId, createCommandId()));
+    if (room) await broadcastSnapshots(roomId);
+    return room;
   };
 
   options.coordinator.onTimeoutCommitted((roomId, events) => {
@@ -511,6 +556,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
     session.rooms.add(message.roomId);
     const sockets = roomSockets.get(message.roomId) ?? new Set<WebSocket>();
     sockets.add(socket);
+    emptySince.delete(message.roomId);
     roomSockets.set(message.roomId, sockets);
     send(socket, {
       type: "room.joined",

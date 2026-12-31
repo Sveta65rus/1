@@ -176,6 +176,11 @@ function seatedPlayerIds(state: GameState): Set<string> {
     .map((player) => player.id));
 }
 
+/** True once every attack card is covered: the next word belongs to the attacker. */
+export function isFullyDefended(state: GameState): boolean {
+  return state.table.length > 0 && state.table.every((pair) => pair.defense !== undefined);
+}
+
 /** Applies one validated player command. Round progression is performed by resolveRound. */
 export function applyAction(state: GameState, actorId: string, action: GameAction): ActionResult {
   requirePlayer(state, actorId);
@@ -285,8 +290,8 @@ export function applyAction(state: GameState, actorId: string, action: GameActio
   }
 
   if (action.type === "finish-attack") {
-    if (state.phase !== "defense" || actorId !== state.defenderId) {
-      throw new Error("Only the defender may finish a fully defended attack");
+    if (state.phase !== "defense" || actorId !== state.attackerId) {
+      throw new Error("Only the attacker may finish a fully defended attack");
     }
     if (state.table.length === 0 || state.table.some((pair) => pair.defense === undefined)) {
       throw new Error("Every attack card must be defended before finishing");
@@ -323,6 +328,17 @@ export function resolveTurnTimeout(state: GameState, playerId: string): ActionRe
   requirePlayer(state, playerId);
   if (state.phase === "finished" || state.phase === "round-resolution") {
     throw new Error("No timeout can be resolved in this phase");
+  }
+
+  // Nothing left to beat: an expired turn ends the round, it never makes the defender take.
+  // The defender is accepted too, for deadlines persisted before this rule.
+  if (state.phase === "defense" && isFullyDefended(state)
+      && (playerId === state.attackerId || playerId === state.defenderId)) {
+    const finished = applyAction(state, state.attackerId, { type: "finish-attack" });
+    return {
+      state: finished.state,
+      events: [{ type: "turn-timed-out", playerId }, ...finished.events],
+    };
   }
 
   if (state.phase === "defense" && playerId === state.defenderId) {
@@ -481,6 +497,20 @@ export function resolveRound(state: GameState): RoundResolutionResult {
       cards,
     })),
   };
+}
+
+/** A late player needs a full hand above the trump card. */
+export const LATE_JOIN_CARDS = 6;
+
+/** Seats a newcomer after the last player and deals them a hand from the draw pile. */
+export function addLatePlayer(state: GameState, playerId: string): GameState {
+  if (state.players.some((player) => player.id === playerId)) return state;
+  if (state.phase === "finished" || state.players.length >= 6 || state.drawPile.length < LATE_JOIN_CARDS) {
+    throw new Error("This game no longer accepts new players");
+  }
+  const drawPile = state.drawPile.slice(0, -LATE_JOIN_CARDS);
+  const hand = state.drawPile.slice(-LATE_JOIN_CARDS);
+  return { ...state, drawPile, players: [...state.players, { id: playerId, hand, connected: true }] };
 }
 
 /** Safe projection for one client: never exposes opponents' cards or the draw pile. */

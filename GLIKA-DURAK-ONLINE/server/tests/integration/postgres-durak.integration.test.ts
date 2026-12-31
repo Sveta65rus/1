@@ -378,6 +378,42 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
     expect((await store.getDeadline(id))?.stateVersion).toBe(2);
   });
 
+  it("closes an abandoned waiting table and lets a running one take a late player", async () => {
+    let time = Date.now();
+    const lobby = new PostgresDurakLobbyStore(pool, () => time);
+    const empty = await lobby.createRoom({ ownerUserId: "solo", capacity: 4 });
+    lobbyRoomIds.push(empty.roomId);
+    await lobby.leaveRoom("solo", empty.roomId);
+    expect((await lobby.listPublicRooms(100)).map((room) => room.roomId)).not.toContain(empty.roomId);
+
+    const table = await lobby.createRoom({ ownerUserId: "first", capacity: 4 });
+    lobbyRoomIds.push(table.roomId);
+    await lobby.joinRoom("second", table.roomId);
+    await lobby.joinRoom("third", table.roomId);
+    await lobby.leaveRoom("second", table.roomId);
+    expect((await lobby.joinRoom("fourth", table.roomId))?.playerCount).toBe(3);
+
+    const players = await lobby.claimStart(table.roomId, 2);
+    expect(players).toEqual(["first", "third", "fourth"]);
+    const coordinator = new DurakRoomCoordinator(store, { turnTimeoutMs: 60_000 });
+    await coordinator.createRoom(table.roomId, createGameState(createInitialDeal(players!), {
+      mode: "throw-in", attackerId: "first", defenderId: "third",
+    }));
+    await lobby.markActive(table.roomId);
+    expect((await lobby.listPublicRooms(100)).map((room) => room.roomId)).toContain(table.roomId);
+    const late = await lobby.seatLatePlayer("late", table.roomId,
+      () => coordinator.addPlayer(table.roomId, "late", randomUUID()));
+    expect(late?.playerCount).toBe(4);
+    expect((await store.loadRoom(table.roomId))?.state.players.map((player) => player.id)).toContain("late");
+    coordinator.stop();
+
+    const silent = await lobby.createRoom({ ownerUserId: "gone", capacity: 2 });
+    lobbyRoomIds.push(silent.roomId);
+    time += 3 * 60_000;
+    expect((await lobby.listPublicRooms(100)).map((room) => room.roomId)).not.toContain(silent.roomId);
+    expect(await lobby.touchSeat(silent.roomId, "gone")).toBeNull();
+  });
+
   it("atomically grants a due timeout lease to only one worker", async () => {
     const id = roomId();
     const due: TurnDeadline = { ...deadline(id), deadlineAt: Date.now() - 1_000 };

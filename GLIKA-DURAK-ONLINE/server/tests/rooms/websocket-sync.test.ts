@@ -21,11 +21,12 @@ afterEach(async () => {
 });
 
 /** Real gateway, coordinator, engine and sockets; only PostgreSQL is in memory. */
-async function start(turnTimeoutMs = 60_000) {
+async function start(turnTimeoutMs = 60_000, abandonAfterMs = 120_000) {
   const store = new MemoryDurakStore();
   const coordinator = new DurakRoomCoordinator(store, { turnTimeoutMs });
   const gateway = createDurakGateway({
     coordinator,
+    abandonAfterMs,
     authenticate: async (request) => ({ userId: String(request.headers["x-user"]) }),
     getRoomPolicy: async () => ({ visibility: "public", mode: "throw-in", capacity: 3 }),
     verifyPassword: () => false,
@@ -186,6 +187,16 @@ describe("WebSocket synchronization", () => {
     await vi.waitFor(() => expect(
       room.store.rooms.get("room")!.state.players.find((player) => player.id === "b")!.connected,
     ).toBe(false));
+  });
+
+  it("closes a game that everybody has left, and keeps one with a player in it", async () => {
+    const room = await start(1_000, 0);
+    const a = await room.join("a");
+    await a.next((message) => message.events?.some((event) => event.type === "turn-timed-out") === true);
+    expect(room.store.rooms.get("room")!.state.phase).not.toBe("finished");
+    a.socket.close();
+    await vi.waitFor(() => expect(room.store.rooms.get("room")!.state.phase).toBe("finished"), { timeout: 4_000 });
+    expect(room.store.deadlines.has("room")).toBe(false);
   });
 
   it("pushes the result of a server timeout to connected players", async () => {

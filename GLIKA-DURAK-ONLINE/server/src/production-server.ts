@@ -31,7 +31,7 @@ const runtime = await createDurakRuntime({
     verifyPassword: () => false,
     allowedOrigins,
     guestSessionSecret,
-    guestSessionTtlMs: 15 * 60_000,
+    guestSessionTtlMs: 60 * 60_000,
   },
 });
 

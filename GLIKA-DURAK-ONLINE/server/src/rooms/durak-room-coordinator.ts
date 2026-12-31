@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import {
+  addLatePlayer,
   applyAction,
+  isFullyDefended,
   resolveRound,
   resolveTurnTimeout,
   toPlayerView,
@@ -69,7 +71,7 @@ export type RoomCommandResult =
 
 function activeTurnPlayer(state: GameState): string | null {
   if (state.phase === "attack") return state.attackerId;
-  if (state.phase === "defense") return state.defenderId;
+  if (state.phase === "defense") return isFullyDefended(state) ? state.attackerId : state.defenderId;
   return null;
 }
 
@@ -100,6 +102,39 @@ export class DurakRoomCoordinator {
   /** The transport subscribes so that server-side timeouts reach connected players. */
   onTimeoutCommitted(listener: (roomId: string, events: readonly GameEvent[]) => void): void {
     this.timeoutListener = listener;
+  }
+
+  private abandonedCheck: ((roomId: string) => Promise<boolean>) | null = null;
+
+  /** The transport knows whether anybody is still at the table. */
+  setAbandonedCheck(check: (roomId: string) => Promise<boolean>): void {
+    this.abandonedCheck = check;
+  }
+
+  /** Deal a newcomer into a running game without resetting the current turn. */
+  async addPlayer(roomId: string, playerId: string, commandId: string): Promise<boolean> {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const room = await this.store.loadRoom(roomId);
+      if (!room) return false;
+      let nextState: GameState;
+      try {
+        nextState = addLatePlayer(room.state, playerId);
+      } catch {
+        return false;
+      }
+      if (nextState === room.state) return true;
+      const current = await this.store.getDeadline(roomId);
+      const deadline = current ? { ...current, stateVersion: room.version + 1, leaseUntil: null } : null;
+      const result = await this.store.commitTransition({
+        roomId, commandId: `${commandId}:${attempt}`, expectedVersion: room.version,
+        nextState, events: [], deadline,
+      });
+      if (result.status !== "version-conflict") {
+        this.clock.syncPersisted(roomId, deadline);
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Restore durable deadlines after the host has connected to PostgreSQL. */
@@ -297,6 +332,19 @@ export class DurakRoomCoordinator {
       || currentDeadline.playerId !== deadline.playerId
     ) {
       this.clock.syncPersisted(deadline.roomId, currentDeadline);
+      return;
+    }
+
+    if (this.abandonedCheck && await this.abandonedCheck(deadline.roomId)) {
+      const closed = await this.store.commitTransition({
+        roomId: deadline.roomId,
+        commandId: `abandoned:${deadline.timeoutId}`,
+        expectedVersion: snapshot.room.version,
+        nextState: { ...snapshot.room.state, phase: "finished" },
+        events: [],
+        deadline: null,
+      });
+      if (closed.status === "committed") this.clock.syncPersisted(deadline.roomId, null);
       return;
     }
 

@@ -1,8 +1,20 @@
-import { useEffect, useState } from "react";
-import type { DurakConnection, DurakPlayerView } from "./durak-client";
+import { useEffect, useRef, useState } from "react";
+import type { DurakCard, DurakConnection, DurakPlayerView } from "./durak-client";
 import { Brand, Card, CardBack, SUIT_NAME, SUIT_SIGN, cardName } from "./ui";
 
 export type Action = Parameters<DurakConnection["action"]>[0];
+
+const beats = (attack: DurakCard, card: DurakCard, trump: string) =>
+  attack.suit === card.suit ? card.rank > attack.rank : card.suit === trump;
+
+/* Места по часовой стрелке от меня: слева снизу вверх, дальше напротив и вниз справа. */
+const PLACES: Record<number, string[]> = {
+  1: ["top"],
+  2: ["left", "right"],
+  3: ["left", "top", "right"],
+  4: ["left", "tl", "tr", "right"],
+  5: ["left", "tl", "top", "tr", "right"],
+};
 
 function useSecondsLeft(deadlineAt: number | null) {
   const [now, setNow] = useState(Date.now());
@@ -39,20 +51,71 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
   const nameOf = (id: string) => id === me ? "Вы" : `Игрок ${view.players.findIndex((player) => player.id === id) + 1}`;
 
   const send = (action: Action) => { setSelected(null); onAction(action); };
-  const canPlay = !demo && online && chosen !== null && (
+  const myMove = !demo && online && (
     (view.phase === "attack" && attacking) ||
     (view.phase === "defense" && (!defending || open >= 0)));
-  const play = (pairIndex = open) => {
-    if (!chosen) return;
-    if (view.phase === "attack") send({ type: "attack", cardId: chosen });
-    else if (defending) send({ type: "defend", pairIndex, cardId: chosen });
-    else send({ type: "throw-in", cardId: chosen });
+  const canPlay = myMove && chosen !== null;
+  const play = (cardId = chosen, pairIndex?: number) => {
+    const card = view.you.hand.find((entry) => entry.id === cardId);
+    if (!card || !myMove) return;
+    if (view.phase === "attack") send({ type: "attack", cardId: card.id });
+    else if (!defending) send({ type: "throw-in", cardId: card.id });
+    else {
+      // без указанной цели бьём первую карту, которую эта карта берёт
+      const fits = view.table.findIndex((pair) => !pair.defense && beats(pair.attack, card, view.trumpSuit));
+      send({ type: "defend", pairIndex: pairIndex ?? (fits >= 0 ? fits : open), cardId: card.id });
+    }
   };
+
+  // Двойное нажатие и перетаскивание на стол; pointer-события работают и мышью, и пальцем.
+  const lastTap = useRef({ id: "", at: 0 });
+  const press = useRef<{ id: string; x: number; y: number; moved: boolean } | null>(null);
+  const swallowClick = useRef(false);
+  const [drag, setDrag] = useState<{ card: DurakCard; x: number; y: number } | null>(null);
+  const tap = (id: string) => {
+    if (swallowClick.current) { swallowClick.current = false; return; }
+    const now = Date.now();
+    const double = lastTap.current.id === id && now - lastTap.current.at < 400;
+    lastTap.current = { id: double ? "" : id, at: now };
+    if (double) { setSelected(id); play(id); }
+    else setSelected(chosen === id ? null : id);
+  };
+  const dragHandlers = (card: DurakCard) => ({
+    onPointerDown: (event: React.PointerEvent) => {
+      swallowClick.current = false;
+      if (event.button === 0) press.current = { id: card.id, x: event.clientX, y: event.clientY, moved: false };
+    },
+    onPointerMove: (event: React.PointerEvent) => {
+      const start = press.current;
+      if (!start || start.id !== card.id) return;
+      if (!start.moved) {
+        if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < 12) return;
+        start.moved = true;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setSelected(card.id);
+      }
+      setDrag({ card, x: event.clientX, y: event.clientY });
+    },
+    onPointerUp: (event: React.PointerEvent) => {
+      const start = press.current;
+      press.current = null;
+      setDrag(null);
+      if (!start?.moved) return;
+      swallowClick.current = true;
+      const under = document.elementFromPoint(event.clientX, event.clientY);
+      if (!under?.closest(".felt")) return;
+      const index = under.closest<HTMLElement>("[data-pair]")?.dataset.pair;
+      const pair = index === undefined ? undefined : view.table[Number(index)];
+      play(card.id, pair && !pair.defense ? Number(index) : undefined);
+    },
+    onPointerCancel: () => { press.current = null; setDrag(null); },
+  });
   const playLabel = view.phase === "attack" ? "Ходить" : defending ? "Побить" : "Подкинуть";
 
   const status = view.phase === "finished" ? "Партия окончена"
     : view.phase === "attack" ? (attacking ? "Ваш ход" : `Ходит ${nameOf(view.attackerId).toLowerCase()}`)
-    : defending ? (open >= 0 ? "Отбивайтесь" : "Всё побито")
+    : open < 0 && view.table.length > 0 ? (attacking ? "Всё побито — подкиньте или «Бито»" : "Всё побито")
+    : defending ? "Отбивайтесь"
     : `Отбивается ${nameOf(view.defenderId).toLowerCase()} — можно подкинуть`;
 
   return <main className="page table-page">
@@ -62,21 +125,22 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
       <button type="button" className="btn small" onClick={onExit}>Выйти</button>
     </header>
 
-    <section className="opponents">
-      {others.map((player) => <div key={player.id}
+    <div className="arena">
+      {others.map((player, index) => <div key={player.id} style={{ gridArea: PLACES[others.length]![index] }}
         className={`seat ${player.id === view.attackerId ? "attacks" : ""} ${player.id === view.defenderId ? "defends" : ""} ${player.connected ? "" : "away"}`}>
         <div className="backs">{Array.from({ length: Math.min(player.handCount, 6) }, (_, index) => <CardBack key={index} />)}</div>
         <b>{nameOf(player.id)} · {player.handCount}</b>
         <small>{!player.connected ? "отключился" : player.id === view.attackerId ? "ходит" : player.id === view.defenderId ? "отбивается" : "ждёт"}</small>
       </div>)}
-    </section>
 
-    <section className="felt">
+    <section className={`felt ${drag && myMove ? "drop" : ""}`}>
       <img className="felt-butterfly" src="/butterfly.webp" alt="" />
       <div className="deck">
         <div className="deck-cards">
-          {view.trumpCardAvailable && <Card card={view.trumpCard} className="trump" />}
           {view.drawPileCount > (view.trumpCardAvailable ? 1 : 0) && <CardBack className="stack" />}
+          {view.trumpCardAvailable
+            ? <Card card={view.trumpCard} className="trump" />
+            : <span className={`trump-sign ${view.trumpSuit}`} aria-hidden="true">{SUIT_SIGN[view.trumpSuit]}</span>}
         </div>
         <span>{view.drawPileCount ? `в колоде ${view.drawPileCount}` : "колода пуста"}</span>
         <span className={`trump-name ${view.trumpSuit}`}>козырь {SUIT_SIGN[view.trumpSuit]} {SUIT_NAME[view.trumpSuit]}</span>
@@ -86,7 +150,7 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
         {view.table.map((pair, index) => {
           const target = defending && chosen !== null && !pair.defense && !demo;
           return <button type="button" key={pair.attack.id} className={`pair ${target ? "target" : ""}`}
-            disabled={!target} onClick={() => play(index)}
+            disabled={!target} onClick={() => play(chosen, index)} data-pair={index}
             aria-label={target ? `Побить карту: ${cardName(pair.attack)}` : cardName(pair.attack)}>
             <Card card={pair.attack} />
             {pair.defense && <Card card={pair.defense} className="cover" />}
@@ -94,6 +158,7 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
         })}
       </div>
     </section>
+    </div>
 
     <section className="turn">
       <div>
@@ -106,19 +171,21 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
     <section className="hand" style={{ "--count": hand.length } as React.CSSProperties}>
       {hand.map((card) => <button type="button" key={card.id}
         className={`hand-card ${chosen === card.id ? "selected" : ""} ${card.suit === view.trumpSuit ? "is-trump" : ""}`}
-        aria-pressed={chosen === card.id} onClick={() => setSelected(chosen === card.id ? null : card.id)}>
+        aria-pressed={chosen === card.id} onClick={() => tap(card.id)} {...dragHandlers(card)}>
         <Card card={card} />
       </button>)}
     </section>
 
     <div className="actions">
       {!online && !demo && <button type="button" className="btn primary" onClick={onReconnect}>Переподключиться</button>}
-      {defending && view.phase === "defense" && <>
-        <button type="button" className="btn" disabled={!online || demo} onClick={() => send({ type: "take" })}>Беру</button>
-        <button type="button" className="btn" disabled={!online || demo || open >= 0} onClick={() => send({ type: "finish-attack" })}>Бито</button>
-      </>}
+      {defending && view.phase === "defense" &&
+        <button type="button" className="btn" disabled={!online || demo} onClick={() => send({ type: "take" })}>Беру</button>}
+      {attacking && view.phase === "defense" &&
+        <button type="button" className="btn" disabled={!online || demo || open >= 0} onClick={() => send({ type: "finish-attack" })}>Бито</button>}
       {(view.phase === "defense" || (view.phase === "attack" && attacking)) && <button type="button" className="btn primary" disabled={!canPlay} onClick={() => play()}>{playLabel}</button>}
     </div>
+
+    {drag && <div className="drag-card" style={{ left: drag.x, top: drag.y }}><Card card={drag.card} /></div>}
 
     {view.phase === "finished" && <div className="overlay">
       <div className="dialog result">

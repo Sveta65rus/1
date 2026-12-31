@@ -35,7 +35,7 @@ function encodePayload(payload: GuestTokenPayload): string {
  */
 export function issueGuestSession(
   secret: string,
-  options: { readonly now?: number; readonly ttlMs?: number } = {},
+  options: { readonly now?: number; readonly ttlMs?: number; readonly userId?: string } = {},
 ): GuestSession {
   if (secret.length < 32) throw new Error("DURAK_GUEST_TOKEN_SECRET must contain at least 32 characters");
   const now = options.now ?? Date.now();
@@ -43,7 +43,7 @@ export function issueGuestSession(
   if (!Number.isSafeInteger(now) || !Number.isSafeInteger(ttlMs) || ttlMs < 60_000 || ttlMs > MAX_TTL_MS) {
     throw new RangeError("Guest session time or TTL is invalid");
   }
-  const userId = `guest_${randomUUID()}`;
+  const userId = options.userId ?? `guest_${randomUUID()}`;
   const expiresAt = now + ttlMs;
   const payload: GuestTokenPayload = { sub: userId, exp: expiresAt, iss: "glika-durak-guest", ver: 1 };
   const encoded = encodePayload(payload);

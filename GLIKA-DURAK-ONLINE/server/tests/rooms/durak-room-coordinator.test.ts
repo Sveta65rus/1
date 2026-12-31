@@ -117,4 +117,18 @@ describe("DurakRoomCoordinator", () => {
     expect(result.deadline?.stateVersion).toBe(1);
     expect(result.view?.players[1]).not.toHaveProperty("hand");
   });
+
+  it("gives the deadline to the attacker once everything is beaten", async () => {
+    const { store, coordinator } = setup();
+    await coordinator.createRoom("room-1", initialState());
+    await coordinator.submitAction({
+      roomId: "room-1", playerId: "a", commandId: "attack", expectedVersion: 0,
+      action: { type: "attack", cardId: "a6" },
+    });
+    await coordinator.submitAction({
+      roomId: "room-1", playerId: "b", commandId: "defend", expectedVersion: 1,
+      action: { type: "defend", pairIndex: 0, cardId: "b7" },
+    });
+    expect(store.deadlines.get("room-1")?.playerId).toBe("a");
+  });
 });

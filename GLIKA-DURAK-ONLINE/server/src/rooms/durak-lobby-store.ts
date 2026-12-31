@@ -29,6 +29,8 @@ interface LobbyRoomRow {
 
 const DEFAULT_EXPIRY_MS = 30 * 60_000;
 const MAX_EXPIRY_MS = 2 * 60 * 60_000;
+/** A waiting player whose page has been silent this long has left the table. */
+const SEAT_SILENCE_MS = 2 * 60_000;
 
 function toTime(value: Date | string): number {
   return value instanceof Date ? value.getTime() : new Date(value).getTime();
@@ -92,13 +94,23 @@ export class PostgresDurakLobbyStore {
        WHERE status = 'waiting' AND expires_at <= to_timestamp($1 / 1000.0)`,
       [currentTime],
     );
+    const silent = await this.pool.query<{ room_id: string; user_id: string }>(
+      `SELECT s.room_id, s.user_id FROM durak_lobby_seats s
+       JOIN durak_lobby_rooms r ON r.room_id = s.room_id
+       WHERE r.status = 'waiting' AND s.last_seen <= to_timestamp($1 / 1000.0)`,
+      [currentTime - SEAT_SILENCE_MS],
+    );
+    for (const seat of silent.rows) await this.leaveRoom(seat.user_id, seat.room_id);
     const result = await this.pool.query<LobbyRoomRow>(
       `SELECT r.room_id, r.owner_user_id, r.capacity, r.status,
               COUNT(s.user_id)::bigint AS player_count, r.created_at, r.expires_at
        FROM durak_lobby_rooms r
        JOIN durak_lobby_seats s ON s.room_id = r.room_id
-       WHERE r.status = 'waiting'
-         AND r.expires_at > to_timestamp($1 / 1000.0)
+       WHERE (r.status = 'waiting' AND r.expires_at > to_timestamp($1 / 1000.0))
+          OR (r.status = 'active' AND EXISTS (
+                SELECT 1 FROM durak_rooms g
+                WHERE g.room_id = r.room_id AND g.status = 'active'
+                  AND jsonb_array_length(g.state->'drawPile') >= 6))
        GROUP BY r.room_id
        HAVING COUNT(s.user_id) < r.capacity
        ORDER BY r.created_at DESC
@@ -121,7 +133,7 @@ export class PostgresDurakLobbyStore {
       "SELECT user_id FROM durak_lobby_seats WHERE room_id = $1 ORDER BY seat_number",
       [roomId],
     );
-    if (seats.rows.length !== row.capacity) return null;
+    if (seats.rows.length < 2) return null;
     return { playerIds: seats.rows.map((seat) => seat.user_id), status: row.status };
   }
 
@@ -136,7 +148,7 @@ export class PostgresDurakLobbyStore {
         "SELECT user_id FROM durak_lobby_seats WHERE room_id = $1 ORDER BY seat_number",
         [room.room_id],
       );
-      if (seats.rows.length === room.capacity) {
+      if (seats.rows.length >= 2) {
         recovered.push({ roomId: room.room_id, playerIds: seats.rows.map((seat) => seat.user_id) });
       }
     }
@@ -144,7 +156,7 @@ export class PostgresDurakLobbyStore {
   }
 
   /** Atomically claim a full waiting table and return its ordered player seats. */
-  async claimStart(roomId: string): Promise<readonly string[] | null> {
+  async claimStart(roomId: string, minPlayers?: number): Promise<readonly string[] | null> {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
@@ -161,7 +173,7 @@ export class PostgresDurakLobbyStore {
         "SELECT user_id FROM durak_lobby_seats WHERE room_id = $1 ORDER BY seat_number",
         [roomId],
       );
-      if (seats.rows.length !== row.capacity) {
+      if (seats.rows.length < (minPlayers ?? row.capacity)) {
         await client.query("COMMIT");
         return null;
       }
@@ -216,6 +228,87 @@ export class PostgresDurakLobbyStore {
       [roomId, userId],
     );
     return result.rows.length === 1;
+  }
+
+  /** Heartbeat from a seated player; null when the table is gone or they are not at it. */
+  async touchSeat(roomId: string, userId: string): Promise<{ playerCount: number; capacity: number } | null> {
+    const result = await this.pool.query<{ capacity: number; player_count: string }>(
+      `UPDATE durak_lobby_seats s SET last_seen = to_timestamp($3 / 1000.0)
+       FROM durak_lobby_rooms r
+       WHERE s.room_id = $1 AND s.user_id = $2 AND r.room_id = s.room_id
+         AND r.status IN ('waiting', 'starting')
+       RETURNING r.capacity,
+         (SELECT COUNT(*) FROM durak_lobby_seats x WHERE x.room_id = s.room_id) AS player_count`,
+      [roomId, userId, this.now()],
+    );
+    const row = result.rows[0];
+    return row ? { playerCount: Number(row.player_count), capacity: Number(row.capacity) } : null;
+  }
+
+  /** Give up a seat at a table that has not started; an empty table is closed. */
+  async leaveRoom(userId: string, roomId: string): Promise<void> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const room = await client.query<{ status: string }>(
+        "SELECT status FROM durak_lobby_rooms WHERE room_id = $1 FOR UPDATE", [roomId]);
+      if (room.rows[0]?.status === "waiting") {
+        const seats = await client.query<{ user_id: string }>(
+          "SELECT user_id FROM durak_lobby_seats WHERE room_id = $1 ORDER BY seat_number", [roomId]);
+        const left = seats.rows.map((seat) => seat.user_id).filter((id) => id !== userId);
+        if (left.length < seats.rows.length) {
+          await client.query("DELETE FROM durak_lobby_seats WHERE room_id = $1 AND user_id = $2", [roomId, userId]);
+          // Seat numbers stay 1..n so the next join cannot collide.
+          for (let index = 0; index < left.length; index += 1) {
+            await client.query("UPDATE durak_lobby_seats SET seat_number = $3 WHERE room_id = $1 AND user_id = $2",
+              [roomId, left[index], index + 1]);
+          }
+          if (left.length === 0) {
+            await client.query("UPDATE durak_lobby_rooms SET status = 'cancelled', updated_at = NOW() WHERE room_id = $1", [roomId]);
+          }
+        }
+      }
+      await client.query("COMMIT");
+    } catch (error) { await client.query("ROLLBACK"); throw error; }
+    finally { client.release(); }
+  }
+
+  /** Seat a newcomer at a running table, only if the game itself accepts them. */
+  async seatLatePlayer(
+    userId: string,
+    roomId: string,
+    addToGame: () => Promise<boolean>,
+  ): Promise<LobbyRoomSummary | null> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const locked = await client.query<LobbyRoomRow>(
+        `SELECT room_id, owner_user_id, capacity, status, 0::bigint AS player_count, created_at, expires_at
+         FROM durak_lobby_rooms WHERE room_id = $1 AND status = 'active' FOR UPDATE`, [roomId]);
+      const row = locked.rows[0];
+      let result: LobbyRoomSummary | null = null;
+      if (row) {
+        const seats = await client.query<{ user_id: string }>("SELECT user_id FROM durak_lobby_seats WHERE room_id = $1", [roomId]);
+        const seated = seats.rows.some((seat) => seat.user_id === userId);
+        let count = seats.rows.length;
+        if (!seated && count < row.capacity && await addToGame()) {
+          count += 1;
+          await client.query("INSERT INTO durak_lobby_seats (room_id, seat_number, user_id) VALUES ($1, $2, $3)", [roomId, count, userId]);
+          result = mapRoom({ ...row, player_count: count });
+        } else if (seated) {
+          result = mapRoom({ ...row, player_count: count });
+        }
+      }
+      await client.query("COMMIT");
+      return result;
+    } catch (error) { await client.query("ROLLBACK"); throw error; }
+    finally { client.release(); }
+  }
+
+  /** Close a running table that everybody has left. */
+  async finishRoom(roomId: string): Promise<void> {
+    await this.pool.query(
+      "UPDATE durak_lobby_rooms SET status = 'finished', updated_at = NOW() WHERE room_id = $1 AND status = 'active'", [roomId]);
   }
 
   async joinRoom(userId: string, roomId: string): Promise<LobbyRoomSummary | null> {
