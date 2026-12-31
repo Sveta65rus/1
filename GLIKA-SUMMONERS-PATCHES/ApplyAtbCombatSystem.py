@@ -35,8 +35,8 @@ guard_end = old_start_round.find("            turnQueue.Clear()", guard_start)
 if guard_start < 0 or guard_end < 0:
     raise SystemExit("ATB patch: squad validation guard from ApplySummoningSystem is missing")
 squad_guard = old_start_round[guard_start:guard_end]
-new_start_round = """        // ATB charges continuously: each living unit fills according to its speed.
-        // The current actor may finish choosing an action while other gauges continue to fill.
+new_start_round = """        // ATB: each living unit fills according to its speed.
+        // Gauges are frozen while an action is being chosen.
         private void StartRound()
         {
 """ + squad_guard + """            turnQueue.Clear();
@@ -54,23 +54,22 @@ battle = replace_once(
     "continuous ATB update hook",
 )
 
-tick_method = """        private void TickAtbGauge()
+tick_method = """        private float atbResumeTime;
+
+        private void TickAtbGauge()
         {
             if (!battleStarted || battleOver || paused) return;
 
             var living = allies.Concat(enemies).Where(x => x.Alive).ToList();
             if (living.Count == 0) return;
 
-            float delta = Time.deltaTime;
-            if (delta > 0f)
-            {
-                foreach (var unit in living)
-                    unit.AtbGauge = Mathf.Min(100f,
-                        unit.AtbGauge + Mathf.Max(1, unit.Speed) * delta);
-            }
+            // Gauges stay frozen while a player chooses or an enemy action is running.
+            if (active != null || enemyTurnPending || Time.time < atbResumeTime) return;
 
-            // Do not interrupt a player decision or an enemy action already in progress.
-            if (active != null || enemyTurnPending) return;
+            // Resolve directly to the next ready unit; no real-time waiting is required.
+            float step = living.Min(x => Mathf.Max(0f, 100f - x.AtbGauge) / Mathf.Max(1, x.Speed));
+            foreach (var unit in living)
+                unit.AtbGauge = Mathf.Min(100f, unit.AtbGauge + Mathf.Max(1, unit.Speed) * step);
 
             var ready = living
                 .Where(x => x.AtbGauge >= 99.999f)
@@ -100,6 +99,7 @@ battle = replace_once(
         {
             ClearTargetSelection();
             if (active != null) active.AtbGauge = 0f;
+            atbResumeTime = Time.time + .45f;
             turnQueue.Clear();
             AdvanceTurn();
         }""",
@@ -193,8 +193,10 @@ ui = replace_once(
                 turnOrderCaptions[i].color = isActive ? GlikaUi.GoldText : Color.white;
             }""",
     """            var ordered = allies.Concat(enemies).Where(x => x.Alive)
-                .OrderByDescending(x => x.AtbGauge)
+                .OrderByDescending(x => x == active)
+                .ThenBy(x => Mathf.Max(0f, 100f - x.AtbGauge) / Mathf.Max(1, x.Speed))
                 .ThenByDescending(x => x.Speed)
+                .ThenBy(x => x.IsAlly ? 0 : 1)
                 .Take(turnOrderFrames.Length)
                 .ToList();
 
@@ -244,10 +246,10 @@ ui_path.write_text(ui, encoding="utf-8")
 checks = {
     "combatants own an ATB gauge": "public float AtbGauge;" in battle,
     "combatants count their own boss turns": "public int BossTurnCount;" in battle,
-    "speed continuously charges ATB": "private void TickAtbGauge()" in battle and "Time.deltaTime" in battle and "unit.Speed" in battle,
+    "speed-based ATB advances to next ready unit": "private void TickAtbGauge()" in battle and "Time.time < atbResumeTime" in battle and "living.Min(x => Mathf.Max(0f, 100f - x.AtbGauge) / Mathf.Max(1, x.Speed))" in battle,
     "actor gauge resets after action": "active.AtbGauge = 0f;" in battle and "active = null;" in battle,
     "boss charge cadence is per boss turn": "active.BossTurnCount % 3 == 2" in battle,
-    "UI sorts every living combatant by ATB": "OrderByDescending(x => x.AtbGauge)" in ui,
+    "UI sorts by active actor and time to readiness": "OrderByDescending(x => x == active)" in ui and "100f - x.AtbGauge" in ui,
     "UI displays gauge percentage and a fill bar": '" • ATB "' in ui and "turnOrderGaugeFills[i].fillAmount" in ui,
 }
 failed = [name for name, ok in checks.items() if not ok]
