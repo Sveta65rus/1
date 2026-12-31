@@ -20,9 +20,9 @@ namespace Glika.Summoners
         private Text stageChapterText, stageNameText, stageRewardText, progressText, shopGoldText;
         private int shownStage = -1, shownGold = -1, shownDone = -1;
         private readonly List<GameObject> turnOrderParts = new List<GameObject>();
-        private readonly Image[] turnOrderFrames = new Image[10];
-        private readonly RawImage[] turnOrderPictures = new RawImage[10];
-        private readonly Text[] turnOrderCaptions = new Text[10];
+        private readonly Image[] turnOrderFrames = new Image[7];
+        private readonly RawImage[] turnOrderPictures = new RawImage[7];
+        private readonly Text[] turnOrderCaptions = new Text[7];
         private Text turnOrderTitle;
 
         private void LayoutUi()
