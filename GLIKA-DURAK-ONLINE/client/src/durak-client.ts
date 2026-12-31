@@ -1,5 +1,5 @@
 export interface GuestSession { token: string; userId: string; expiresAt: number; }
-export interface LobbyRoom { roomId: string; joinCode: string; visibility: "public" | "invite"; capacity: number; playerCount: number; status: string; createdAt: number; expiresAt: number; }
+export interface LobbyRoom { roomId: string; capacity: number; playerCount: number; status: string; createdAt: number; expiresAt: number; }
 export async function createGuestSession(apiUrl: string): Promise<GuestSession> {
   const response = await fetch(new URL("/auth/guest", apiUrl), { method: "POST" });
   if (!response.ok) throw new Error(`GUEST_AUTH_${response.status}`);
@@ -20,7 +20,7 @@ export async function listLobbyRooms(apiUrl: string, token: string): Promise<Lob
 }
 export async function createLobbyRoom(apiUrl: string, token: string, capacity: number): Promise<LobbyRoom> {
   const body = await lobbyRequest<{ room: LobbyRoom }>(apiUrl, token, "/lobby/rooms", {
-    method: "POST", body: JSON.stringify({ visibility: "public", capacity }),
+    method: "POST", body: JSON.stringify({ capacity }),
   });
   return body.room;
 }
@@ -35,9 +35,9 @@ export async function quickJoinLobbyRoom(apiUrl: string, token: string): Promise
   });
   return body.room;
 }
-export async function joinLobbyRoom(apiUrl: string, token: string, joinCode: string): Promise<LobbyRoom> {
+export async function joinLobbyRoom(apiUrl: string, token: string, roomId: string): Promise<LobbyRoom> {
   const body = await lobbyRequest<{ room: LobbyRoom }>(apiUrl, token, "/lobby/join", {
-    method: "POST", body: JSON.stringify({ joinCode }),
+    method: "POST", body: JSON.stringify({ roomId }),
   });
   return body.room;
 }
