@@ -12,7 +12,7 @@
     "test:unit": "vitest run tests/engine tests/rooms",
     "dev:local": "tsx src/dev-server.ts",
     "smoke:local": "node scripts/smoke-local-demo.mjs",
-    "build": "tsc",
+    "build": "tsc && mkdir -p dist/migrations && cp migrations/*.sql dist/migrations/",
     "start": "node dist/src/production-server.js"
   },
   "devDependencies": {
