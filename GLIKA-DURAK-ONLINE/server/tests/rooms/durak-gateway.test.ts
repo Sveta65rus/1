@@ -25,7 +25,7 @@ const privateView = (userId: string): PlayerView => ({
   loserId: null,
 });
 
-const policy: RoomAccessPolicy = { mode: "throw-in", capacity: 2 };
+const policy: RoomAccessPolicy = { visibility: "public", mode: "throw-in", capacity: 2 };
 
 function makeCoordinator() {
   const calls: Array<{ method: string; args: unknown[] }> = [];
