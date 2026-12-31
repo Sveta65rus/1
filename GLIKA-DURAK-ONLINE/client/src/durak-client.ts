@@ -3,7 +3,8 @@ let playerName = "";
 export const setPlayerName = (name: string) => { playerName = name.trim(); };
 
 export interface GuestSession { token: string; userId: string; expiresAt: number; }
-export interface TableOptions { vip?: boolean; mode?: "throw-in" | "transfer"; secondTrump?: boolean; }
+export interface ChineseOptions { packs: 0 | 1 | 2; single: boolean; fast: boolean; }
+export interface TableOptions { vip?: boolean; mode?: "throw-in" | "transfer" | "chinese"; secondTrump?: boolean; chinese?: ChineseOptions; }
 export interface LobbyRoom extends TableOptions { private?: boolean; ownerName?: string; roomId: string; capacity: number; playerCount: number; status: string; createdAt: number; expiresAt: number; }
 export interface Profile { name: string; games: number; losses: number; butterflies: number; vip?: boolean; key?: string; }
 export async function saveProfile(apiUrl: string, token: string, name: string): Promise<Profile | null> {
@@ -96,6 +97,14 @@ export interface DurakPlayerView {
   discardCount: number;
   winnerIds: string[];
   loserId: string | null;
+  /** Present only in Chinese Durak. */
+  chinese?: {
+    pile: DurakCard[];
+    packs: Record<string, { count: number; next: number }>;
+    single: boolean;
+    fast: boolean;
+    out: string[];
+  };
 }
 export interface DurakRoomStateMessage {
   type: "room.joined" | "room.state" | "room.conflict";
@@ -162,6 +171,8 @@ export class DurakConnection {
 
   action(action: { type: "attack" | "throw-in" | "transfer"; cardId: string } |
     { type: "defend"; pairIndex: number; cardId: string } |
+    { type: "play" | "under"; cardIds: string[] } |
+    { type: "blind"; index: number } |
     { type: "take" | "finish-attack" }): void {
     if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
       this.onStatus("disconnected");

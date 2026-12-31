@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { WebSocket, WebSocketServer, type RawData } from "ws";
 import { createGameState, type GameAction, type GameEvent } from "../game/engine/state.js";
 import { createInitialDeal } from "../game/engine/deal.js";
+import { createChineseGame, type ChineseOptions } from "../game/engine/chinese.js";
 import {
   canJoinRoom,
   type PasswordVerifier,
@@ -16,7 +17,7 @@ import {
 } from "./access.js";
 import type { DurakRoomCoordinator } from "./durak-room-coordinator.js";
 import { authenticateGuestBearerRequest, authenticateGuestRequest, issueGuestSession } from "./guest-session.js";
-import type { PostgresDurakLobbyStore } from "./durak-lobby-store.js";
+import type { PostgresDurakLobbyStore, TableRules } from "./durak-lobby-store.js";
 
 export interface AuthenticatedDurakPrincipal {
   /** Stable subject from a verified server-side session or access token. */
@@ -117,6 +118,12 @@ function isGameAction(value: unknown): value is GameAction {
     case "defend":
       return typeof action.cardId === "string" && action.cardId.length > 0
         && Number.isSafeInteger(action.pairIndex) && (action.pairIndex as number) >= 0;
+    case "play":
+    case "under":
+      return Array.isArray(action.cardIds) && action.cardIds.length >= 1 && action.cardIds.length <= 9
+        && action.cardIds.every((id) => typeof id === "string" && id.length > 0 && id.length <= 80);
+    case "blind":
+      return Number.isSafeInteger(action.index) && (action.index as number) >= 0 && (action.index as number) <= 2;
     case "take":
     case "finish-attack":
       return Object.keys(action).every((key) => key === "type");
@@ -152,6 +159,21 @@ async function readJsonBody(request: IncomingMessage, maxBytes = 8 * 1024): Prom
 
 const ORDINARY_TABLE = { vip: false, mode: "throw-in", secondTrump: false } as const;
 
+/** Deal a fresh game according to the table's rules. */
+function dealTable(playerIds: readonly string[], rules: TableRules) {
+  if (rules.mode === "chinese") return createChineseGame(playerIds, rules.chinese ?? { packs: 1, single: false, fast: false });
+  return createGameState(createInitialDeal(playerIds, undefined, { secondTrump: rules.secondTrump }), {
+    mode: rules.mode, attackerId: playerIds[0]!, defenderId: playerIds[1]!, allowOtherPlayersThrowIn: true,
+  });
+}
+
+/** Options of a Chinese table as sent by the client; anything odd falls back to the default. */
+function chineseOptions(value: unknown): ChineseOptions {
+  const body = (value ?? {}) as Record<string, unknown>;
+  const packs = body.packs === 0 || body.packs === 2 ? body.packs : 1;
+  return { packs, single: packs > 0 && body.single === true, fast: body.fast === true };
+}
+
 async function ensureLobbyGame(
   roomId: string,
   playerIds: readonly string[],
@@ -160,13 +182,7 @@ async function ensureLobbyGame(
 ): Promise<void> {
   if (playerIds.length < 2) throw new Error("A Durak lobby needs at least two players");
   const rules = await lobbyStore.getTableRules?.(roomId) ?? ORDINARY_TABLE;
-  const deal = createInitialDeal(playerIds, undefined, { secondTrump: rules.secondTrump });
-  const state = createGameState(deal, {
-    mode: rules.mode,
-    attackerId: playerIds[0]!,
-    defenderId: playerIds[1]!,
-    allowOtherPlayersThrowIn: true,
-  });
+  const state = dealTable(playerIds, rules);
   await coordinator.ensureRoom(roomId, state);
   await lobbyStore.markActive(roomId);
 }
@@ -378,8 +394,15 @@ export function createDurakGateway(options: DurakGatewayOptions): {
           respond( 403, { error: "VIP_REQUIRED" });
           return;
         }
+        const mode = body.mode === "transfer" ? "transfer" as const : body.mode === "chinese" ? "chinese" as const : "throw-in" as const;
+        // 36 cards are enough for four at most, whatever the number of face-down triples
+        if (vip && mode === "chinese" && (body.capacity as number) > 4) {
+          respond( 400, { error: "INVALID_ROOM_REQUEST" });
+          return;
+        }
         const room = await options.lobbyStore.createRoom({
-          ...(vip ? { vip, mode: body.mode === "transfer" ? "transfer" as const : "throw-in" as const, secondTrump: body.secondTrump === true } : {}),
+          ...(vip ? { vip, mode, secondTrump: mode !== "chinese" && body.secondTrump === true } : {}),
+          ...(vip && mode === "chinese" ? { chinese: chineseOptions(body.chinese) } : {}),
           ownerUserId: principal.userId,
           capacity: body.capacity as number,
           ...(typeof body.code === "string" ? { codeHash: hashCode(body.code) } : {}),
@@ -645,9 +668,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
       send(socket, { type: "error", code: "ROOM_NOT_FOUND" });
     }
     const rules = await options.lobbyStore!.getTableRules?.(roomId) ?? ORDINARY_TABLE;
-    const state = createGameState(createInitialDeal(players, undefined, { secondTrump: rules.secondTrump }), {
-      mode: rules.mode, attackerId: players[0]!, defenderId: players[1]!, allowOtherPlayersThrowIn: true,
-    });
+    const state = dealTable(players, rules);
     if (!await options.coordinator.nextGame(roomId, state, createCommandId())) return false;
     await broadcastSnapshots(roomId);
     return true;

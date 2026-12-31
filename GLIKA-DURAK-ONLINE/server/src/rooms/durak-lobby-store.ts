@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { ChineseOptions } from "../game/engine/chinese.js";
 import type { PgPool } from "./postgres-durak-store.js";
 
 export interface CreateLobbyRoomInput {
@@ -8,11 +9,12 @@ export interface CreateLobbyRoomInput {
   /** Set for a private table. */
   readonly codeHash?: string;
   readonly vip?: boolean;
-  readonly mode?: "throw-in" | "transfer";
+  readonly mode?: "throw-in" | "transfer" | "chinese";
   readonly secondTrump?: boolean;
+  readonly chinese?: ChineseOptions;
 }
 
-export interface TableRules { readonly vip: boolean; readonly mode: "throw-in" | "transfer"; readonly secondTrump: boolean; }
+export interface TableRules { readonly vip: boolean; readonly mode: "throw-in" | "transfer" | "chinese"; readonly secondTrump: boolean; readonly chinese?: ChineseOptions; }
 
 export interface LobbyRoomSummary {
   readonly roomId: string;
@@ -21,7 +23,7 @@ export interface LobbyRoomSummary {
   readonly playerCount: number;
   readonly private: boolean;
   readonly vip: boolean;
-  readonly mode: "throw-in" | "transfer";
+  readonly mode: "throw-in" | "transfer" | "chinese";
   readonly secondTrump: boolean;
   readonly status: "waiting" | "starting" | "active";
   readonly createdAt: number;
@@ -38,7 +40,7 @@ interface LobbyRoomRow {
   expires_at: Date | string;
   code_hash?: string | null;
   vip?: boolean;
-  mode?: "throw-in" | "transfer";
+  mode?: "throw-in" | "transfer" | "chinese";
   second_trump?: boolean;
 }
 
@@ -87,11 +89,13 @@ export class PostgresDurakLobbyStore {
     try {
       await client.query("BEGIN");
       const inserted = await client.query<LobbyRoomRow>(
-        `INSERT INTO durak_lobby_rooms (room_id, owner_user_id, mode, capacity, expires_at, code_hash, vip, second_trump)
-         VALUES ($1, $2, $6, $3, to_timestamp($4 / 1000.0), $5, $7, $8)
+        `INSERT INTO durak_lobby_rooms (room_id, owner_user_id, mode, capacity, expires_at, code_hash, vip, second_trump,
+           chinese_packs, chinese_single, chinese_fast)
+         VALUES ($1, $2, $6, $3, to_timestamp($4 / 1000.0), $5, $7, $8, $9, $10, $11)
          RETURNING room_id, owner_user_id, capacity, status, created_at, expires_at, code_hash, vip, mode, second_trump, 1::bigint AS player_count`,
         [roomId, input.ownerUserId, input.capacity, this.now() + expiresInMs, input.codeHash ?? null,
-          input.mode ?? "throw-in", input.vip ?? false, input.secondTrump ?? false],
+          input.mode ?? "throw-in", input.vip ?? false, input.secondTrump ?? false,
+          input.chinese?.packs ?? 1, input.chinese?.single ?? false, input.chinese?.fast ?? false],
       );
       await client.query("INSERT INTO durak_lobby_seats (room_id, seat_number, user_id) VALUES ($1, 1, $2)", [roomId, input.ownerUserId]);
       await client.query("COMMIT");
@@ -298,10 +302,17 @@ export class PostgresDurakLobbyStore {
   }
 
   async getTableRules(roomId: string): Promise<TableRules> {
-    const result = await this.pool.query<{ vip: boolean; mode: "throw-in" | "transfer"; second_trump: boolean }>(
-      "SELECT vip, mode, second_trump FROM durak_lobby_rooms WHERE room_id = $1", [roomId]);
+    const result = await this.pool.query<{
+      vip: boolean; mode: "throw-in" | "transfer" | "chinese"; second_trump: boolean;
+      chinese_packs: number; chinese_single: boolean; chinese_fast: boolean;
+    }>("SELECT vip, mode, second_trump, chinese_packs, chinese_single, chinese_fast FROM durak_lobby_rooms WHERE room_id = $1", [roomId]);
     const row = result.rows[0];
-    return { vip: Boolean(row?.vip), mode: row?.mode ?? "throw-in", secondTrump: Boolean(row?.second_trump) };
+    return {
+      vip: Boolean(row?.vip), mode: row?.mode ?? "throw-in", secondTrump: Boolean(row?.second_trump),
+      ...(row?.mode === "chinese" ? { chinese: {
+        packs: Number(row.chinese_packs) as ChineseOptions["packs"], single: row.chinese_single, fast: row.chinese_fast,
+      } } : {}),
+    };
   }
 
   async getCodeHash(roomId: string): Promise<string | null> {

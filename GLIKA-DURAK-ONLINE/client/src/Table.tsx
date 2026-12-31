@@ -8,6 +8,11 @@ export type Action = Parameters<DurakConnection["action"]>[0];
 const beats = (attack: DurakCard, card: DurakCard, trumps: string[]) =>
   attack.suit === card.suit ? card.rank > attack.rank : trumps.includes(card.suit) && !trumps.includes(attack.suit);
 
+/* Китайский дурак: козырь всегда бубны, трефы бьются только трефами, дама пик бьёт всё. */
+const chineseBeats = (card: DurakCard, target: DurakCard) =>
+  (card.suit === "spades" && card.rank === 12) || (card.suit === target.suit ? card.rank > target.rank
+    : card.suit === "diamonds" && target.suit !== "clubs");
+
 /* Места по часовой стрелке от меня: слева снизу вверх, дальше напротив и вниз справа. */
 const PLACES: Record<number, string[]> = {
   1: ["top"],
@@ -87,6 +92,9 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
   const defending = view.defenderId === me;
   const open = view.table.findIndex((pair) => !pair.defense);
   const chosen = view.you.hand.some((card) => card.id === selected) ? selected : null;
+  const chinese = view.chinese;
+  // в быстрой игре можно выбрать несколько карт подряд
+  const [picked, setPicked] = useState<string[]>([]);
   const hand = [...view.you.hand].sort((a, b) =>
     Number(isTrump(a)) - Number(isTrump(b)) || a.suit.localeCompare(b.suit) || a.rank - b.rank);
   const seconds = useSecondsLeft(playing && deadline ? deadline.deadlineAt : null);
@@ -105,7 +113,32 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
   const smileyButton = !demo && <button type="button" className="btn small smile" disabled={!online}
     aria-label="Смайлики" aria-expanded={picking} onClick={() => setPicking(!picking)}>😀</button>;
 
-  const send = (action: Action) => { setSelected(null); onAction(action); };
+  const send = (action: Action) => { setSelected(null); setPicked([]); onAction(action); };
+  const myTurn = Boolean(chinese) && !demo && online && view.phase === "attack" && attacking;
+  const chosenCards = view.you.hand.filter((card) => picked.includes(card.id)).sort((a, b) => a.rank - b.rank);
+  const pile = chinese?.pile ?? [];
+  const topCard = pile[pile.length - 1];
+  const together = (cards: DurakCard[]) => cards.length === 1 || (cards.length > 1 && Boolean(chinese?.fast)
+    && cards.every((card, i) => i === 0 || (card.suit === cards[0]!.suit && card.rank === cards[i - 1]!.rank + 1)));
+  const canPut = (cards: DurakCard[]) => myTurn && together(cards) && (!topCard || chineseBeats(cards[0]!, topCard));
+  const low = pile[0];
+  const highest = chosenCards[chosenCards.length - 1];
+  const canSlip = myTurn && Boolean(chinese?.fast) && together(chosenCards) && low !== undefined && highest !== undefined
+    && highest.suit === low.suit && highest.rank === low.rank - 1;
+  const put = (cards: DurakCard[]) => { if (canPut(cards)) send({ type: "play", cardIds: cards.map((card) => card.id) }); };
+  const myPacks = chinese?.packs[me];
+  const openBlind = myTurn && view.you.hand.length === 0 && (myPacks?.count ?? 0) > 0;
+  // пачка ушла в биту — показываем это коротко всем
+  const [burnt, setBurnt] = useState(false);
+  const discarded = useRef(view.discardCount);
+  useEffect(() => {
+    const grew = view.discardCount > discarded.current;
+    discarded.current = view.discardCount;
+    if (!chinese || !grew) return;
+    setBurnt(true);
+    const timer = window.setTimeout(() => setBurnt(false), 1600);
+    return () => window.clearTimeout(timer);
+  }, [view.discardCount]);
   const myMove = !demo && online && (
     (view.phase === "attack" && attacking) ||
     (view.phase === "defense" && (!defending || open >= 0)));
@@ -131,6 +164,12 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
     if (swallowClick.current) { swallowClick.current = false; return; }
     const double = lastTap.current.id === id && now - lastTap.current.at < 500;
     lastTap.current = { id: double ? "" : id, at: now };
+    if (chinese) {
+      const card = view.you.hand.find((entry) => entry.id === id)!;
+      if (double) { setPicked([id]); put([card]); }
+      else setPicked(picked.includes(id) ? picked.filter((entry) => entry !== id) : chinese.fast ? [...picked, id] : [id]);
+      return;
+    }
     if (double) { setSelected(id); play(id); }
     else setSelected(chosen === id ? null : id);
   };
@@ -146,7 +185,8 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
         if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < 12) return;
         start.moved = true;
         event.currentTarget.setPointerCapture(event.pointerId);
-        setSelected(card.id);
+        if (!chinese) setSelected(card.id);
+        else if (!picked.includes(card.id)) setPicked([card.id]);
       }
       setDrag({ card, x: event.clientX, y: event.clientY });
     },
@@ -158,6 +198,7 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
       swallowClick.current = true;
       const under = document.elementFromPoint(event.clientX, event.clientY);
       if (!under?.closest(".felt")) return;
+      if (chinese) { put(picked.includes(card.id) ? chosenCards : [card]); return; }
       const index = under.closest<HTMLElement>("[data-pair]")?.dataset.pair;
       const pair = index === undefined ? undefined : view.table[Number(index)];
       play(card.id, pair && !pair.defense ? Number(index) : undefined);
@@ -174,6 +215,8 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
   const playLabel = view.phase === "attack" ? "Ходить" : defending ? "Побить" : "Подкинуть";
 
   const status = view.phase === "finished" ? "Партия окончена"
+    : chinese ? (!attacking ? `Ходит ${inSentence(view.attackerId)}`
+      : openBlind ? "Откройте закрытую карту" : pile.length ? "Бейте или берите нижнюю" : "Ваш ход")
     : view.phase === "attack" ? (attacking ? "Ваш ход" : `Ходит ${inSentence(view.attackerId)}`)
     : open < 0 && view.table.length > 0 ? (attacking ? "Всё побито — подкиньте или «Бито»" : "Всё побито")
     : defending ? "Отбивайтесь"
@@ -188,11 +231,12 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
 
     <div className="arena">
       {others.map((player, index) => <div key={player.id} style={{ gridArea: PLACES[others.length]![index] }}
-        className={`seat ${player.id === view.attackerId ? "attacks" : ""} ${player.id === view.defenderId ? "defends" : ""} ${player.connected ? "" : "away"}`}>
+        className={`seat ${player.id === view.attackerId ? "attacks" : ""} ${!chinese && player.id === view.defenderId ? "defends" : ""} ${player.connected ? "" : "away"}`}>
         <div className="backs">{Array.from({ length: Math.min(player.handCount, 6) }, (_, index) => <CardBack key={index} />)}</div>
         <b><span className="seat-name">{nameOf(player.id)}</span> · {player.handCount}</b>
+        {(chinese?.packs[player.id]?.count ?? 0) > 0 && <small className="packs">закрытых троек: {chinese!.packs[player.id]!.count}</small>}
         {bubbleOf(player.id)}
-        <small>{!player.connected ? "отключился" : player.id === view.attackerId ? "ходит" : player.id === view.defenderId ? "отбивается" : "ждёт"}</small>
+        <small>{!player.connected ? "отключился" : player.id === view.attackerId ? "ходит" : chinese?.out.includes(player.id) ? "вышел из игры" : !chinese && player.id === view.defenderId ? "отбивается" : "ждёт"}</small>
       </div>)}
 
     <section className={`felt ${drag && myMove ? "drop" : ""}`}>
@@ -208,8 +252,17 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
         <span>{view.drawPileCount ? `в колоде ${view.drawPileCount}` : "колода пуста"}</span>
         <span className={`trump-name ${view.trumpSuit}`}>козырь {SUIT_SIGN[view.trumpSuit]} {SUIT_NAME[view.trumpSuit]}</span>
         {second && <span className={`trump-name ${second.suit}`}>и {SUIT_SIGN[second.suit]} {SUIT_NAME[second.suit]}</span>}
+        {chinese && <span className="deck-note">♣ бьются только трефами<br />дама ♠ бьёт всё</span>}
       </div>
-      <div className="pairs">
+      {chinese ? <div className="pile" aria-label="Карты на столе">
+        {pile.length === 0 && view.phase !== "finished" && <p className="empty">Стол свободен</p>}
+        {pile.map((card, index) => <div key={card.id} className={index === pile.length - 1 ? "top" : ""}>
+          <Card card={card} />
+          {index === 0 && pile.length > 1 && <small>нижняя</small>}
+        </div>)}
+        {burnt && <b className="burnt" role="status">Бита!</b>}
+      </div>
+      : <div className="pairs">
         {view.table.length === 0 && view.phase !== "finished" && <p className="empty">Стол свободен</p>}
         {view.table.map((pair, index) => {
           const target = defending && chosen !== null && !pair.defense && !demo;
@@ -220,7 +273,7 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
             {pair.defense && <Card card={pair.defense} className="cover" />}
           </button>;
         })}
-      </div>
+      </div>}
     </section>
     </div>
 
@@ -234,10 +287,16 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
       {seconds !== null && <span className={`timer ${seconds <= 5 ? "hurry" : ""} ${deadline?.playerId === me ? "mine" : ""}`}>{seconds}</span>}
     </section>
 
+    {myPacks && myPacks.count > 0 && <section className="my-packs" aria-label="Ваши закрытые карты">
+      {Array.from({ length: myPacks.next }, (_, index) => <button type="button" key={index} disabled={!openBlind}
+        aria-label={`Открыть закрытую карту ${index + 1}`} onClick={() => send({ type: "blind", index })}><CardBack /></button>)}
+      <small>{openBlind ? "нажмите на любую" : myPacks.count > 1 ? `троек: ${myPacks.count}` : "закрытая тройка"}</small>
+    </section>}
+
     <section className="hand" style={{ "--count": hand.length } as React.CSSProperties}>
       {hand.map((card) => <button type="button" key={card.id}
-        className={`hand-card ${chosen === card.id ? "selected" : ""} ${isTrump(card) ? "is-trump" : ""}`}
-        aria-pressed={chosen === card.id} onClick={(event) => tap(card.id, event.timeStamp)} {...dragHandlers(card)}>
+        className={`hand-card ${chosen === card.id || picked.includes(card.id) ? "selected" : ""} ${isTrump(card) ? "is-trump" : ""}`}
+        aria-pressed={chosen === card.id || picked.includes(card.id)} onClick={(event) => tap(card.id, event.timeStamp)} {...dragHandlers(card)}>
         <Card card={card} />
       </button>)}
     </section>
@@ -249,7 +308,11 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
       {attacking && view.phase === "defense" &&
         <button type="button" className="btn" disabled={!online || demo || open >= 0} onClick={() => send({ type: "finish-attack" })}>Бито</button>}
       {canTransfer && <button type="button" className="btn" onClick={() => send({ type: "transfer", cardId: chosen! })}>Перевести</button>}
-      {(view.phase === "defense" || (view.phase === "attack" && attacking)) && <button type="button" className="btn primary" disabled={!canPlay} onClick={() => play()}>{playLabel}</button>}
+      {myTurn && pile.length > 0 && <button type="button" className="btn" onClick={() => send({ type: "take" })}>Взять нижнюю</button>}
+      {canSlip && <button type="button" className="btn" onClick={() => send({ type: "under", cardIds: chosenCards.map((card) => card.id) })}>Под низ</button>}
+      {chinese && view.phase === "attack" && attacking && <button type="button" className="btn primary" disabled={!canPut(chosenCards)}
+        onClick={() => put(chosenCards)}>{pile.length ? "Побить" : "Ходить"}</button>}
+      {!chinese && (view.phase === "defense" || (view.phase === "attack" && attacking)) && <button type="button" className="btn primary" disabled={!canPlay} onClick={() => play()}>{playLabel}</button>}
     </div>
 
     {reveal && second && <div className="reveal" role="status" onClick={() => setReveal(false)}>

@@ -705,6 +705,28 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
       sockets[1]!.send(JSON.stringify({ type: "chat", roomId, kind: "emoji", value: "🔥" }));
       await wait((m) => m.to === a.userId && m.type === "chat" && m.value === "🔥");
       expect(inbox.filter((m) => m.type === "wallet")).toHaveLength(0);
+
+      // the Chinese table: four seats at most, its options are stored, moves go over the socket
+      expect((await call("/lobby/rooms", { capacity: 5, vip: true, mode: "chinese" }, a.token)).status).toBe(400);
+      const chinese = await call("/lobby/rooms", { capacity: 2, vip: true, mode: "chinese", secondTrump: true, chinese: { packs: 2, single: true, fast: true } }, a.token);
+      expect(chinese.body.room).toMatchObject({ mode: "chinese", secondTrump: false });
+      const chineseId = chinese.body.room.roomId;
+      lobbyRoomIds.push(chineseId);
+      roomIds.push(chineseId);
+      expect((await call("/lobby/join", { roomId: chineseId }, b.token)).status).toBe(200);
+      const dealt = (await store.loadRoom(chineseId))!.state;
+      expect(dealt.chinese).toMatchObject({ single: true, fast: true, pile: [] });
+      expect(dealt.chinese!.packs[a.userId]).toHaveLength(2);
+      const mover = dealt.attackerId === a.userId ? 0 : 1;
+      const players = [a, b];
+      sockets[mover]!.send(JSON.stringify({ type: "join", roomId: chineseId }));
+      const joined = await wait((m) => m.to === players[mover]!.userId && m.type === "room.joined" && m.roomId === chineseId);
+      const cardId = joined.view.you.hand[0].id;
+      sockets[mover]!.send(JSON.stringify({ type: "action", roomId: chineseId, commandId: randomUUID(), expectedVersion: joined.version, action: { type: "play", cardIds: [cardId] } }));
+      for (let i = 0; i < 300 && (await store.loadRoom(chineseId))!.version === joined.version; i += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+      const moved = (await store.loadRoom(chineseId))!.state;
+      // a queen of spades would go straight to the discard pile
+      expect([...moved.chinese!.pile, ...moved.discardPile].map((entry) => entry.id)).toEqual([cardId]);
     } finally {
       for (const socket of sockets) socket.close();
       await runtime.close();

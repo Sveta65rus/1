@@ -178,6 +178,8 @@ footer{display:flex;justify-content:space-between;align-items:center;min-height:
 .vip-box b{font-size:18px;letter-spacing:.04em}.vip-box em{font-style:normal;color:#ffd25a}
 .vip-box a{color:#ffd25a}
 .vip-box .seats.two{grid-template-columns:1fr 1fr}
+.vip-box .seats.three{grid-template-columns:repeat(3,1fr)}
+.vip-box .seats.three button{padding-inline:2px;font-size:14px}
 .vip-tag{margin-left:8px;padding:1px 6px;border:1px solid #ffd25a;border-radius:6px;color:#ffd25a;font-size:11px}
 .say{display:flex;gap:8px;width:100%}.say .nick{flex:1;min-width:0}
 .bubble .words{font-size:13px;font-weight:700;line-height:1.2;text-align:center;padding:2px;overflow-wrap:anywhere}
@@ -188,3 +190,17 @@ footer{display:flex;justify-content:space-between;align-items:center;min-height:
 .reveal .card{width:min(180px,46vw);box-shadow:0 0 50px rgba(255,210,90,.75);animation:flip .9s ease-out}
 .reveal .trump-name{font-size:20px}
 @keyframes flip{from{transform:perspective(700px) rotateY(180deg) scale(.4)}to{transform:perspective(700px) rotateY(0) scale(1)}}
+
+.pile{flex:1;min-width:0;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:14px 0;min-height:calc(var(--card)*1.62);position:relative;padding-left:calc(var(--card)*.35)}
+.pile>div{display:flex;flex-direction:column;align-items:center;gap:2px;width:var(--card);margin-left:calc(var(--card)*-.35);position:relative}
+.pile>div .card{box-shadow:-4px 4px 14px #000b}
+.pile>div.top .card{outline:2px solid var(--neon);box-shadow:0 0 20px rgba(0,255,102,.65)}
+.pile>div small{position:absolute;top:100%;font-size:10px;color:var(--muted);white-space:nowrap}
+.pile .empty{margin-left:calc(var(--card)*-.35)}
+.burnt{position:absolute;left:50%;top:50%;translate:-50% -50%;font-size:34px;color:#ffd25a;text-shadow:0 0 22px rgba(255,210,90,.9);animation:pop .25s ease-out;pointer-events:none}
+.deck-note{font-size:11px;text-align:center;line-height:1.4}
+.seat .packs{color:#ffd25a}
+.my-packs{display:flex;align-items:center;justify-content:center;gap:8px;padding-top:8px}
+.my-packs button{width:40px;padding:0;border:0;background:none;border-radius:6px}
+.my-packs button:not(:disabled) .card{outline:2px solid #ffd25a;box-shadow:0 0 14px rgba(255,210,90,.7)}
+.my-packs small{color:var(--muted);font-size:12px}

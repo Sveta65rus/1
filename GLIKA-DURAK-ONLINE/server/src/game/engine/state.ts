@@ -1,5 +1,9 @@
 import { canAddAttack, canDefend, type AttackPair } from "./table.js";
 import { canTransfer } from "./rules.js";
+import {
+  applyChineseAction, chineseTimeout, removeChinesePlayer, toChineseView,
+  type ChineseState, type ChineseView,
+} from "./chinese.js";
 import type { Card, GameMode, InitialDeal, Suit } from "./types.js";
 
 export type GamePhase = "attack" | "defense" | "round-resolution" | "finished";
@@ -11,7 +15,7 @@ export interface PlayerState {
 }
 
 export interface RoomRules {
-  readonly mode: Exclude<GameMode, "chinese">;
+  readonly mode: GameMode;
   readonly allowOtherPlayersThrowIn: boolean;
   readonly maxAttackCards: number;
 }
@@ -36,6 +40,8 @@ export interface GameState {
   readonly lastRoundWasTaken: boolean;
   /** Set only when the draw pile, including the exposed trump, is empty. */
   readonly loserId: string | null;
+  /** Present only in Chinese Durak, which keeps its own pile and face-down triples. */
+  readonly chinese?: ChineseState;
 }
 
 export type GameAction =
@@ -44,6 +50,10 @@ export type GameAction =
   | { readonly type: "transfer"; readonly cardId: string }
   | { readonly type: "defend"; readonly pairIndex: number; readonly cardId: string }
   | { readonly type: "take" }
+  // Chinese Durak only
+  | { readonly type: "play"; readonly cardIds: readonly string[] }
+  | { readonly type: "under"; readonly cardIds: readonly string[] }
+  | { readonly type: "blind"; readonly index: number }
   | { readonly type: "finish-attack" };
 
 export type GameEvent =
@@ -54,6 +64,7 @@ export type GameEvent =
   | { readonly type: "defender-took"; readonly playerId: string; readonly cards: readonly Card[] }
   | { readonly type: "attack-finished"; readonly attackerId: string; readonly defenderId: string; readonly discardedCount: number }
   | { readonly type: "cards-drawn"; readonly playerId: string; readonly cards: readonly Card[] }
+  | { readonly type: "chinese-move"; readonly playerId: string; readonly move: "play" | "under" | "take" | "blind-failed"; readonly cards: readonly Card[]; readonly burnt: boolean }
   | { readonly type: "turn-timed-out"; readonly playerId: string }
   | { readonly type: "player-skipped"; readonly playerId: string };
 
@@ -83,6 +94,7 @@ export interface PlayerView {
   readonly discardCount: number;
   readonly winnerIds: readonly string[];
   readonly loserId: string | null;
+  readonly chinese?: ChineseView;
 }
 
 /** Creates an immutable server-side state from a completed initial deal. */
@@ -97,7 +109,7 @@ export function createGameState(
   },
 ): GameState {
   if (options.mode === "chinese") {
-    throw new Error("Chinese Durak rules are not implemented yet");
+    throw new Error("Chinese Durak is dealt by createChineseGame");
   }
   const ids = deal.players.map((player) => player.playerId);
   if (ids.length < 2 || ids.length > 6 || new Set(ids).size !== ids.length) {
@@ -196,6 +208,10 @@ export function applyAction(state: GameState, actorId: string, action: GameActio
   requirePlayer(state, actorId);
   if (state.phase === "finished" || state.phase === "round-resolution") {
     throw new Error("No player action is accepted in this phase");
+  }
+  if (state.chinese) return applyChineseAction(state, actorId, action);
+  if (action.type === "play" || action.type === "under" || action.type === "blind") {
+    throw new Error("This action belongs to Chinese Durak");
   }
 
   if (action.type === "attack") {
@@ -339,6 +355,7 @@ export function resolveTurnTimeout(state: GameState, playerId: string): ActionRe
   if (state.phase === "finished" || state.phase === "round-resolution") {
     throw new Error("No timeout can be resolved in this phase");
   }
+  if (state.chinese) return chineseTimeout(state, playerId);
 
   // Nothing left to beat: an expired turn ends the round, it never makes the defender take.
   // The defender is accepted too, for deadlines persisted before this rule.
@@ -523,6 +540,7 @@ export function resolveRound(state: GameState): RoundResolutionResult {
 export function removePlayer(state: GameState, playerId: string): GameState {
   const leaver = state.players.find((player) => player.id === playerId);
   if (!leaver || state.phase === "finished") return state;
+  if (state.chinese) return removeChinesePlayer(state, playerId);
   const players = state.players.filter((player) => player !== leaver);
   const inRound = playerId === state.attackerId || playerId === state.defenderId;
   const tableCards = inRound
@@ -587,5 +605,6 @@ export function toPlayerView(state: GameState, playerId: string): PlayerView {
     discardCount: state.discardPile.length,
     winnerIds: [...state.winnerIds],
     loserId: state.loserId,
+    ...(state.chinese ? { chinese: toChineseView(state.chinese) } : {}),
   };
 }

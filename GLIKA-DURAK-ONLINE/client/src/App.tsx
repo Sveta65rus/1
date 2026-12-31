@@ -88,7 +88,10 @@ export default function App() {
   const connectionRef = useRef<DurakConnection | null>(null);
   const [locked, setLocked] = useState(false);
   const [vipTable, setVipTable] = useState(false);
-  const [transferMode, setTransferMode] = useState(false);
+  const [vipMode, setVipMode] = useState<"throw-in" | "transfer" | "chinese">("throw-in");
+  const [packs, setPacks] = useState<0 | 1 | 2>(1);
+  const [singleCard, setSingleCard] = useState(false);
+  const [fastGame, setFastGame] = useState(false);
   const [secondTrump, setSecondTrump] = useState(false);
   const [newCode, setNewCode] = useState("");
   /** Пароль моего приватного стола — чтобы продиктовать друзьям. */
@@ -302,12 +305,15 @@ export default function App() {
   };
 
   const quickJoin = () => run("Быстрый поиск не удался.", async (token) => take(token, await quickJoinLobbyRoom(API_URL, token)));
+  const chineseTable = Boolean(profile?.vip) && vipTable && vipMode === "chinese";
   const createTable = () => {
     if (locked && newCode.length !== 4) { setMessage(ERRORS.INVALID_CODE!); return; }
     void run("Не удалось создать стол.", async (token) => {
       const options: TableOptions = profile?.vip && vipTable
-        ? { vip: true, mode: transferMode ? "transfer" : "throw-in", secondTrump } : {};
-      await take(token, await createLobbyRoom(API_URL, token, capacity, locked ? newCode : undefined, options));
+        ? vipMode === "chinese"
+          ? { vip: true, mode: vipMode, chinese: { packs, single: packs > 0 && singleCard, fast: fastGame } }
+          : { vip: true, mode: vipMode, secondTrump } : {};
+      await take(token, await createLobbyRoom(API_URL, token, options.mode === "chinese" ? Math.min(capacity, 4) : capacity, locked ? newCode : undefined, options));
       if (locked) { save("durak.code", newCode); setMyCode(newCode); }
     });
   };
@@ -416,7 +422,7 @@ export default function App() {
   const mine = roomId && <li className="mine">
     <div>
       <b>{myCode && <Lock />}Ваш стол{seat?.vip && <span className="vip-tag">VIP</span>}</b>
-      {seat?.vip && <small>{seat.mode === "transfer" ? "Переводной" : "Подкидной"}{seat.secondTrump ? " · два козыря" : ""}</small>}
+      {seat?.vip && <small>{seat.mode === "chinese" ? "Китайский" : seat.mode === "transfer" ? "Переводной" : "Подкидной"}{seat.secondTrump ? " · два козыря" : ""}</small>}
       <small>{waiting ? `${places} · ${enough ? "можно начинать" : "ждём игроков"}`
         : queued ? `${places} · идёт партия, вы играете со следующей`
         : over ? `${places} · партия окончена`
@@ -441,7 +447,7 @@ export default function App() {
       : <ul>
           {mine}
           {openRooms.map((room) => <li key={room.roomId}>
-            <div><b>{room.private && <Lock />}{room.ownerName ? `Стол игрока ${room.ownerName}` : `Стол ${room.roomId.slice(0, 4).toUpperCase()}`}{room.vip && <span className="vip-tag">VIP</span>}</b><small>{room.playerCount} из {room.capacity} мест занято{room.vip ? ` · ${room.mode === "transfer" ? "переводной" : "подкидной"}${room.secondTrump ? ", два козыря" : ""}` : ""}{room.status === "active" ? " · идёт партия, сядете в следующую" : ""}</small></div>
+            <div><b>{room.private && <Lock />}{room.ownerName ? `Стол игрока ${room.ownerName}` : `Стол ${room.roomId.slice(0, 4).toUpperCase()}`}{room.vip && <span className="vip-tag">VIP</span>}</b><small>{room.playerCount} из {room.capacity} мест занято{room.vip ? ` · ${room.mode === "chinese" ? "китайский" : room.mode === "transfer" ? "переводной" : "подкидной"}${room.secondTrump ? ", два козыря" : ""}` : ""}{room.status === "active" ? " · идёт партия, сядете в следующую" : ""}</small></div>
             <button type="button" className="btn small" disabled={!guest || busy}
               onClick={() => { if (room.private) { setMessage(""); setAsked({ roomId: room.roomId, code: "" }); } else void sitAt(room.roomId); }}>Сесть</button>
           </li>)}
@@ -485,8 +491,11 @@ export default function App() {
             </div>
             <span className="label">Игроков за новым столом</span>
             <div className="seats" role="group" aria-label="Игроков за новым столом">
-              {[2, 3, 4, 5, 6].map((count) => <button type="button" key={count} className={capacity === count ? "active" : ""}
-                aria-pressed={capacity === count} onClick={() => setCapacity(count)}>{count}</button>)}
+              {[2, 3, 4, 5, 6].map((count) => {
+                const active = (chineseTable ? Math.min(capacity, 4) : capacity) === count;
+                return <button type="button" key={count} className={active ? "active" : ""} disabled={chineseTable && count > 4}
+                  aria-pressed={active} onClick={() => setCapacity(count)}>{count}</button>;
+              })}
             </div>
             <button type="button" className="btn primary wide" disabled={!guest || busy} onClick={quickJoin}>Быстрая игра</button>
             <div className="vip-box">
@@ -497,17 +506,33 @@ export default function App() {
                   Создать VIP-стол
                 </label>
                 {vipTable && <>
-                  <div className="seats two" role="group" aria-label="Режим игры">
-                    <button type="button" className={transferMode ? "" : "active"} aria-pressed={!transferMode} onClick={() => setTransferMode(false)}>Подкидной</button>
-                    <button type="button" className={transferMode ? "active" : ""} aria-pressed={transferMode} onClick={() => setTransferMode(true)}>Переводной</button>
+                  <div className="seats three" role="group" aria-label="Режим игры">
+                    {([["throw-in", "Подкидной"], ["transfer", "Переводной"], ["chinese", "Китайский"]] as const).map(([value, title]) =>
+                      <button type="button" key={value} className={vipMode === value ? "active" : ""} aria-pressed={vipMode === value}
+                        onClick={() => setVipMode(value)}>{title}</button>)}
                   </div>
-                  <label className="check">
+                  {vipMode === "chinese" ? <>
+                    <span className="label">Закрытых троек у игрока</span>
+                    <div className="seats three" role="group" aria-label="Закрытых троек">
+                      {([0, 1, 2] as const).map((count) => <button type="button" key={count} className={packs === count ? "active" : ""}
+                        aria-pressed={packs === count} onClick={() => setPacks(count)}>{count}</button>)}
+                    </div>
+                    {packs > 0 && <label className="check">
+                      <input type="checkbox" checked={singleCard} onChange={(event) => setSingleCard(event.target.checked)} />
+                      Открывать по одной вслепую
+                    </label>}
+                    <label className="check">
+                      <input type="checkbox" checked={fastGame} onChange={(event) => setFastGame(event.target.checked)} />
+                      Быстрая игра
+                    </label>
+                    <small>До четырёх игроков</small>
+                  </> : <label className="check">
                     <input type="checkbox" checked={secondTrump} onChange={(event) => setSecondTrump(event.target.checked)} />
                     Второй козырь
-                  </label>
+                  </label>}
                 </>}
                 <small>Смайлики бесплатно и короткие сообщения</small>
-              </> : <small>Переводной дурак, второй козырь, смайлики без бабочек и свои сообщения — для пользователей Безопасного интернета.{" "}
+              </> : <small>Переводной и китайский дурак, второй козырь, смайлики без бабочек и свои сообщения — для пользователей Безопасного интернета.{" "}
                 <a href={VPN_URL} target="_blank" rel="noopener noreferrer">Получить доступ в личном кабинете</a></small>}
             </div>
             <label className="check">

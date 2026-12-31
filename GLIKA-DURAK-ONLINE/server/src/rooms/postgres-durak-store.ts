@@ -102,7 +102,7 @@ function scoreChanges(before: GameState, after: GameState): [string, number, num
   const deckEmpty = availableDrawCount(before) === 0;
   const changes: [string, number, number][] = before.players
     .filter((player) => !staying.has(player.id))
-    .map((player) => deckEmpty && player.hand.length === 0 ? [player.id, 0, WIN_REWARD] : [player.id, 1, 0]);
+    .map((player) => (before.chinese ? before.chinese.out.includes(player.id) : deckEmpty && player.hand.length === 0) ? [player.id, 0, WIN_REWARD] : [player.id, 1, 0]);
   if (after.phase === "finished") {
     for (const player of after.players) {
       const lost = player.id === after.loserId;
