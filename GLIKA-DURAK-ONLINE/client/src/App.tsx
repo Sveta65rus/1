@@ -3,7 +3,6 @@ import { createGuestSession, createLobbyRoom, enterLobbyRoom, joinLobbyRoom, qui
 
 type Suit = "♠" | "♥" | "♦" | "♣";
 type Card = { id: string; rank: string; suit: Suit; red: boolean };
-type Mode = "throw-in" | "transfer";
 const suitGlyph: Record<DurakSuit, Suit> = { spades: "♠", hearts: "♥", diamonds: "♦", clubs: "♣" };
 const rankLabel = (rank: number) => ({ 11: "В", 12: "Д", 13: "К", 14: "Т" }[rank] ?? String(rank));
 
@@ -36,7 +35,6 @@ function PlayingCard({ card, selected, onClick, small = false }: {
 
 export default function App() {
   const [screen, setScreen] = useState<"home" | "table">("home");
-  const [mode, setMode] = useState<Mode>("throw-in");
   const [selected, setSelected] = useState<string | null>(null);
   const [hand, setHand] = useState(startingHand);
   const [message, setMessage] = useState("Ваш ход — начните атаку");
@@ -108,7 +106,6 @@ export default function App() {
       const room = await createLobbyRoom(apiUrl, guest.token, capacity);
       setRoomId(room.roomId);
       setAutoJoinRoomId(room.roomId);
-      setRoomCode("");
       setMessage(`Открытый стол создан. Ожидаем игроков (${room.playerCount}/${room.capacity}).`);
       await refreshLobby();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Не удалось создать стол."); }
@@ -226,7 +223,7 @@ export default function App() {
     return <main className="app-shell game-shell">
       <header className="topbar">
         <button className="brand compact" onClick={() => setScreen("home")}><Butterfly /><span>GLIKA <b>DURAK</b></span></button>
-        <div className="room-pill"><span className="live-dot" /> {serverView ? "ОНЛАЙН-КОМНАТА" : "ДЕМО-СТОЛ"} <span className="divider-dot">·</span> {serverView ? connectionStatus.toUpperCase() : mode === "throw-in" ? "ПОДКИДНОЙ" : "ПЕРЕВОДНОЙ"}</div>
+        <div className="room-pill"><span className="live-dot" /> {serverView ? "ОНЛАЙН-КОМНАТА" : "ДЕМО-СТОЛ"} <span className="divider-dot">·</span> {serverView ? connectionStatus.toUpperCase() : "ПОДКИДНОЙ"}</div>
         <button className="ghost-button" onClick={() => setScreen("home")}>Выйти</button>
       </header>
       <section className="game-info">
@@ -292,8 +289,10 @@ export default function App() {
           <select id="durak-capacity" className="code-input" value={capacity} onChange={(event) => setCapacity(Number(event.target.value))}>
             {[2,3,4,5,6].map((count) => <option key={count} value={count}>{count} игрока</option>)}
           </select>
-          <button className="action-primary" disabled={!guest || lobbyBusy} onClick={quickJoin}>Быстрая игра ↗</button>\n          <button className="text-button" disabled={!guest || lobbyBusy} onClick={createPublicTable}>Создать бесплатный стол ↗</button>
-          <button className="text-button" disabled={!guest || lobbyBusy} onClick={refreshLobby}>{lobbyBusy ? "Загрузка…" : "Обновить открытые столы"}</button>\n          <small className="eyebrow">Список обновляется автоматически каждые 8 секунд</small>
+          <button className="action-primary" disabled={!guest || lobbyBusy} onClick={quickJoin}>Быстрая игра ↗</button>
+          <button className="text-button" disabled={!guest || lobbyBusy} onClick={createPublicTable}>Создать бесплатный стол ↗</button>
+          <button className="text-button" disabled={!guest || lobbyBusy} onClick={refreshLobby}>{lobbyBusy ? "Загрузка…" : "Обновить открытые столы"}</button>
+          <small className="eyebrow">Список обновляется автоматически каждые 8 секунд</small>
           <button className="text-button" disabled={!guest || lobbyBusy || !roomId} onClick={enterMyTable}>Войти за мой стол ↗</button>
           {lobbyRooms.map((room) => <button key={room.roomId} className="text-button" onClick={() => enterPublicTable(room.roomId)}>
             Открытый стол {room.roomId.slice(0, 8)} · {room.playerCount}/{room.capacity} · Войти
@@ -304,12 +303,6 @@ export default function App() {
           <div className="card-icon">✦</div><span className="eyebrow">БЫСТРЫЙ СТАРТ</span><h3>Демо-партия</h3><p>Познакомься с игровым столом и действиями. Без подключения к серверу.</p>
           <button className="text-button" onClick={() => setScreen("table")}>Открыть стол <span>↗</span></button>
         </article>
-        <article className="lobby-card">
-          <div className="card-icon">⌘</div><span className="eyebrow">СОЗДАТЬ СТОЛ</span><h3>Новая комната</h3><p>Выбери правила и подготовь стол для друзей.</p>
-          <div className="mode-switch"><button className={mode === "throw-in" ? "active" : ""} onClick={() => setMode("throw-in")}>Подкидной</button><button className={mode === "transfer" ? "active" : ""} onClick={() => setMode("transfer")}>Переводной</button></div>
-          <button className="text-button" onClick={() => setScreen("table")}>Создать демо-стол <span>↗</span></button>
-        </article>
-
       </div>
     </section>
     <footer className="home-footer"><span><Butterfly /> GLIKA MATRIX</span><span>ИГРАЙ ЧЕСТНО. ИГРАЙ ВМЕСТЕ.</span></footer>
