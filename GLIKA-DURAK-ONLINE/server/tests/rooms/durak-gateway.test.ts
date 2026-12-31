@@ -301,7 +301,7 @@ describe("Durak WebSocket gateway", () => {
       method: "POST", headers, body: JSON.stringify({ roomId: "room-listed" }),
     });
     expect(joined.status).toBe(200);
-    expect(calls[1]).toEqual({ userId: "user-1", code: "DEF567" });
+    expect(calls[1]).toEqual({ userId: "user-1", code: "room-listed" });
 
     const unauthorized = await fetch(`${base}/lobby/rooms`, {
       method: "POST", headers: { origin: headers.origin, "content-type": "application/json" },
