@@ -442,6 +442,26 @@ export function createDurakGateway(options: DurakGatewayOptions): {
     }));
   };
 
+  options.coordinator.onTimeoutCommitted((roomId, events) => {
+    void broadcastSnapshots(roomId, events);
+  });
+
+  const hasOpenSocket = (roomId: string, userId: string): boolean =>
+    [...(roomSockets.get(roomId) ?? [])].some((socket) => sessions.get(socket)?.principal.userId === userId);
+
+  /** Presence is a versioned transition: retry lost races, then resync everyone else. */
+  const markDisconnected = async (roomId: string, userId: string): Promise<void> => {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      // The player may have come back while we were retrying.
+      if (hasOpenSocket(roomId, userId)) return;
+      const result = await options.coordinator.setPlayerConnected(roomId, userId, false, createCommandId());
+      if (result.status !== "version-conflict") {
+        await broadcastSnapshots(roomId);
+        return;
+      }
+    }
+  };
+
   const handleJoin = async (
     socket: WebSocket,
     session: SocketSession,
@@ -479,6 +499,12 @@ export function createDurakGateway(options: DurakGatewayOptions): {
     );
     if (reconnect.status === "version-conflict" || !reconnect.view) {
       send(socket, { type: "error", code: "ROOM_MEMBERSHIP_REQUIRED" });
+      return;
+    }
+
+    // The socket may have closed while the join was being committed.
+    if (socket.readyState !== WebSocket.OPEN) {
+      await markDisconnected(message.roomId, session.principal.userId);
       return;
     }
 
@@ -612,13 +638,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
     socket.on("close", () => {
       for (const roomId of session.rooms) {
         removeFromRoom(socket, roomId);
-        const anotherSessionForPlayer = [...(roomSockets.get(roomId) ?? [])]
-          .some((candidate) => sessions.get(candidate)?.principal.userId === session.principal.userId);
-        if (!anotherSessionForPlayer) {
-          void options.coordinator.setPlayerConnected(
-            roomId, session.principal.userId, false, createCommandId(),
-          ).catch(() => undefined);
-        }
+        void markDisconnected(roomId, session.principal.userId).catch(() => undefined);
       }
     });
   });

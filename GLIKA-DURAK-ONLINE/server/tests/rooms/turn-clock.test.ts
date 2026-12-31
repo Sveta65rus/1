@@ -19,7 +19,8 @@ class MemoryDeadlineRepository implements TurnDeadlineRepository {
     return true;
   }
   async complete(deadline: TurnDeadline): Promise<void> {
-    if (this.pending.get(deadline.roomId)?.timeoutId === deadline.timeoutId) this.pending.delete(deadline.roomId);
+    const current = this.pending.get(deadline.roomId);
+    if (current?.timeoutId === deadline.timeoutId && current.stateVersion === deadline.stateVersion) this.pending.delete(deadline.roomId);
   }
   async release(deadline: TurnDeadline): Promise<void> {
     if (this.pending.get(deadline.roomId)?.timeoutId === deadline.timeoutId) this.pending.set(deadline.roomId, { ...deadline, leaseUntil: null });
@@ -117,6 +118,26 @@ describe("TurnClock", () => {
   it("rejects malformed deadlines", async () => {
     const clock = new TurnClock(new MemoryDeadlineRepository(), async () => undefined);
     await expect(clock.start(makeDeadline({ stateVersion: -1 }))).rejects.toThrow();
+    clock.stop();
+  });
+
+  it("keeps the timer when the handler re-arms the same turn with a newer version", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000);
+    const repository = new MemoryDeadlineRepository();
+    const seen: number[] = [];
+    const clock: TurnClock = new TurnClock(repository, async (deadline) => {
+      seen.push(deadline.stateVersion);
+      if (deadline.stateVersion !== 4) return;
+      // A presence change committed first: same turn, newer room version.
+      const moved = makeDeadline({ stateVersion: 5 });
+      repository.pending.set(moved.roomId, moved);
+      clock.syncPersisted(moved.roomId, moved);
+    }, Date.now);
+
+    await clock.start(makeDeadline());
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(seen).toEqual([4, 5]);
     clock.stop();
   });
 });

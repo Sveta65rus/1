@@ -95,6 +95,13 @@ export class DurakRoomCoordinator {
     this.clock = new TurnClock(store, (deadline) => this.handleTimeout(deadline), this.now);
   }
 
+  private timeoutListener: ((roomId: string, events: readonly GameEvent[]) => void) | null = null;
+
+  /** The transport subscribes so that server-side timeouts reach connected players. */
+  onTimeoutCommitted(listener: (roomId: string, events: readonly GameEvent[]) => void): void {
+    this.timeoutListener = listener;
+  }
+
   /** Restore durable deadlines after the host has connected to PostgreSQL. */
   async start(): Promise<number> {
     return this.clock.restore();
@@ -315,6 +322,7 @@ export class DurakRoomCoordinator {
 
     if (committed.status === "committed") {
       this.clock.syncPersisted(deadline.roomId, nextDeadline);
+      this.timeoutListener?.(deadline.roomId, events);
       return;
     }
 

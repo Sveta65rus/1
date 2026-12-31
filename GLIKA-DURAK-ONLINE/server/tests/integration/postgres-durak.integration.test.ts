@@ -8,12 +8,15 @@ import { createInitialDeal } from "../../src/game/engine/deal.js";
 import type { InitialDeal } from "../../src/game/engine/types.js";
 import { runDurakMigrations } from "../../src/database/migrations.js";
 import { createDurakRuntime } from "../../src/runtime.js";
+import { DurakRoomCoordinator } from "../../src/rooms/durak-room-coordinator.js";
 import { PostgresDurakStore } from "../../src/rooms/postgres-durak-store.js";
 import { PostgresDurakLobbyStore } from "../../src/rooms/durak-lobby-store.js";
 import type { TurnDeadline } from "../../src/rooms/turn-clock.js";
 
 const connectionString = process.env.DATABASE_URL;
 const integration = Boolean(connectionString);
+// In CI a missing database must fail the run instead of silently skipping the suite.
+if (process.env.CI && !integration) throw new Error("DATABASE_URL is required in CI");
 const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () => {
   const pool = new Pool({ ...(connectionString ? { connectionString } : {}), max: 8, connectionTimeoutMillis: 5_000 });
   const store = new PostgresDurakStore(pool);
@@ -355,6 +358,24 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
       }
       await runtime.close();
     }
+  });
+
+  it("records both players as offline when they disconnect at the same moment", async () => {
+    const id = roomId();
+    await store.createRoom(id, initialState(), deadline(id));
+    const coordinator = new DurakRoomCoordinator(store, { turnTimeoutMs: 60_000 });
+    const drop = async (playerId: string) => {
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const result = await coordinator.setPlayerConnected(id, playerId, false, randomUUID());
+        if (result.status !== "version-conflict") return;
+      }
+    };
+    await Promise.all([drop("player-a"), drop("player-b")]);
+    coordinator.stop();
+    const room = await store.loadRoom(id);
+    expect(room?.state.players.map((player) => player.connected)).toEqual([false, false]);
+    expect(room?.version).toBe(2);
+    expect((await store.getDeadline(id))?.stateVersion).toBe(2);
   });
 
   it("atomically grants a due timeout lease to only one worker", async () => {

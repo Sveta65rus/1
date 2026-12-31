@@ -56,6 +56,7 @@ function makeCoordinator() {
       return { status: "committed" as const, room: {} as never };
     }),
   };
+  Object.assign(coordinator, { onTimeoutCommitted: vi.fn() });
   return { coordinator: coordinator as unknown as DurakRoomCoordinator, calls };
 }
 

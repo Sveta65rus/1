@@ -168,6 +168,14 @@ function availableDrawCount(state: GameState): number {
   return state.drawPile.length + (state.trumpCardAvailable ? 1 : 0);
 }
 
+/** Once the deck is empty, a player without cards has left the game. */
+function seatedPlayerIds(state: GameState): Set<string> {
+  const deckEmpty = availableDrawCount(state) === 0;
+  return new Set(state.players
+    .filter((player) => !deckEmpty || player.hand.length > 0)
+    .map((player) => player.id));
+}
+
 /** Applies one validated player command. Round progression is performed by resolveRound. */
 export function applyAction(state: GameState, actorId: string, action: GameAction): ActionResult {
   requirePlayer(state, actorId);
@@ -221,7 +229,10 @@ export function applyAction(state: GameState, actorId: string, action: GameActio
     if (!removedCandidate || !state.table.some((pair => canTransfer(pair.attack, removedCandidate)))) {
       throw new Error("A transfer card must match an attack rank");
     }
-    const nextDefenderId = nextPlayerId(state, actorId);
+    const candidates = seatedPlayerIds(state);
+    candidates.delete(actorId);
+    if (candidates.size === 0) throw new Error("The next defender does not have enough cards for this transfer");
+    const nextDefenderId = nextPlayerId(state, actorId, candidates);
     const nextDefender = state.players.find((player) => player.id === nextDefenderId)!;
     if (state.table.length + 1 > Math.min(nextDefender.hand.length, state.rules.maxAttackCards)) {
       throw new Error("The next defender does not have enough cards for this transfer");
@@ -326,8 +337,9 @@ export function resolveTurnTimeout(state: GameState, playerId: string): ActionRe
     if (playerId !== state.attackerId) {
       throw new Error("Only the current attacker can time out during the attack phase");
     }
-    const nextAttackerId = nextPlayerId(state, playerId);
-    const nextDefenderId = nextPlayerId(state, nextAttackerId);
+    const seated = seatedPlayerIds(state);
+    const nextAttackerId = nextPlayerId(state, playerId, seated);
+    const nextDefenderId = nextPlayerId(state, nextAttackerId, seated);
     return {
       state: {
         ...state,
@@ -383,7 +395,7 @@ export function resolveRound(state: GameState): RoundResolutionResult {
   for (const playerId of drawOrder) {
     const player = players.find((entry) => entry.id === playerId)!;
     const cards: Card[] = [];
-    while (player.hand.length < 6 && (drawPile.length > 0 || trumpCardAvailable)) {
+    while (player.hand.length + cards.length < 6 && (drawPile.length > 0 || trumpCardAvailable)) {
       if (drawPile.length > 0) {
         cards.push(drawPile.pop()!);
       } else {

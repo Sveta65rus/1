@@ -161,7 +161,8 @@ export class TurnClock {
       const claimedDeadline = { ...deadline, leaseUntil };
       await this.onTimeout(deadline);
       await this.repository.complete(claimedDeadline);
-      this.clearLocal(deadline.roomId, deadline.timeoutId);
+      // The handler may have re-armed this same turn (presence change); keep that timer.
+      if (this.current.get(deadline.roomId) === deadline) this.clearLocal(deadline.roomId);
     } catch {
       if (claimed) await this.repository.release({ ...deadline, leaseUntil: now + CLAIM_LEASE_MS });
       this.arm(deadline, 1_000);
