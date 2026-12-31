@@ -56,12 +56,12 @@ function makeCoordinator() {
       return { status: "committed" as const, room: {} as never };
     }),
   };
-  Object.assign(coordinator, { onTimeoutCommitted: vi.fn(), setAbandonedCheck: vi.fn(), addPlayer: vi.fn(async () => true), removePlayer: vi.fn(async () => true) });
+  Object.assign(coordinator, { onTimeoutCommitted: vi.fn(), setAbandonedCheck: vi.fn(), getGame: vi.fn(async () => null), nextGame: vi.fn(async () => true), removePlayer: vi.fn(async () => true) });
   return { coordinator: coordinator as unknown as DurakRoomCoordinator, calls };
 }
 
 async function startGateway(guestSessionSecret?: string, lobbyStore?: {
-  createRoom: (input: { ownerUserId: string; capacity: number }) => Promise<unknown>;
+  createRoom: (input: { ownerUserId: string; capacity: number; codeHash?: string }) => Promise<unknown>;
   listPublicRooms: () => Promise<readonly unknown[]>;
   joinRoom: (userId: string, code: string) => Promise<unknown | null>;
 }) {
@@ -171,6 +171,7 @@ describe("Durak WebSocket gateway", () => {
 
   it("handles strict browser CORS preflight for guest auth and lobby APIs", async () => {
     const lobbyStore = {
+      getCodeHash: vi.fn(async () => null),
       createRoom: vi.fn(async () => null),
       listPublicRooms: vi.fn(async () => []),
       joinRoom: vi.fn(async () => null),
@@ -256,6 +257,7 @@ describe("Durak WebSocket gateway", () => {
   it("serves authenticated lobby create/list/join endpoints without trusting client user IDs", async () => {
     const calls: unknown[] = [];
     const lobbyStore = {
+      getCodeHash: vi.fn(async () => null),
       createRoom: vi.fn(async (input: { ownerUserId: string; capacity: number }) => {
         calls.push(input);
         return {
@@ -314,6 +316,7 @@ describe("Durak WebSocket gateway", () => {
 
   it("quick-joins the first available public table using the authenticated identity", async () => {
     const lobbyStore = {
+      getCodeHash: vi.fn(async () => null),
       createRoom: vi.fn(async () => null),
       listPublicRooms: vi.fn(async () => [{
         roomId: "quick-room", ownerUserId: "table-owner",
@@ -347,6 +350,7 @@ describe("Durak WebSocket gateway", () => {
 
   it("starts a full public table and permits only its seated player to join the WebSocket game", async () => {
     const lobbyStore = {
+      getCodeHash: vi.fn(async () => null),
       createRoom: vi.fn(async () => null),
       listPublicRooms: vi.fn(async () => []),
       joinRoom: vi.fn(async (userId: string, code: string) => ({
@@ -414,5 +418,37 @@ describe("Durak WebSocket gateway", () => {
     expect(await health.json()).toEqual({ status: "ok", service: "glika-durak" });
     const room = await fetch(`http://127.0.0.1:${address.port}/rooms/room-1`);
     expect(room.status).toBe(404);
+  });
+
+  it("seats a newcomer at a private table only with the right code, and stops guessing", async () => {
+    let codeHash: string | null = null;
+    const room = { roomId: "private-room", ownerUserId: "owner", capacity: 4, playerCount: 2, private: true,
+      status: "waiting" as const, createdAt: 1, expiresAt: 999_999 };
+    const lobbyStore = {
+      createRoom: vi.fn(async (input: { codeHash?: string }) => { codeHash = input.codeHash ?? null; return room; }),
+      listPublicRooms: vi.fn(async () => [room]),
+      joinRoom: vi.fn(async () => room),
+      getCodeHash: vi.fn(async () => codeHash),
+      touchSeat: vi.fn(async () => null),
+    };
+    const entry = await startGateway(undefined, lobbyStore);
+    gateways.push(entry);
+    const address = entry.gateway.server.address();
+    if (!address || typeof address === "string") throw new Error("Missing test server address");
+    const post = (path: string, body: unknown) => fetch(`http://127.0.0.1:${address.port}${path}`, {
+      method: "POST",
+      headers: { origin: "https://game.glika.example", authorization: "Bearer valid", "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+    expect((await post("/lobby/rooms", { capacity: 4, code: "12ab" })).status).toBe(400);
+    expect((await post("/lobby/rooms", { capacity: 4, code: "0427" })).status).toBe(201);
+    expect(codeHash).toMatch(/^[0-9a-f]{64}$/);
+    expect((await post("/lobby/quick-join", {})).status).toBe(404);
+    expect((await post("/lobby/join", { roomId: "private-room" })).status).toBe(403);
+    expect(lobbyStore.joinRoom).not.toHaveBeenCalled();
+    expect((await post("/lobby/join", { roomId: "private-room", code: "0427" })).status).toBe(200);
+    for (let i = 0; i < 9; i += 1) await post("/lobby/join", { roomId: "private-room", code: "9999" });
+    expect((await post("/lobby/join", { roomId: "private-room", code: "0427" })).status).toBe(429);
   });
 });

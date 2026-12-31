@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import {
-  addLatePlayer,
   applyAction,
   removePlayer,
   isFullyDefended,
@@ -112,23 +111,24 @@ export class DurakRoomCoordinator {
     this.abandonedCheck = check;
   }
 
-  /** Deal a newcomer into a running game without resetting the current turn. */
-  async addPlayer(roomId: string, playerId: string, commandId: string): Promise<boolean> {
+  /** Who is in the game at this table and whether it is over. */
+  async getGame(roomId: string): Promise<{ readonly playerIds: readonly string[]; readonly over: boolean } | null> {
+    const room = await this.store.loadRoom(roomId);
+    return room
+      ? { playerIds: room.state.players.map((player) => player.id), over: room.state.phase === "finished" }
+      : null;
+  }
+
+  /** Replace a finished game with a new deal at the same table. No-op if one is already running. */
+  async nextGame(roomId: string, initialState: GameState, commandId: string): Promise<boolean> {
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const room = await this.store.loadRoom(roomId);
       if (!room) return false;
-      let nextState: GameState;
-      try {
-        nextState = addLatePlayer(room.state, playerId);
-      } catch {
-        return false;
-      }
-      if (nextState === room.state) return true;
-      const current = await this.store.getDeadline(roomId);
-      const deadline = current ? { ...current, stateVersion: room.version + 1, leaseUntil: null } : null;
+      if (room.state.phase !== "finished") return true;
+      const deadline = this.makeDeadline(roomId, initialState, room.version + 1);
       const result = await this.store.commitTransition({
         roomId, commandId: `${commandId}:${attempt}`, expectedVersion: room.version,
-        nextState, events: [], deadline,
+        nextState: initialState, events: [], deadline,
       });
       if (result.status !== "version-conflict") {
         this.clock.syncPersisted(roomId, deadline);

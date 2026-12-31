@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { PlayerNames } from "./player-names.js";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
@@ -212,6 +213,9 @@ export function createDurakGateway(options: DurakGatewayOptions): {
 
   const sessions = new WeakMap<WebSocket, SocketSession>();
   const names = new PlayerNames();
+  const hashCode = (code: string) => createHmac("sha256", options.guestSessionSecret ?? "durak-table-code").update(code).digest("hex");
+  // Четыре цифры перебираются быстро, поэтому ошибки считаются на стол, а не на гостя.
+  const wrongCodes = new Map<string, { startedAt: number; count: number }>();
   const roomSockets = new Map<string, Set<WebSocket>>();
 
   const guestIssueWindows = new Map<string, { startedAt: number; count: number }>();
@@ -290,9 +294,14 @@ export function createDurakGateway(options: DurakGatewayOptions): {
           respond( 400, { error: "INVALID_ROOM_REQUEST" });
           return;
         }
+        if (body.code !== undefined && !(typeof body.code === "string" && /^\d{4}$/.test(body.code))) {
+          respond( 400, { error: "INVALID_CODE" });
+          return;
+        }
         const room = await options.lobbyStore.createRoom({
           ownerUserId: principal.userId,
           capacity: body.capacity as number,
+          ...(typeof body.code === "string" ? { codeHash: hashCode(body.code) } : {}),
         });
         names.set(principal.userId, body.name);
         const { ownerUserId: _owner, ...publicRoom } = room;
@@ -310,13 +319,17 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         names.set(principal.userId, body.name);
         const lobby = options.lobbyStore;
         if (url.pathname === "/lobby/enter") {
-          if (await lobby.getRoomMembership(roomId, principal.userId) === true) {
-            respond( 200, { roomId, status: "active" });
+          const seated = await lobby.getRoomMembership(roomId, principal.userId) === true;
+          const seat = await lobby.touchSeat(roomId, principal.userId);
+          if (!seat) {
+            respond( 404, { error: "ROOM_CLOSED" });
             return;
           }
-          const seat = await lobby.touchSeat(roomId, principal.userId);
-          if (!seat) respond( 404, { error: "ROOM_CLOSED" });
-          else respond( 200, { roomId, status: "waiting", ...seat });
+          const game = seated ? await options.coordinator.getGame(roomId) : null;
+          const playing = game?.playerIds.includes(principal.userId) ?? false;
+          // waiting — партия не начата; active — я играю; queued — жду конца чужой; over — можно начинать новую
+          const status = !game ? "waiting" : game.over ? "over" : playing ? "active" : "queued";
+          respond( 200, { roomId, status, playing, ...seat });
           return;
         }
         if (url.pathname === "/lobby/leave") {
@@ -345,16 +358,40 @@ export function createDurakGateway(options: DurakGatewayOptions): {
             respond( 403, { error: "ROOM_NOT_ACTIVE_OR_NOT_MEMBER" });
             return;
           }
-          const claimed = await lobby.claimStart(roomId, 2);
-          if (!claimed) {
-            respond( 409, { error: "NOT_ENOUGH_PLAYERS" });
-            return;
+          if (await lobby.getRoomMembership(roomId, principal.userId) === true) {
+            if (!await startNextGame(roomId)) {
+              respond( 409, { error: "NOT_ENOUGH_PLAYERS" });
+              return;
+            }
+          } else {
+            const claimed = await lobby.claimStart(roomId, 2);
+            if (!claimed) {
+              respond( 409, { error: "NOT_ENOUGH_PLAYERS" });
+              return;
+            }
+            await ensureLobbyGame(roomId, claimed, lobby, options.coordinator);
           }
-          await ensureLobbyGame(roomId, claimed, lobby, options.coordinator);
           respond( 200, { roomId, status: "active" });
           return;
         }
-        const room = await lobby.joinRoom(principal.userId, roomId) ?? await lateJoin(principal.userId, roomId);
+        const codeHash = await lobby.getCodeHash(roomId);
+        // сидящего за столом повторно не спрашиваем
+        if (codeHash && !await lobby.touchSeat(roomId, principal.userId)) {
+          const time = now();
+          for (const [key, entry] of wrongCodes) if (time - entry.startedAt >= 600_000) wrongCodes.delete(key);
+          const attempts = wrongCodes.get(roomId) ?? { startedAt: time, count: 0 };
+          if (attempts.count >= 10) {
+            respond( 429, { error: "TOO_MANY_CODES" });
+            return;
+          }
+          if (typeof body.code !== "string" || hashCode(body.code) !== codeHash) {
+            attempts.count += 1;
+            wrongCodes.set(roomId, attempts);
+            respond( 403, { error: "WRONG_CODE" });
+            return;
+          }
+        }
+        const room = await lobby.joinRoom(principal.userId, roomId);
         if (!room) {
           respond( 404, { error: "ROOM_NOT_FOUND_OR_FULL" });
           return;
@@ -371,10 +408,8 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         const rooms = [...await options.lobbyStore.listPublicRooms(100)]
           .sort((a, b) => Number(a.status !== "waiting") - Number(b.status !== "waiting"));
         for (const candidate of rooms) {
-          if (candidate.ownerUserId === principal.userId) continue;
-          const room = candidate.status === "waiting"
-            ? await options.lobbyStore.joinRoom(principal.userId, candidate.roomId)
-            : await lateJoin(principal.userId, candidate.roomId);
+          if (candidate.ownerUserId === principal.userId || candidate.private) continue;
+          const room = await options.lobbyStore.joinRoom(principal.userId, candidate.roomId);
           if (!room) continue;
           const started = room.status === "waiting" && room.playerCount === room.capacity
             && await startFullLobbyRoom(room.roomId, options.lobbyStore, options.coordinator);
@@ -502,11 +537,25 @@ export function createDurakGateway(options: DurakGatewayOptions): {
     return true;
   });
 
-  const lateJoin = async (userId: string, roomId: string) => {
-    const room = await options.lobbyStore!.seatLatePlayer(userId, roomId,
-      () => options.coordinator.addPlayer(roomId, userId, createCommandId()));
-    if (room) await broadcastSnapshots(roomId);
-    return room;
+  /** Deal again once a game is over, including those who sat down while it was running. */
+  const startNextGame = async (roomId: string): Promise<boolean> => {
+    const game = await options.coordinator.getGame(roomId);
+    if (!game) return false;
+    if (!game.over) return true;
+    const players = await options.lobbyStore!.keepPresentPlayers(roomId);
+    if (players.length < 2) return false;
+    for (const socket of [...(roomSockets.get(roomId) ?? [])]) {
+      if (players.includes(sessions.get(socket)!.principal.userId)) continue;
+      sessions.get(socket)!.rooms.delete(roomId);
+      removeFromRoom(socket, roomId);
+      send(socket, { type: "error", code: "ROOM_NOT_FOUND" });
+    }
+    const state = createGameState(createInitialDeal(players), {
+      mode: "throw-in", attackerId: players[0]!, defenderId: players[1]!, allowOtherPlayersThrowIn: true,
+    });
+    if (!await options.coordinator.nextGame(roomId, state, createCommandId())) return false;
+    await broadcastSnapshots(roomId);
+    return true;
   };
 
   options.coordinator.onTimeoutCommitted((roomId, events) => {

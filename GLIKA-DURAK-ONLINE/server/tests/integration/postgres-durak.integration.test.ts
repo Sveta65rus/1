@@ -378,7 +378,7 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
     expect((await store.getDeadline(id))?.stateVersion).toBe(2);
   });
 
-  it("closes an abandoned waiting table and lets a running one take a late player", async () => {
+  it("closes an abandoned waiting table and queues a newcomer for the next game", async () => {
     let time = Date.now();
     const lobby = new PostgresDurakLobbyStore(pool, () => time);
     const empty = await lobby.createRoom({ ownerUserId: "solo", capacity: 4 });
@@ -401,10 +401,29 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
     }));
     await lobby.markActive(table.roomId);
     expect((await lobby.listPublicRooms(100)).map((room) => room.roomId)).toContain(table.roomId);
-    const late = await lobby.seatLatePlayer("late", table.roomId,
-      () => coordinator.addPlayer(table.roomId, "late", randomUUID()));
-    expect(late?.playerCount).toBe(4);
-    expect((await store.loadRoom(table.roomId))?.state.players.map((player) => player.id)).toContain("late");
+    // севший во время партии получает место, но не карты
+    expect((await lobby.joinRoom("late", table.roomId))?.playerCount).toBe(4);
+    expect((await coordinator.getGame(table.roomId))?.playerIds).not.toContain("late");
+    expect(await lobby.touchSeat(table.roomId, "late")).toMatchObject({ playerCount: 4 });
+    expect(await coordinator.nextGame(table.roomId, createGameState(createInitialDeal(["first", "late"]), {
+      mode: "throw-in", attackerId: "first", defenderId: "late",
+    }), randomUUID())).toBe(true);
+    expect((await coordinator.getGame(table.roomId))?.playerIds).not.toContain("late");
+
+    // после окончания партии раздаётся новая, уже с ним
+    const finished = (await store.loadRoom(table.roomId))!;
+    await store.commitTransition({
+      roomId: table.roomId, commandId: randomUUID(), expectedVersion: finished.version,
+      nextState: { ...finished.state, phase: "finished" }, events: [], deadline: null,
+    });
+    time += 60_000;
+    for (const id of ["first", "third", "late"]) await lobby.touchSeat(table.roomId, id);
+    const present = await lobby.keepPresentPlayers(table.roomId);
+    expect(present).toEqual(["first", "third", "late"]);
+    expect(await coordinator.nextGame(table.roomId, createGameState(createInitialDeal(present), {
+      mode: "throw-in", attackerId: "first", defenderId: "third",
+    }), randomUUID())).toBe(true);
+    expect((await coordinator.getGame(table.roomId))?.playerIds).toContain("late");
     expect(await coordinator.removePlayer(table.roomId, "third", randomUUID())).toBe(true);
     await lobby.leaveRoom("third", table.roomId);
     expect((await store.loadRoom(table.roomId))?.state.players.map((player) => player.id)).not.toContain("third");
@@ -417,6 +436,16 @@ const suite = describe.skipIf(!integration)("PostgreSQL Durak integration", () =
     time += 3 * 60_000;
     expect((await lobby.listPublicRooms(100)).map((room) => room.roomId)).not.toContain(silent.roomId);
     expect(await lobby.touchSeat(silent.roomId, "gone")).toBeNull();
+  });
+
+  it("marks a private table and keeps only the hash of its code", async () => {
+    const room = await lobbyStore.createRoom({ ownerUserId: "host", capacity: 2, codeHash: "abc" });
+    lobbyRoomIds.push(room.roomId);
+    expect(room.private).toBe(true);
+    expect(await lobbyStore.getCodeHash(room.roomId)).toBe("abc");
+    const listed = (await lobbyStore.listPublicRooms(100)).find((entry) => entry.roomId === room.roomId);
+    expect(listed).toMatchObject({ private: true });
+    expect(listed).not.toHaveProperty("codeHash");
   });
 
   it("atomically grants a due timeout lease to only one worker", async () => {

@@ -499,20 +499,6 @@ export function resolveRound(state: GameState): RoundResolutionResult {
   };
 }
 
-/** A late player needs a full hand above the trump card. */
-export const LATE_JOIN_CARDS = 6;
-
-/** Seats a newcomer after the last player and deals them a hand from the draw pile. */
-export function addLatePlayer(state: GameState, playerId: string): GameState {
-  if (state.players.some((player) => player.id === playerId)) return state;
-  if (state.phase === "finished" || state.players.length >= 6 || state.drawPile.length < LATE_JOIN_CARDS) {
-    throw new Error("This game no longer accepts new players");
-  }
-  const drawPile = state.drawPile.slice(0, -LATE_JOIN_CARDS);
-  const hand = state.drawPile.slice(-LATE_JOIN_CARDS);
-  return { ...state, drawPile, players: [...state.players, { id: playerId, hand, connected: true }] };
-}
-
 /**
  * A player gives up their seat for good. Their cards go to the discard pile; if
  * they were attacking or defending, the unfinished round is discarded too.

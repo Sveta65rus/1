@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { createGuestSession, createLobbyRoom, enterLobbyRoom, joinLobbyRoom, leaveLobbyRoom, quickJoinLobbyRoom, listLobbyRooms, setPlayerName, startLobbyRoom, DurakConnection, type DurakPlayerView, type GuestSession, type LobbyRoom, type SeatState } from "./durak-client";
 import { Table, type Action } from "./Table";
-import { Brand, Card, MatrixRain, Rules } from "./ui";
+import { Brand, Card, Lock, MatrixRain, Rules } from "./ui";
+
+const VPN_URL = "https://glika.ru/vpn/";
 
 const ERRORS: Record<string, string> = {
   NO_OPEN_TABLES: "Свободных столов пока нет — создайте свой.",
@@ -13,6 +15,9 @@ const ERRORS: Record<string, string> = {
   REQUEST_FAILED: "Так ходить нельзя.",
   ROOM_CLOSED: "Стол закрыт.",
   NOT_ENOUGH_PLAYERS: "Нужно хотя бы два игрока.",
+  WRONG_CODE: "Неверный пароль.",
+  TOO_MANY_CODES: "Слишком много попыток. Подождите 10 минут.",
+  INVALID_CODE: "Пароль — ровно 4 цифры.",
   AUTH_REQUIRED: "Гостевой вход истёк — обновите страницу.",
 };
 /* Хранилище может быть запрещено (приватный режим) — тогда просто не запоминаем. */
@@ -63,6 +68,11 @@ export default function App() {
   const [roomId, setRoomIdState] = useState(() => load("durak.room"));
   const [seat, setSeat] = useState<SeatState | null>(null);
   const connectionRef = useRef<DurakConnection | null>(null);
+  const [locked, setLocked] = useState(false);
+  const [newCode, setNewCode] = useState("");
+  /** Пароль моего приватного стола — чтобы продиктовать друзьям. */
+  const [myCode, setMyCode] = useState(() => load("durak.code"));
+  const [asked, setAsked] = useState<{ roomId: string; code: string } | null>(null);
   /** Игрок сам вышел из идущей партии — не затаскивать его обратно. */
   const stayOut = useRef(false);
 
@@ -70,6 +80,8 @@ export default function App() {
     save("durak.room", id);
     setRoomIdState(id);
     setSeat(null);
+    save("durak.code", "");
+    setMyCode("");
     stayOut.current = false;
   };
 
@@ -131,7 +143,7 @@ export default function App() {
 
   // Пока сижу за столом, но ещё не играю: отмечаюсь на сервере и жду начала.
   useEffect(() => {
-    if (!guest || !roomId || screen !== "home") return;
+    if (!guest || !roomId || (screen !== "home" && serverView?.phase !== "finished")) return;
     let cancelled = false;
     let timer = 0;
     const check = async () => {
@@ -139,7 +151,7 @@ export default function App() {
         const state = await enterLobbyRoom(API_URL, load("durak.guest") || guest.token, roomId);
         if (cancelled) return;
         setSeat(state);
-        if (state.status === "active" && !stayOut.current) { connect(roomId); return; }
+        if (screen === "home" && state.status === "active" && !stayOut.current) { connect(roomId); return; }
       } catch (error) {
         if (cancelled) return;
         if (error instanceof Error && error.message === "ROOM_CLOSED") { closeRoom(""); return; }
@@ -148,7 +160,7 @@ export default function App() {
     };
     void check();
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [guest, roomId, screen]);
+  }, [guest, roomId, screen, serverView?.phase]);
 
   // Связь пропала во время партии — подключаемся снова сами.
   useEffect(() => {
@@ -189,12 +201,21 @@ export default function App() {
     if (roomId && roomId !== room.roomId) await leaveLobbyRoom(API_URL, token, roomId).catch(() => undefined);
     setServerView(null);
     setRoomId(room.roomId);
-    if (room.status === "active") connect(room.roomId);
+    // начатый стол: сервер скажет, играю я или жду следующей партии
   };
 
   const quickJoin = () => run("Быстрый поиск не удался.", async (token) => take(token, await quickJoinLobbyRoom(API_URL, token)));
-  const createTable = () => run("Не удалось создать стол.", async (token) => take(token, await createLobbyRoom(API_URL, token, capacity)));
-  const sitAt = (target: string) => run("Не удалось сесть за стол.", async (token) => take(token, await joinLobbyRoom(API_URL, token, target)));
+  const createTable = () => {
+    if (locked && newCode.length !== 4) { setMessage(ERRORS.INVALID_CODE!); return; }
+    void run("Не удалось создать стол.", async (token) => {
+      await take(token, await createLobbyRoom(API_URL, token, capacity, locked ? newCode : undefined));
+      if (locked) { save("durak.code", newCode); setMyCode(newCode); }
+    });
+  };
+  const sitAt = (target: string, code?: string) => run("Не удалось сесть за стол.", async (token) => {
+    await take(token, await joinLobbyRoom(API_URL, token, target, code));
+    setAsked(null);
+  });
   const leaveTable = () => run("Не удалось выйти из-за стола.", async (token) => {
     await leaveLobbyRoom(API_URL, token, roomId);
     setRoomId("");
@@ -221,7 +242,7 @@ export default function App() {
     setMessage("");
     setScreen("home");
     if (demo) { setDemo(false); return; }
-    if (finished) { setServerView(null); setRoomId(""); }
+    if (finished) { setServerView(null); void leaveTable(); }
     else stayOut.current = true;
   };
 
@@ -231,13 +252,53 @@ export default function App() {
       <Table view={demo ? DEMO_VIEW : serverView!} online={demo || status === "connected"} demo={demo}
         notice={message} deadline={demo ? null : deadline}
         onAction={(action: Action) => { setMessage(""); connectionRef.current?.action(action); }}
-        onExit={exitTable} onLeave={quitGame} onReconnect={() => connect(roomId)} />
+        onExit={exitTable} onLeave={quitGame} onReconnect={() => connect(roomId)}
+        canAgain={(seat?.playerCount ?? 0) >= 2} onAgain={startNow} />
     </>;
   }
 
   const waiting = Boolean(roomId) && seat?.status === "waiting";
   const playing = Boolean(roomId) && seat?.status === "active";
+  const queued = Boolean(roomId) && seat?.status === "queued";
+  const over = Boolean(roomId) && seat?.status === "over";
   const openRooms = lobbyRooms.filter((room) => room.roomId !== roomId);
+  const places = seat?.playerCount ? `${seat.playerCount} из ${seat.capacity} мест занято` : "";
+  const enough = (seat?.playerCount ?? 0) >= 2;
+  const leaveButton = <button type="button" className="btn small" disabled={busy} onClick={leaveTable}>Выйти из-за стола</button>;
+  /* Мой стол — первая строка списка: состояние и действия в одном месте. */
+  const mine = roomId && <li className="mine">
+    <div>
+      <b>{myCode && <Lock />}Ваш стол</b>
+      <small>{waiting ? `${places} · ${enough ? "можно начинать" : "ждём игроков"}`
+        : queued ? `${places} · идёт партия, вы играете со следующей`
+        : over ? `${places} · партия окончена`
+        : playing ? "Идёт ваша партия, место сохранено"
+        : "Проверяем ваше место…"}</small>
+      {myCode && <small>Пароль для друзей: <strong>{myCode}</strong></small>}
+    </div>
+    <div className="row-actions">
+      {(waiting || over) && enough && <button type="button" className="btn small primary" disabled={busy} onClick={startNow}>{over ? "Начать новую" : "Начать игру"}</button>}
+      {playing && <button type="button" className="btn small primary" onClick={comeBack}>Вернуться</button>}
+      {playing ? <button type="button" className="btn small danger" disabled={busy} onClick={leaveTable}>Покинуть партию</button> : leaveButton}
+    </div>
+  </li>;
+  const tables = <section className="tables">
+    <div className="tables-head">
+      <h2>Открытые столы</h2>
+      <button type="button" className="btn small" disabled={!guest || busy} onClick={() => { void refreshLobby(); }}>Обновить</button>
+    </div>
+    {!mine && openRooms.length === 0
+      ? <p className="empty">Пока никого. Создайте стол и позовите друга.</p>
+      : <ul>
+          {mine}
+          {openRooms.map((room) => <li key={room.roomId}>
+            <div><b>{room.private && <Lock />}{room.ownerName ? `Стол игрока ${room.ownerName}` : `Стол ${room.roomId.slice(0, 4).toUpperCase()}`}</b><small>{room.playerCount} из {room.capacity} мест занято{room.status === "active" ? " · идёт партия, сядете в следующую" : ""}</small></div>
+            <button type="button" className="btn small" disabled={!guest || busy}
+              onClick={() => { if (room.private) { setMessage(""); setAsked({ roomId: room.roomId, code: "" }); } else void sitAt(room.roomId); }}>Сесть</button>
+          </li>)}
+        </ul>}
+    {roomId && message && <p className="notice" role="status">{message}</p>}
+  </section>;
   return <>
     <MatrixRain />
     <main className="page">
@@ -247,20 +308,7 @@ export default function App() {
         <button type="button" className="btn small" onClick={() => setRules(true)}>Как играть</button>
       </header>
 
-      {waiting && <section className="panel waiting">
-        <div>
-          <b>Вы за столом. Ждём игроков</b>
-          <small>Занято мест: {seat!.playerCount} из {seat!.capacity}{seat!.playerCount! >= 2 ? " — можно начинать, остальные подсядут" : ""}</small>
-        </div>
-        <span className="pulse" aria-hidden="true" />
-        {seat!.playerCount! >= 2 && <button type="button" className="btn small primary" disabled={busy} onClick={startNow}>Начать игру</button>}
-        <button type="button" className="btn small" disabled={busy} onClick={leaveTable}>Выйти из-за стола</button>
-      </section>}
-      {playing && <section className="panel waiting">
-        <div><b>У вас идёт партия</b><small>Место сохранено. Если за столом никого не останется, он закроется</small></div>
-        <button type="button" className="btn small primary" onClick={comeBack}>Вернуться</button>
-        <button type="button" className="btn small danger" disabled={busy} onClick={leaveTable}>Покинуть партию</button>
-      </section>}
+      {roomId && tables}
 
       <section className="hero">
         <div className="hero-art" aria-hidden="true">
@@ -283,24 +331,21 @@ export default function App() {
                 aria-pressed={capacity === count} onClick={() => setCapacity(count)}>{count}</button>)}
             </div>
             <button type="button" className="btn primary wide" disabled={!guest || busy} onClick={quickJoin}>Быстрая игра</button>
+            <label className="check">
+              <input type="checkbox" checked={locked} onChange={(event) => setLocked(event.target.checked)} />
+              Приватный стол с паролем
+            </label>
+            {locked && <input className="nick" aria-label="Пароль из 4 цифр" placeholder="4 цифры" inputMode="numeric" autoComplete="off"
+              maxLength={4} value={newCode} onChange={(event) => setNewCode(event.target.value.replace(/\D/g, "").slice(0, 4))} />}
             <button type="button" className="btn wide" disabled={!guest || busy} onClick={createTable}>Создать стол</button>
             {message && <p className="notice" role="status">{message}</p>}
           </div>
         </div>
       </section>
 
-      <section className="tables">
-        <div className="tables-head">
-          <h2>Открытые столы</h2>
-          <button type="button" className="btn small" disabled={!guest || busy} onClick={() => { void refreshLobby(); }}>Обновить</button>
-        </div>
-        {openRooms.length === 0
-          ? <p className="empty">Пока никого. Создайте стол и позовите друга.</p>
-          : <ul>{openRooms.map((room) => <li key={room.roomId}>
-              <div><b>{room.ownerName ? `Стол игрока ${room.ownerName}` : `Стол ${room.roomId.slice(0, 4).toUpperCase()}`}</b><small>{room.playerCount} из {room.capacity} мест занято{room.status === "active" ? " · игра идёт, можно подсесть" : ""}</small></div>
-              <button type="button" className="btn small" disabled={!guest || busy} onClick={() => { void sitAt(room.roomId); }}>Сесть</button>
-            </li>)}</ul>}
-      </section>
+      {!roomId && tables}
+
+      <a className="btn wide vpn" href={VPN_URL} target="_blank" rel="noopener noreferrer">Безопасный интернет от GLIKA</a>
 
       <footer>
         <span>GLIKA</span>
@@ -308,5 +353,16 @@ export default function App() {
       </footer>
     </main>
     {rules && <Rules onClose={() => setRules(false)} />}
+    {asked && <div className="overlay" onClick={() => setAsked(null)}>
+      <form className="dialog leave" role="dialog" aria-modal="true" aria-label="Пароль стола" onClick={(event) => event.stopPropagation()}
+        onSubmit={(event) => { event.preventDefault(); if (asked.code.length === 4) void sitAt(asked.roomId, asked.code); }}>
+        <h2>Пароль стола</h2>
+        <input className="nick" aria-label="Пароль из 4 цифр" placeholder="4 цифры" inputMode="numeric" autoComplete="off" autoFocus
+          maxLength={4} value={asked.code} onChange={(event) => setAsked({ ...asked, code: event.target.value.replace(/\D/g, "").slice(0, 4) })} />
+        {message && <p className="notice" role="status">{message}</p>}
+        <button type="submit" className="btn primary wide" disabled={busy || asked.code.length !== 4}>Сесть</button>
+        <button type="button" className="link" onClick={() => setAsked(null)}>Отмена</button>
+      </form>
+    </div>}
   </>;
 }

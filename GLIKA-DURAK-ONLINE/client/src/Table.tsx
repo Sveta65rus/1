@@ -25,7 +25,7 @@ function useSecondsLeft(deadlineAt: number | null) {
   return deadlineAt === null ? null : Math.max(0, Math.ceil((deadlineAt - now) / 1000));
 }
 
-export function Table({ view, online, demo, notice, deadline, onAction, onExit, onLeave, onReconnect }: {
+export function Table({ view, online, demo, notice, deadline, onAction, onExit, onLeave, onReconnect, onAgain, canAgain }: {
   view: DurakPlayerView;
   online: boolean;
   demo: boolean;
@@ -35,6 +35,8 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
   onExit: () => void;
   onLeave: () => void;
   onReconnect: () => void;
+  onAgain: () => void;
+  canAgain: boolean;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -206,7 +208,10 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
       <div className="dialog result">
         <img src="/butterfly.webp" alt="" />
         <h2>{view.loserId === me ? "Вы остались в дураках" : view.loserId === null ? "Ничья" : "Победа!"}</h2>
-        <button type="button" className="btn primary" onClick={onExit}>В лобби</button>
+        {!demo && <button type="button" className="btn primary" disabled={!canAgain} onClick={onAgain}>Играть ещё</button>}
+        {!demo && !canAgain && <small>Ждём второго игрока за столом</small>}
+        {notice && <small>{notice}</small>}
+        <button type="button" className="btn" onClick={onExit}>В лобби</button>
       </div>
     </div>}
   </main>;

@@ -3,7 +3,7 @@ let playerName = "";
 export const setPlayerName = (name: string) => { playerName = name.trim(); };
 
 export interface GuestSession { token: string; userId: string; expiresAt: number; }
-export interface LobbyRoom { ownerName?: string; roomId: string; capacity: number; playerCount: number; status: string; createdAt: number; expiresAt: number; }
+export interface LobbyRoom { private?: boolean; ownerName?: string; roomId: string; capacity: number; playerCount: number; status: string; createdAt: number; expiresAt: number; }
 export async function createGuestSession(apiUrl: string, token?: string): Promise<GuestSession> {
   const response = await fetch(new URL("/auth/guest", apiUrl), {
     method: "POST",
@@ -25,13 +25,13 @@ export async function listLobbyRooms(apiUrl: string, token: string): Promise<Lob
   const body = await lobbyRequest<{ rooms: LobbyRoom[] }>(apiUrl, token, "/lobby/rooms");
   return body.rooms;
 }
-export async function createLobbyRoom(apiUrl: string, token: string, capacity: number): Promise<LobbyRoom> {
+export async function createLobbyRoom(apiUrl: string, token: string, capacity: number, code?: string): Promise<LobbyRoom> {
   const body = await lobbyRequest<{ room: LobbyRoom }>(apiUrl, token, "/lobby/rooms", {
-    method: "POST", body: JSON.stringify({ capacity, name: playerName }),
+    method: "POST", body: JSON.stringify({ capacity, name: playerName, ...(code ? { code } : {}) }),
   });
   return body.room;
 }
-export interface SeatState { status: "waiting" | "active"; playerCount?: number; capacity?: number; }
+export interface SeatState { status: "waiting" | "active" | "queued" | "over"; playing?: boolean; playerCount?: number; capacity?: number; }
 const roomRequest = <T,>(apiUrl: string, token: string, path: string, roomId: string) =>
   lobbyRequest<T>(apiUrl, token, path, { method: "POST", body: JSON.stringify({ roomId, name: playerName }) });
 export const enterLobbyRoom = (apiUrl: string, token: string, roomId: string) =>
@@ -46,9 +46,9 @@ export async function quickJoinLobbyRoom(apiUrl: string, token: string): Promise
   });
   return body.room;
 }
-export async function joinLobbyRoom(apiUrl: string, token: string, roomId: string): Promise<LobbyRoom> {
+export async function joinLobbyRoom(apiUrl: string, token: string, roomId: string, code?: string): Promise<LobbyRoom> {
   const body = await lobbyRequest<{ room: LobbyRoom }>(apiUrl, token, "/lobby/join", {
-    method: "POST", body: JSON.stringify({ roomId, name: playerName }),
+    method: "POST", body: JSON.stringify({ roomId, name: playerName, ...(code ? { code } : {}) }),
   });
   return body.room;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLatePlayer, applyAction, removePlayer, resolveTurnTimeout, type GameState } from "../../src/game/engine/state.js";
+import { applyAction, removePlayer, resolveTurnTimeout, type GameState } from "../../src/game/engine/state.js";
 import { card, game, handIds } from "../helpers/game.js";
 
 const attack = (state: GameState, cardId: string) =>
@@ -109,23 +109,6 @@ describe("бито", () => {
     const result = resolveTurnTimeout(beaten(), id);
     expect(result.events.map((event) => event.type)).toEqual(["turn-timed-out", "attack-finished"]);
     expect(handIds(result.state, "b")).toEqual(["h8"]);
-  });
-});
-
-describe("late players", () => {
-  const running = () => attack(game({ a: "h6 c9", b: "h7 h8" }, { drawPile: "d6 d7 d8 d9 d10 d11 d12" }), "h6");
-
-  it("sit after the last player with six cards and do not disturb the turn", () => {
-    const state = addLatePlayer(running(), "c");
-    expect(state.players.map((player) => player.id)).toEqual(["a", "b", "c"]);
-    expect(handIds(state, "c")).toEqual(["d7", "d8", "d9", "d10", "d11", "d12"]);
-    expect(state.drawPile.map((entry) => entry.id)).toEqual(["d6"]);
-    expect([state.attackerId, state.defenderId, state.phase]).toEqual(["a", "b", "defense"]);
-    expect(addLatePlayer(state, "c")).toBe(state);
-  });
-
-  it("are refused when the deck cannot fill a hand", () => {
-    expect(() => addLatePlayer(addLatePlayer(running(), "c"), "d")).toThrow(/no longer/);
   });
 });
 
