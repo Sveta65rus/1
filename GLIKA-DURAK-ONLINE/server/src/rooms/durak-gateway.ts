@@ -277,14 +277,12 @@ export function createDurakGateway(options: DurakGatewayOptions): {
 
       if (request.method === "POST" && url.pathname === "/lobby/rooms") {
         const body = await readJsonBody(request);
-        if (!body || (body.visibility !== "public" && body.visibility !== "invite")
-          || !Number.isInteger(body.capacity) || (body.capacity as number) < 2 || (body.capacity as number) > 6) {
+        if (!body || !Number.isInteger(body.capacity) || (body.capacity as number) < 2 || (body.capacity as number) > 6) {
           respond( 400, { error: "INVALID_ROOM_REQUEST" });
           return;
         }
         const room = await options.lobbyStore.createRoom({
           ownerUserId: principal.userId,
-          visibility: body.visibility,
           capacity: body.capacity as number,
         });
         const { ownerUserId: _owner, ...publicRoom } = room;
@@ -311,7 +309,7 @@ export function createDurakGateway(options: DurakGatewayOptions): {
         const rooms = await options.lobbyStore.listPublicRooms(100);
         for (const candidate of rooms) {
           if (candidate.ownerUserId === principal.userId) continue;
-          const room = await options.lobbyStore.joinByCode(principal.userId, candidate.joinCode);
+          const room = await options.lobbyStore.joinRoom(principal.userId, candidate.roomId);
           if (!room) continue;
           let started = false;
           if (room.playerCount === room.capacity) {
@@ -327,11 +325,11 @@ export function createDurakGateway(options: DurakGatewayOptions): {
 
       if (request.method === "POST" && url.pathname === "/lobby/join") {
         const body = await readJsonBody(request);
-        if (!body || typeof body.joinCode !== "string" || body.joinCode.length > 16) {
-          respond( 400, { error: "INVALID_JOIN_CODE" });
+        if (!body || typeof body.roomId !== "string" || body.roomId.length > 80) {
+          respond( 400, { error: "INVALID_ROOM_ID" });
           return;
         }
-        const room = await options.lobbyStore.joinByCode(principal.userId, body.joinCode);
+        const room = await options.lobbyStore.joinRoom(principal.userId, body.roomId);
         if (!room) {
           respond( 404, { error: "ROOM_NOT_FOUND_OR_FULL" });
           return;
