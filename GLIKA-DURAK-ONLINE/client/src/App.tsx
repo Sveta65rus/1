@@ -41,7 +41,6 @@ export default function App() {
   const [hand, setHand] = useState(startingHand);
   const [message, setMessage] = useState("Ваш ход — начните атаку");
   const [tableCards, setTableCards] = useState<Card[]>([]);
-  const [roomCode, setRoomCode] = useState("");
   const [roomId, setRoomId] = useState((import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_DURAK_ROOM_ID ?? "");
   const [autoJoinRoomId, setAutoJoinRoomId] = useState<string | null>(null);
   const defaultWsUrl = `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/ws`;
@@ -50,7 +49,6 @@ export default function App() {
   const [guest, setGuest] = useState<GuestSession | null>(null);
   const [lobbyRooms, setLobbyRooms] = useState<LobbyRoom[]>([]);
   const [capacity, setCapacity] = useState(2);
-  const [joinCodeInput, setJoinCodeInput] = useState("");
   const [lobbyBusy, setLobbyBusy] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<"disconnected" | "connecting" | "connected" | "error">("disconnected");
   const [serverView, setServerView] = useState<DurakPlayerView | null>(null);
@@ -68,12 +66,11 @@ export default function App() {
       const room = await quickJoinLobbyRoom(apiUrl, guest.token);
       setRoomId(room.roomId);
       setAutoJoinRoomId(room.status === "active" || room.playerCount >= room.capacity ? null : room.roomId);
-      setRoomCode("");
       if (room.status === "active" || room.playerCount === room.capacity) {
         setMessage("Нашли стол. Подключаем партию…");
         connectToRoomWithToken(room.roomId);
       } else {
-        setMessage(`Нашли открытый стол ${room.joinCode}. Ожидаем игроков (${room.playerCount}/${room.capacity}).`);
+        setMessage(`Нашли открытый стол ${room.roomId.slice(0, 8)}. Ожидаем игроков (${room.playerCount}/${room.capacity}).`);
         await listLobbyRooms(apiUrl, guest.token).then(setLobbyRooms);
       }
     } catch (error) {
@@ -112,21 +109,21 @@ export default function App() {
       setRoomId(room.roomId);
       setAutoJoinRoomId(room.roomId);
       setRoomCode("");
-      setMessage(`Стол создан. Код для друзей: ${room.joinCode}. Ожидаем игроков (${room.playerCount}/${room.capacity}).`);
+      setMessage(`Открытый стол создан. Ожидаем игроков (${room.playerCount}/${room.capacity}).`);
       await refreshLobby();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Не удалось создать стол."); }
     finally { setLobbyBusy(false); }
   };
-  const enterPublicTable = async (code: string) => {
+  const enterPublicTable = async (targetRoomId: string) => {
     if (!guest) { setMessage("Гостевая авторизация ещё не готова."); return; }
     setLobbyBusy(true);
     try {
-      const room = await joinLobbyRoom(apiUrl, guest.token, code);
+      const room = await joinLobbyRoom(apiUrl, guest.token, targetRoomId);
       setRoomId(room.roomId);
       setAutoJoinRoomId(room.playerCount < room.capacity ? room.roomId : null);
       setRoomCode("");
       if (room.playerCount < room.capacity) {
-        setMessage(`Вы за столом ${room.joinCode}: ожидаем остальных игроков (${room.playerCount}/${room.capacity}).`);
+        setMessage(`Вы за столом ${room.roomId.slice(0, 8)}: ожидаем остальных игроков (${room.playerCount}/${room.capacity}).`);
       } else {
         setMessage("Все места заняты. Подключаем партию…");
         connectToRoomWithToken(room.roomId);
@@ -179,17 +176,7 @@ export default function App() {
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [guest, autoJoinRoomId, screen, apiUrl]);
   useEffect(() => () => connectionRef.current?.disconnect(), []);
-  const connectToRoom = () => {
-    if (!wsUrl.trim() || !roomId.trim()) { setMessage("Укажите WebSocket URL сервера и ID комнаты."); setConnectionStatus("error"); return; }
-    connectionRef.current?.disconnect();
-    if (!guest) { setMessage("Гостевая авторизация ещё не готова."); return; }
-    const connection = new DurakConnection(wsUrl.trim(), (incoming) => {
-      if ("view" in incoming) { setServerView(incoming.view); setScreen("table"); setMessage("Состояние партии получено с сервера."); }
-      else if (incoming.type === "error") setMessage("Ошибка сервера: " + incoming.code);
-    }, setConnectionStatus, guest.token);
-    connectionRef.current = connection;
-    connection.connect(roomId.trim(), roomCode || undefined);
-  };
+
   const serverCard = (card: { id: string; rank: number; suit: DurakSuit }): Card => makeCard(rankLabel(card.rank), suitGlyph[card.suit], card.id);
   const trump = useMemo(() => makeCard("7", "♦", "trump"), []);
 
@@ -306,12 +293,10 @@ export default function App() {
             {[2,3,4,5,6].map((count) => <option key={count} value={count}>{count} игрока</option>)}
           </select>
           <button className="action-primary" disabled={!guest || lobbyBusy} onClick={quickJoin}>Быстрая игра ↗</button>\n          <button className="text-button" disabled={!guest || lobbyBusy} onClick={createPublicTable}>Создать бесплатный стол ↗</button>
-          <input className="code-input" value={joinCodeInput} onChange={(event) => setJoinCodeInput(event.target.value.toUpperCase().slice(0,6))} placeholder="КОД СТОЛА" aria-label="Код стола" />
-          <button className="text-button" disabled={!guest || lobbyBusy || joinCodeInput.length !== 6} onClick={() => enterPublicTable(joinCodeInput)}>Войти по коду ↗</button>
           <button className="text-button" disabled={!guest || lobbyBusy} onClick={refreshLobby}>{lobbyBusy ? "Загрузка…" : "Обновить открытые столы"}</button>\n          <small className="eyebrow">Список обновляется автоматически каждые 8 секунд</small>
           <button className="text-button" disabled={!guest || lobbyBusy || !roomId} onClick={enterMyTable}>Войти за мой стол ↗</button>
-          {lobbyRooms.map((room) => <button key={room.roomId} className="text-button" onClick={() => enterPublicTable(room.joinCode)}>
-            Стол {room.joinCode} · {room.playerCount}/{room.capacity} · Войти
+          {lobbyRooms.map((room) => <button key={room.roomId} className="text-button" onClick={() => enterPublicTable(room.roomId)}>
+            Открытый стол {room.roomId.slice(0, 8)} · {room.playerCount}/{room.capacity} · Войти
           </button>)}
         </article>
 
@@ -324,13 +309,7 @@ export default function App() {
           <div className="mode-switch"><button className={mode === "throw-in" ? "active" : ""} onClick={() => setMode("throw-in")}>Подкидной</button><button className={mode === "transfer" ? "active" : ""} onClick={() => setMode("transfer")}>Переводной</button></div>
           <button className="text-button" onClick={() => setScreen("table")}>Создать демо-стол <span>↗</span></button>
         </article>
-        <article className="lobby-card">
-          <div className="card-icon">#</div><span className="eyebrow">ПРИСОЕДИНИТЬСЯ</span><h3>Войти по коду</h3><p>Введи код приватной комнаты, чтобы присоединиться к друзьям.</p>
-          <p className="connection-hint">Сервер: {new URL(wsUrl).host}</p>
-          <input className="code-input" value={roomId} onChange={(event) => setRoomId(event.target.value)} placeholder="ID КОМНАТЫ" aria-label="ID комнаты" />
-          <input className="code-input" value={roomCode} onChange={(event) => setRoomCode(event.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="КОД ДОСТУПА (ЕСЛИ НУЖЕН)" inputMode="numeric" aria-label="Код доступа" />
-          <button className="text-button" onClick={connectToRoom}>Подключиться · {connectionStatus} <span>↗</span></button>
-        </article>
+
       </div>
     </section>
     <footer className="home-footer"><span><Butterfly /> GLIKA MATRIX</span><span>ИГРАЙ ЧЕСТНО. ИГРАЙ ВМЕСТЕ.</span></footer>
