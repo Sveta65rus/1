@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createGuestSession, createLobbyRoom, enterLobbyRoom, joinLobbyRoom, leaveLobbyRoom, quickJoinLobbyRoom, listLobbyRooms, setPlayerName, startLobbyRoom, saveProfile, deleteProfile, redeemVipPass, DurakConnection, type DurakPlayerView, type GuestSession, type LobbyRoom, type SeatState, type Profile, type TableOptions } from "./durak-client";
 import { Table, type Action } from "./Table";
-import { Brand, Card, Lock, MatrixRain, Rules } from "./ui";
+import { Brand, Card, Hint, Lock, MatrixRain, Rules } from "./ui";
 import { Coins, type Smiley } from "./smileys";
 
 const VPN_URL = "https://glika.ru/vpn/";
@@ -494,10 +494,24 @@ export default function App() {
             <div className="profile">
               {profile && <small><Coins count={profile.butterflies} /> · партий: <strong>{profile.games}</strong> · остались в дураках: <strong>{profile.losses}</strong></small>}
               <div>
-                {profile && load("durak.key") && <button type="button" className="link" onClick={() => openAccount("show")}>Код переноса</button>}
-                <button type="button" className="link" disabled={!guest} onClick={() => openAccount("enter")}>У меня есть код</button>
-                {profile && <button type="button" className="link" onClick={() => openAccount("logout")}>Выйти из профиля</button>}
-                {profile && <button type="button" className="link" onClick={() => openAccount("delete")}>Удалить профиль</button>}
+                {profile && load("durak.key") && <Hint id="hint-show" text={<>
+                  <b>Как перенести профиль</b>
+                  <ol><li>Нажмите «Код переноса» и скопируйте код.</li><li>На другом устройстве откройте игру и нажмите «У меня есть код».</li><li>Вставьте код — вернутся имя, счёт и бабочки.</li></ol>
+                  Никому не показывайте код.</>}>
+                  <button type="button" className="link" aria-describedby="hint-show" onClick={() => openAccount("show")}>Код переноса</button></Hint>}
+                <Hint id="hint-enter" text={<>
+                  <b>Как открыть свой профиль здесь</b>
+                  <ol><li>Нажмите «У меня есть код».</li><li>Введите 20 знаков кода переноса.</li><li>Нажмите «Открыть профиль».</li></ol>
+                  Профиль, открытый сейчас, заменится: сначала сохраните его код.</>}>
+                  <button type="button" className="link" aria-describedby="hint-enter" disabled={!guest} onClick={() => openAccount("enter")}>У меня есть код</button></Hint>
+                {profile && <Hint id="hint-logout" text={<>
+                  <b>Как выйти и передать компьютер другому</b>
+                  <ol><li>Нажмите «Выйти из профиля».</li><li>Скопируйте свой код переноса — без него не вернуться.</li><li>Нажмите «Выйти».</li><li>Другой игрок вписывает имя или открывает свой профиль по коду.</li></ol>
+                  Были в VIP — выйдите и из кабинета на glika.ru/vpn.</>}>
+                  <button type="button" className="link" aria-describedby="hint-logout" onClick={() => openAccount("logout")}>Выйти из профиля</button></Hint>}
+                {profile && <Hint id="hint-delete" text={<>
+                  <b>Удаление — навсегда</b><br />Имя, счёт и бабочки исчезнут, код переноса перестанет работать. Чтобы просто сменить игрока, нажмите «Выйти из профиля».</>}>
+                  <button type="button" className="link" aria-describedby="hint-delete" onClick={() => openAccount("delete")}>Удалить профиль</button></Hint>}
               </div>
             </div>
             <span className="label">Игроков за новым столом</span>
@@ -574,11 +588,12 @@ export default function App() {
         {account === "show" && <>
           <h2>Код переноса</h2>
           <p className="key">{load("durak.key")}</p>
-          <p className="notice">Введите его на другом устройстве, чтобы вернуть имя и счёт. Никому не показывайте: кто знает код, тот играет под вашим профилем.</p>
+          <p className="notice">Введите его на другом устройстве, чтобы вернуть имя и счёт: там нажмите «У меня есть код» и вставьте его. Никому не показывайте: кто знает код, тот играет под вашим профилем.</p>
           <button type="button" className="btn primary wide" onClick={() => { void copyKey(); }}>Скопировать</button>
         </>}
         {account === "enter" && <>
           <h2>Введите код</h2>
+          <p className="notice">Код берут на прежнем устройстве: кнопка «Код переноса» под именем.</p>
           {profile && <p className="notice">Нынешний профиль на этом устройстве заменится. Чтобы не потерять его, сначала сохраните его код.</p>}
           <input className="nick" aria-label="Код переноса" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" autoComplete="off" autoFocus
             maxLength={40} value={typedKey} onChange={(event) => setTypedKey(event.target.value)} />
