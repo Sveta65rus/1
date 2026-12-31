@@ -67,6 +67,18 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
     return () => window.clearTimeout(timer);
   }, [second?.id]);
   const [words, setWords] = useState("");
+  // следующая партия начинается сама через 5 секунд; кто не хочет — «В лобби»
+  const autoNext = !demo && online && view.phase === "finished" && canAgain;
+  const [countdown, setCountdown] = useState(5);
+  const again = useRef(onAgain);
+  again.current = onAgain;
+  useEffect(() => {
+    setCountdown(5);
+    if (!autoNext) return;
+    const tick = window.setInterval(() => setCountdown((left) => Math.max(0, left - 1)), 1000);
+    const start = window.setTimeout(() => again.current(), 5000);
+    return () => { window.clearInterval(tick); window.clearTimeout(start); };
+  }, [autoNext]);
   const seat = view.players.findIndex((player) => player.id === me);
   // соперники по кругу, начиная со следующего за мной
   const others = view.players.slice(seat + 1).concat(view.players.slice(0, seat));
@@ -263,6 +275,7 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
         <h2>{view.loserId === me ? "Вы остались в дураках" : view.loserId === null ? "Ничья" : "Победа!"}</h2>
         {!demo && <button type="button" className="btn primary" disabled={!canAgain} onClick={onAgain}>Войти в игру</button>}
         {!demo && !canAgain && <small>Ждём второго игрока за столом</small>}
+        {autoNext && <small role="timer">Новая партия тем же составом через {countdown}…</small>}
         {notice && <small>{notice}</small>}
         <div className="result-chat">
           {view.players.filter((player) => bubbleOf(player.id)).map((player) =>
