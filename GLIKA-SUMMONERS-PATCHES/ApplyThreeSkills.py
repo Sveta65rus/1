@@ -19,16 +19,16 @@ replace(battle_path,
     "public int MaxHp, Hp, Attack, Defense, Speed, Cooldown, UltimateCooldown, EnemySkillCooldown, BossControlCooldown, Shield, BurnTurns, BurnDamage, StunTurns, FreezeTurns;",
     "combatant cooldown")
 replace(battle_path,
-    "private Button attackButton, skillButton, defendButton, continueButton;",
-    "private Button ultimateButton, attackButton, skillButton, defendButton, continueButton;",
+    "private Button attackButton, skillButton, defendButton, targetButton, continueButton;",
+    "private Button ultimateButton, attackButton, skillButton, defendButton, targetButton, continueButton;",
     "button field")
 replace(battle_path,
     "if(active.BossControlCooldown>0)active.BossControlCooldown--;",
     "if(active.BossControlCooldown>0)active.BossControlCooldown--;\n            if(active.UltimateCooldown>0)active.UltimateCooldown--;",
     "cooldown decrement")
 replace(battle_path,
-    'MakeButton(safeAreaRoot,"SKILL",new Vector2(.73f,.09f),new Vector2(210,70),()=>PlayerAction("skill"),out skillButton);',
-    'MakeButton(safeAreaRoot,"SKILL",new Vector2(.73f,.09f),new Vector2(210,70),()=>PlayerAction("skill"),out skillButton);\n            MakeButton(safeAreaRoot,"МОЩНЫЙ УДАР",new Vector2(.50f,.09f),new Vector2(210,70),()=>PlayerAction("ultimate"),out ultimateButton);',
+    'MakeButton(safeAreaRoot,"УМЕНИЕ",new Vector2(.40f,.115f),new Vector2(280,88),()=>PlayerAction("skill"),out skillButton);',
+    'MakeButton(safeAreaRoot,"УМЕНИЕ",new Vector2(.40f,.115f),new Vector2(280,88),()=>PlayerAction("skill"),out skillButton);\n            MakeButton(safeAreaRoot,"МОЩНЫЙ УДАР",new Vector2(.50f,.115f),new Vector2(280,88),()=>PlayerAction("ultimate"),out ultimateButton);',
     "button creation")
 replace(battle_path,
     'if(action!="attack"&&action!="skill"&&action!="defend")return;',
@@ -43,24 +43,28 @@ replace(battle_path,
     'else if(action=="attack"&&target!=null)DealDamage(active,target,active.Attack,"attacks");\n            else if(action=="ultimate"&&target!=null&&!target.IsAlly){DealDamage(active,target,Mathf.RoundToInt(active.Attack*2.5f),"crushes");active.UltimateCooldown=5;}',
     "power strike damage")
 replace(battle_path,
-    "if(defendButton!=null)defendButton.interactable=canAct;",
-    'if(defendButton!=null)defendButton.interactable=canAct;\n            if(ultimateButton!=null){ultimateButton.interactable=canAct&&active.UltimateCooldown==0;var label=ultimateButton.GetComponentInChildren<Text>(true);if(label!=null)label.text=active!=null&&active.UltimateCooldown>0?"МОЩНЫЙ УДАР // "+active.UltimateCooldown:"МОЩНЫЙ УДАР";}',
+    "            if(skillButton!=null) skillButton.interactable=canAct && active.Cooldown==0;",
+    "            if(skillButton!=null) skillButton.interactable=canAct && active.Cooldown==0;\n            if(ultimateButton!=null){ultimateButton.interactable=canAct&&active.UltimateCooldown==0;var label=ultimateButton.GetComponentInChildren<Text>(true);if(label!=null)label.text=active!=null&&active.UltimateCooldown>0?\"МОЩНЫЙ УДАР // \"+active.UltimateCooldown:\"МОЩНЫЙ УДАР\";}",
     "button enabled state")
+replace(battle_path,
+    "            if (skillButton != null && skillButton.gameObject.activeSelf != inBattle)\n                skillButton.gameObject.SetActive(inBattle);",
+    "            if (skillButton != null && skillButton.gameObject.activeSelf != inBattle)\n                skillButton.gameObject.SetActive(inBattle);\n            if (ultimateButton != null && ultimateButton.gameObject.activeSelf != inBattle)\n                ultimateButton.gameObject.SetActive(inBattle);",
+    "persistent button visibility")
 
 replace(ui_path,
-    'Dress(attackButton, "АТАКА", 370, 822, 390, 80, 34,',
     'Dress(attackButton, "АТАКА", 320, 822, 300, 80, 30,',
+    'Dress(attackButton, "АТАКА", 256, 822, 250, 80, 26,',
     "attack layout")
 replace(ui_path,
-    "Dress(skillButton, null, 770, 822, 390, 80, 28,",
     "Dress(skillButton, null, 640, 822, 300, 80, 22,",
+    "Dress(skillButton, null, 512, 822, 250, 80, 20,",
     "skill layout")
 replace(ui_path,
-    'Dress(defendButton, "ЗАЩИТА", 1170, 822, 390, 80, 34, GlikaUi.Blue, GlikaUi.Dark);',
     'Dress(ultimateButton, null, 960, 822, 300, 80, 22, GlikaUi.Violet, GlikaUi.Dark);\n            Dress(defendButton, "ЗАЩИТА", 1280, 822, 300, 80, 30, GlikaUi.Blue, GlikaUi.Dark);',
-    "ultimate layout")
+    'Dress(ultimateButton, null, 768, 822, 250, 80, 20, GlikaUi.Violet, GlikaUi.Dark);\n            Dress(defendButton, "ЗАЩИТА", 1024, 822, 250, 80, 26, GlikaUi.Blue, GlikaUi.Dark);',
+    "ultimate and defend layout")
 replace(ui_path,
-    "Dress(targetButton, null, 1550, 822, 390, 80, 28,",
     "Dress(targetButton, null, 1600, 822, 300, 80, 22,",
+    "Dress(targetButton, null, 1536, 822, 250, 80, 20,",
     "target layout")
 print("Installed third active skill.")
