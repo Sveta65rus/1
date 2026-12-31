@@ -208,7 +208,7 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
       <div className="dialog result">
         <img src="/butterfly.webp" alt="" />
         <h2>{view.loserId === me ? "Вы остались в дураках" : view.loserId === null ? "Ничья" : "Победа!"}</h2>
-        {!demo && <button type="button" className="btn primary" disabled={!canAgain} onClick={onAgain}>Играть ещё</button>}
+        {!demo && <button type="button" className="btn primary" disabled={!canAgain} onClick={onAgain}>Войти в игру</button>}
         {!demo && !canAgain && <small>Ждём второго игрока за столом</small>}
         {notice && <small>{notice}</small>}
         <button type="button" className="btn" onClick={onExit}>В лобби</button>

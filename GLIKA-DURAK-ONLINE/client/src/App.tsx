@@ -73,6 +73,8 @@ export default function App() {
   /** Пароль моего приватного стола — чтобы продиктовать друзьям. */
   const [myCode, setMyCode] = useState(() => load("durak.code"));
   const [asked, setAsked] = useState<{ roomId: string; code: string } | null>(null);
+  /** Приглашение из ссылки друга: #t=стол&c=пароль (после # на сервер не уходит). */
+  const invite = useRef(new URLSearchParams(window.location.hash.slice(1)));
   /** Игрок сам вышел из идущей партии — не затаскивать его обратно. */
   const stayOut = useRef(false);
 
@@ -213,9 +215,41 @@ export default function App() {
     });
   };
   const sitAt = (target: string, code?: string) => run("Не удалось сесть за стол.", async (token) => {
-    await take(token, await joinLobbyRoom(API_URL, token, target, code));
+    try { await take(token, await joinLobbyRoom(API_URL, token, target, code)); }
+    catch (error) {
+      if (error instanceof Error && error.message === "WRONG_CODE") setAsked((current) => current ?? { roomId: target, code: "" });
+      throw error;
+    }
+    if (code) { save("durak.code", code); setMyCode(code); }
     setAsked(null);
   });
+
+  // Пришли по приглашению — садимся сразу; без верного пароля спрашиваем его.
+  useEffect(() => {
+    const target = invite.current.get("t");
+    if (!guest || !target) return;
+    const code = invite.current.get("c") ?? undefined;
+    invite.current = new URLSearchParams();
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (target === roomId) return;
+    void sitAt(target, code);
+  }, [guest]);
+
+  const inviteFriend = async () => {
+    const link = new URL(window.location.pathname, window.location.origin);
+    link.hash = new URLSearchParams({ t: roomId, ...(myCode ? { c: myCode } : {}) }).toString();
+    const text = `Сыграем в дурака? Садись за мой стол в GLIKA Durak.${myCode ? ` Пароль: ${myCode}` : ""}`;
+    try {
+      if (navigator.share) await navigator.share({ title: "GLIKA Durak", text, url: link.href });
+      else {
+        await navigator.clipboard.writeText(`${text} ${link.href}`);
+        setMessage("Приглашение скопировано — отправьте его другу.");
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      setMessage(`Отправьте другу ссылку: ${link.href}`);
+    }
+  };
   const leaveTable = () => run("Не удалось выйти из-за стола.", async (token) => {
     await leaveLobbyRoom(API_URL, token, roomId);
     setRoomId("");
@@ -277,8 +311,9 @@ export default function App() {
       {myCode && <small>Пароль для друзей: <strong>{myCode}</strong></small>}
     </div>
     <div className="row-actions">
-      {(waiting || over) && enough && <button type="button" className="btn small primary" disabled={busy} onClick={startNow}>{over ? "Начать новую" : "Начать игру"}</button>}
+      {(waiting || over) && enough && <button type="button" className="btn small primary" disabled={busy} onClick={startNow}>{over ? "Войти в игру" : "Начать игру"}</button>}
       {playing && <button type="button" className="btn small primary" onClick={comeBack}>Вернуться</button>}
+      {(seat?.playerCount ?? 0) < (seat?.capacity ?? 0) && <button type="button" className="btn small" onClick={() => { void inviteFriend(); }}>Позвать друга</button>}
       {playing ? <button type="button" className="btn small danger" disabled={busy} onClick={leaveTable}>Покинуть партию</button> : leaveButton}
     </div>
   </li>;
