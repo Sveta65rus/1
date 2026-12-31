@@ -126,7 +126,7 @@ export default function App() {
       return rest;
     }), 4000);
   };
-  const [account, setAccount] = useState<"show" | "enter" | "delete" | null>(null);
+  const [account, setAccount] = useState<"show" | "enter" | "delete" | "logout" | null>(null);
   const [typedKey, setTypedKey] = useState("");
   const [accountNote, setAccountNote] = useState("");
 
@@ -173,7 +173,7 @@ export default function App() {
     if (screen === "home") void syncProfile();
   }, [guest?.userId, screen]);
 
-  const openAccount = (view: "show" | "enter" | "delete") => { setAccountNote(""); setTypedKey(""); setAccount(view); };
+  const openAccount = (view: "show" | "enter" | "delete" | "logout") => { setAccountNote(""); setTypedKey(""); setAccount(view); };
 
   const copyKey = async () => {
     try { await navigator.clipboard.writeText(load("durak.key")); setAccountNote("Код скопирован."); }
@@ -197,6 +197,14 @@ export default function App() {
       setAccountNote(error instanceof Error && error.message === "GUEST_AUTH_404" ? "Такого кода нет." : "Не получилось, попробуйте через минуту.");
       setBusy(false);
     }
+  };
+
+  /* Этот компьютер забывает игрока; сам профиль остаётся на сервере и открывается по коду. */
+  const logout = async () => {
+    setBusy(true);
+    if (roomId && guest) await leaveLobbyRoom(API_URL, load("durak.guest") || guest.token, roomId).catch(() => undefined);
+    for (const key of ["durak.key", "durak.guest", "durak.name", "durak.room", "durak.code"]) save(key, "");
+    window.location.reload();
   };
 
   const removeProfile = async () => {
@@ -488,6 +496,7 @@ export default function App() {
               <div>
                 {profile && load("durak.key") && <button type="button" className="link" onClick={() => openAccount("show")}>Код переноса</button>}
                 <button type="button" className="link" disabled={!guest} onClick={() => openAccount("enter")}>У меня есть код</button>
+                {profile && <button type="button" className="link" onClick={() => openAccount("logout")}>Выйти из профиля</button>}
                 {profile && <button type="button" className="link" onClick={() => openAccount("delete")}>Удалить профиль</button>}
               </div>
             </div>
@@ -574,6 +583,16 @@ export default function App() {
           <input className="nick" aria-label="Код переноса" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" autoComplete="off" autoFocus
             maxLength={40} value={typedKey} onChange={(event) => setTypedKey(event.target.value)} />
           <button type="submit" className="btn primary wide" disabled={busy || typedKey.replace(/[^0-9a-z]/gi, "").length !== 20}>Открыть профиль</button>
+        </>}
+        {account === "logout" && <>
+          <h2>Выйти из профиля?</h2>
+          {load("durak.key") ? <>
+            <p className="notice">Чтобы вернуться к своему имени и бабочкам, сохраните код переноса. Без него профиль не открыть.</p>
+            <p className="key">{load("durak.key")}</p>
+            <button type="button" className="btn wide" onClick={() => { void copyKey(); }}>Скопировать код</button>
+          </> : <p className="notice">Код этого профиля здесь не сохранён — вернуться к нему будет нельзя.</p>}
+          <button type="button" className="btn primary wide" disabled={busy} onClick={() => { void logout(); }}>Выйти</button>
+          <p className="notice">После выхода другой игрок впишет своё имя или откроет свой профиль по коду.{profile?.vip && " Из кабинета GlikaVPN выходят отдельно, на сайте glika.ru/vpn."}</p>
         </>}
         {account === "delete" && <>
           <h2>Удалить профиль?</h2>
