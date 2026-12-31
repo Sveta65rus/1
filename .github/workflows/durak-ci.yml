@@ -2,18 +2,12 @@ name: GLIKA Durak CI
 
 on:
   push:
-    branches:
-      - feature/durak-engine-completion
     paths:
-      - "GLIKA-DURAK-ONLINE/server/**"
-      - "GLIKA-DURAK-ONLINE/docs/GAME_RULES.md"
+      - "GLIKA-DURAK-ONLINE/**"
       - ".github/workflows/durak-ci.yml"
   pull_request:
-    branches:
-      - feature/durak-engine-completion
     paths:
-      - "GLIKA-DURAK-ONLINE/server/**"
-      - "GLIKA-DURAK-ONLINE/docs/GAME_RULES.md"
+      - "GLIKA-DURAK-ONLINE/**"
       - ".github/workflows/durak-ci.yml"
   workflow_dispatch:
 
@@ -26,27 +20,63 @@ concurrency:
 
 jobs:
   server-tests:
-    name: Server typecheck and tests
+    name: Game tests
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: durak
+          POSTGRES_PASSWORD: durak_test
+          POSTGRES_DB: durak_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U durak -d durak_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://durak:durak_test@localhost:5432/durak_test
     defaults:
       run:
         working-directory: GLIKA-DURAK-ONLINE/server
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: GLIKA-DURAK-ONLINE/server/package-lock.json
-
       - name: Install dependencies
         run: npm ci
-
       - name: TypeScript typecheck
         run: npm run typecheck
-
-      - name: Run unit and server tests
+      - name: Apply PostgreSQL migrations
+        run: npm run db:migrate
+      - name: Unit, WebSocket and PostgreSQL tests
         run: npm test
+      - name: Smoke test a two-player WebSocket game
+        run: npm run smoke:local
+      - name: Build server
+        run: npm run build
+
+  # The client is built only after the game tests pass.
+  client-build:
+    name: Client build
+    needs: server-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: GLIKA-DURAK-ONLINE/client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Build client
+        run: npm run build
