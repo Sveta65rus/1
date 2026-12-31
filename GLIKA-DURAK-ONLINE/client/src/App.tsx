@@ -1,44 +1,44 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { createGuestSession, createLobbyRoom, enterLobbyRoom, joinLobbyRoom, quickJoinLobbyRoom, listLobbyRooms, DurakConnection, type DurakPlayerView, type DurakSuit, type GuestSession, type LobbyRoom } from "./durak-client";
+import { useEffect, useRef, useState } from "react";
+import { createGuestSession, createLobbyRoom, enterLobbyRoom, joinLobbyRoom, quickJoinLobbyRoom, listLobbyRooms, DurakConnection, type DurakPlayerView, type GuestSession, type LobbyRoom } from "./durak-client";
+import { Table, type Action } from "./Table";
+import { Brand, Card, MatrixRain, Rules } from "./ui";
 
-type Suit = "♠" | "♥" | "♦" | "♣";
-type Card = { id: string; rank: string; suit: Suit; red: boolean };
-const suitGlyph: Record<DurakSuit, Suit> = { spades: "♠", hearts: "♥", diamonds: "♦", clubs: "♣" };
-const rankLabel = (rank: number) => ({ 11: "В", 12: "Д", 13: "К", 14: "Т" }[rank] ?? String(rank));
+const ERRORS: Record<string, string> = {
+  NO_OPEN_TABLES: "Свободных столов пока нет — создайте свой.",
+  RATE_LIMITED: "Слишком часто. Подождите минуту.",
+  ROOM_NOT_FOUND_OR_FULL: "Этот стол уже занят или закрыт.",
+  ROOM_NOT_ACTIVE_OR_NOT_MEMBER: "Партия ещё не началась.",
+  ROOM_NOT_FOUND: "Стол не найден.",
+  ROOM_MEMBERSHIP_REQUIRED: "У вас нет места за этим столом.",
+  REQUEST_FAILED: "Так ходить нельзя.",
+  AUTH_REQUIRED: "Гостевой вход истёк — обновите страницу.",
+};
+const explain = (error: unknown, fallback: string) =>
+  (error instanceof Error ? ERRORS[error.message] : undefined) ?? fallback;
 
-const makeCard = (rank: string, suit: Suit, id: string): Card => ({
-  id, rank, suit, red: suit === "♥" || suit === "♦",
-});
-
-const startingHand: Card[] = [
-  makeCard("6", "♠", "c1"), makeCard("8", "♥", "c2"),
-  makeCard("10", "♣", "c3"), makeCard("В", "♦", "c4"),
-  makeCard("К", "♠", "c5"), makeCard("Т", "♥", "c6"),
-];
-
-function Butterfly() {
-  return <svg className="butterfly" viewBox="0 0 64 54" aria-hidden="true">
-    <path d="M30 24C20 2 3 2 5 19c1 9 10 13 22 12C13 30 8 40 16 47c7 6 14-2 16-14 2 12 9 20 16 14 8-7 3-17-11-16 12 1 21-3 22-12C61 2 44 2 34 24l-2 8-2-8Z" />
-    <path d="M29 15 24 4M35 15l5-11" className="antenna" />
-  </svg>;
-}
-
-function PlayingCard({ card, selected, onClick, small = false }: {
-  card: Card; selected?: boolean; onClick?: () => void; small?: boolean;
-}) {
-  return <button type="button" className={`playing-card ${card.red ? "red" : ""} ${selected ? "selected" : ""} ${small ? "small" : ""}`} onClick={onClick} aria-pressed={selected}>
-    <span className="card-corner">{card.rank}<br />{card.suit}</span>
-    <span className="card-center">{card.suit}</span>
-    <span className="card-corner bottom">{card.rank}<br />{card.suit}</span>
-  </button>;
-}
+/* Неподвижный пример стола: посмотреть оформление без соперника. */
+const DEMO_VIEW: DurakPlayerView = {
+  phase: "defense",
+  you: { id: "me", hand: [
+    { id: "a", suit: "hearts", rank: 12 }, { id: "b", suit: "spades", rank: 9 }, { id: "c", suit: "clubs", rank: 13 },
+    { id: "d", suit: "diamonds", rank: 14 }, { id: "e", suit: "diamonds", rank: 7 }, { id: "f", suit: "clubs", rank: 6 },
+  ] },
+  players: [{ id: "me", handCount: 6, connected: true }, { id: "other", handCount: 5, connected: true }],
+  attackerId: "other", defenderId: "me",
+  trumpCard: { id: "t", suit: "diamonds", rank: 11 }, trumpSuit: "diamonds", trumpCardAvailable: true,
+  table: [
+    { attack: { id: "g", suit: "spades", rank: 6 }, defense: { id: "h", suit: "spades", rank: 13 } },
+    { attack: { id: "i", suit: "hearts", rank: 10 } },
+  ],
+  drawPileCount: 23, discardCount: 0, winnerIds: [], loserId: null,
+};
 
 export default function App() {
   const [screen, setScreen] = useState<"home" | "table">("home");
-  const [selected, setSelected] = useState<string | null>(null);
-  const [hand, setHand] = useState(startingHand);
-  const [message, setMessage] = useState("Ваш ход — начните атаку");
-  const [tableCards, setTableCards] = useState<Card[]>([]);
+  const [demo, setDemo] = useState(false);
+  const [rules, setRules] = useState(false);
+  const [message, setMessage] = useState("");
+  const [deadline, setDeadline] = useState<{ playerId: string; deadlineAt: number } | null>(null);
   const [roomId, setRoomId] = useState((import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_DURAK_ROOM_ID ?? "");
   const [autoJoinRoomId, setAutoJoinRoomId] = useState<string | null>(null);
   const defaultWsUrl = `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/ws`;
@@ -54,11 +54,19 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     createGuestSession(apiUrl).then((session) => { if (!cancelled) setGuest(session); })
-      .catch(() => { if (!cancelled) setMessage("Гостевая авторизация недоступна. Проверьте адрес сервера и разрешённый Origin."); });
+      .catch(() => { if (!cancelled) setMessage("Сервер игры не отвечает. Обновите страницу через минуту."); });
     return () => { cancelled = true; connectionRef.current?.disconnect(); };
   }, [apiUrl]);
+  // Гостевой вход живёт 15 минут: пока игрок не занял место, берём новый заранее.
+  useEffect(() => {
+    if (!guest || screen !== "home" || autoJoinRoomId || roomId) return;
+    const timer = window.setTimeout(() => {
+      createGuestSession(apiUrl).then(setGuest).catch(() => undefined);
+    }, Math.max(5_000, guest.expiresAt - Date.now() - 30_000));
+    return () => window.clearTimeout(timer);
+  }, [guest, screen, autoJoinRoomId, roomId, apiUrl]);
   const quickJoin = async () => {
-    if (!guest) { setMessage("Гостевая авторизация ещё не готова."); return; }
+    if (!guest) { setMessage("Секунду, подключаемся к серверу…"); return; }
     setLobbyBusy(true);
     try {
       const room = await quickJoinLobbyRoom(apiUrl, guest.token);
@@ -72,16 +80,14 @@ export default function App() {
         await listLobbyRooms(apiUrl, guest.token).then(setLobbyRooms);
       }
     } catch (error) {
-      setMessage(error instanceof Error && error.message === "NO_OPEN_TABLES"
-        ? "Свободных столов пока нет. Создайте новый или попробуйте позже."
-        : error instanceof Error ? error.message : "Быстрый поиск не удался.");
+      setMessage(explain(error, "Быстрый поиск не удался."));
     } finally { setLobbyBusy(false); }
   };
   const refreshLobby = async () => {
     if (!guest) { setMessage("Подключаем гостевую сессию…"); return; }
     setLobbyBusy(true);
-    try { setLobbyRooms(await listLobbyRooms(apiUrl, guest.token)); setMessage("Список открытых столов обновлён."); }
-    catch (error) { setMessage(error instanceof Error ? error.message : "Не удалось загрузить столы."); }
+    try { setLobbyRooms(await listLobbyRooms(apiUrl, guest.token)); setMessage("Список столов обновлён."); }
+    catch (error) { setMessage(explain(error, "Не удалось загрузить столы.")); }
     finally { setLobbyBusy(false); }
   };
   useEffect(() => {
@@ -100,7 +106,7 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [guest, apiUrl, screen]);
   const createPublicTable = async () => {
-    if (!guest) { setMessage("Гостевая авторизация ещё не готова."); return; }
+    if (!guest) { setMessage("Секунду, подключаемся к серверу…"); return; }
     setLobbyBusy(true);
     try {
       const room = await createLobbyRoom(apiUrl, guest.token, capacity);
@@ -108,11 +114,11 @@ export default function App() {
       setAutoJoinRoomId(room.roomId);
       setMessage(`Открытый стол создан. Ожидаем игроков (${room.playerCount}/${room.capacity}).`);
       await refreshLobby();
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Не удалось создать стол."); }
+    } catch (error) { setMessage(explain(error, "Не удалось создать стол.")); }
     finally { setLobbyBusy(false); }
   };
   const enterPublicTable = async (targetRoomId: string) => {
-    if (!guest) { setMessage("Гостевая авторизация ещё не готова."); return; }
+    if (!guest) { setMessage("Секунду, подключаемся к серверу…"); return; }
     setLobbyBusy(true);
     try {
       const room = await joinLobbyRoom(apiUrl, guest.token, targetRoomId);
@@ -125,7 +131,7 @@ export default function App() {
         connectToRoomWithToken(room.roomId);
       }
       await refreshLobby();
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Не удалось войти за стол."); }
+    } catch (error) { setMessage(explain(error, "Не удалось войти за стол.")); }
     finally { setLobbyBusy(false); }
   };
   const enterMyTable = async () => {
@@ -134,15 +140,20 @@ export default function App() {
     try {
       await enterLobbyRoom(apiUrl, guest.token, roomId);
       connectToRoomWithToken(roomId);
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Партия ещё не началась."); }
+    } catch (error) { setMessage(explain(error, "Партия ещё не началась.")); }
     finally { setLobbyBusy(false); }
   };
   const connectToRoomWithToken = (targetRoomId: string) => {
-    if (!wsUrl.trim() || !guest) { setMessage("Укажите WebSocket URL и дождитесь гостевой авторизации."); return; }
+    if (!wsUrl.trim() || !guest) { setMessage("Секунду, подключаемся к серверу…"); return; }
     connectionRef.current?.disconnect();
     const connection = new DurakConnection(wsUrl.trim(), (incoming) => {
-      if ("view" in incoming) { setServerView(incoming.view); setScreen("table"); setMessage("Вы подключены к реальной онлайн-партии."); }
-      else if (incoming.type === "error") setMessage("Ошибка сервера: " + incoming.code);
+      if ("view" in incoming) {
+        setServerView(incoming.view);
+        setDeadline("deadline" in incoming ? incoming.deadline ?? null : null);
+        setDemo(false);
+        setScreen("table");
+        setMessage(incoming.type === "room.conflict" ? "Стол изменился — повторите ход." : "");
+      } else if (incoming.type === "error") setMessage(ERRORS[incoming.code] ?? "Ошибка сервера: " + incoming.code);
     }, setConnectionStatus, guest.token);
     connectionRef.current = connection;
     connection.connect(targetRoomId);
@@ -173,137 +184,91 @@ export default function App() {
   }, [guest, autoJoinRoomId, screen, apiUrl]);
   useEffect(() => () => connectionRef.current?.disconnect(), []);
 
-  const serverCard = (card: { id: string; rank: number; suit: DurakSuit }): Card => makeCard(rankLabel(card.rank), suitGlyph[card.suit], card.id);
-  const trump = useMemo(() => makeCard("7", "♦", "trump"), []);
-
-  const playCard = () => {
-    if (serverView) {
-      if (!selected || !connectionRef.current) { setMessage("Выберите карту."); return; }
-      if (serverView.phase === "attack") {
-        if (serverView.attackerId !== serverView.you.id) { setMessage("Сейчас ход соперника."); return; }
-        connectionRef.current.action({ type: "attack", cardId: selected });
-      } else if (serverView.phase === "defense" && serverView.defenderId === serverView.you.id) {
-        const pairIndex = serverView.table.findIndex((pair) => !pair.defense);
-        if (pairIndex < 0) { setMessage("Нет атакующей карты для защиты."); return; }
-        connectionRef.current.action({ type: "defend", pairIndex, cardId: selected });
-      } else if (serverView.phase === "defense" && serverView.defenderId !== serverView.you.id) {
-        connectionRef.current.action({ type: "throw-in", cardId: selected });
-      } else {
-        setMessage("Сейчас нельзя сыграть эту карту.");
-        return;
-      }
-      setSelected(null); return;
-    }
-    const card = hand.find((entry) => entry.id === selected);
-    if (!card) {
-      setMessage("Сначала выберите карту в руке");
-      return;
-    }
-    setTableCards((current) => [...current, card]);
-    setHand((current) => current.filter((entry) => entry.id !== card.id));
-    setSelected(null);
-    setMessage(`Вы положили ${card.rank}${card.suit}. Деморежим: ход записан локально.`);
+  const exitTable = () => {
+    connectionRef.current?.disconnect();
+    connectionRef.current = null;
+    setAutoJoinRoomId(null);
+    if (serverView?.phase === "finished") { setRoomId(""); setServerView(null); }
+    setMessage("");
+    setScreen("home");
   };
 
-  const takeCards = () => {
-    if (serverView) { connectionRef.current?.action({ type: "take" }); return; }
-    setHand((current) => [...current, ...tableCards]);
-    setTableCards([]);
-    setMessage("Вы взяли карты со стола. Это демонстрационное действие.");
-  };
-
-  const displayedHand = serverView ? serverView.you.hand.map(serverCard) : hand;
-  const displayedTrump = serverView ? serverCard(serverView.trumpCard) : trump;
-  const isDefender = Boolean(serverView && serverView.phase === "defense" && serverView.defenderId === serverView.you.id);
-  const allCardsDefended = Boolean(serverView && serverView.table.length > 0 && serverView.table.every((pair) => pair.defense));
-  const phaseLabel = !serverView ? "ДЕМО" : serverView.phase === "attack" ? "АТАКА" : serverView.phase === "defense" ? "ЗАЩИТА" : serverView.phase === "round-resolution" ? "ЗАВЕРШЕНИЕ РАУНДА" : "ПАРТИЯ ЗАВЕРШЕНА";
-  const turnLabel = !serverView ? message : serverView.phase === "finished" ? "Партия завершена" : serverView.phase === "attack" ? (serverView.attackerId === serverView.you.id ? "Ваш ход — начните атаку" : "Ожидаем атаку соперника") : isDefender ? "Ваш ход — отбить или взять" : "Ожидаем действий игроков";
-  if (screen === "table") {
-    return <main className="app-shell game-shell">
-      <header className="topbar">
-        <button className="brand compact" onClick={() => setScreen("home")}><Butterfly /><span>GLIKA <b>DURAK</b></span></button>
-        <div className="room-pill"><span className="live-dot" /> {serverView ? "ОНЛАЙН-КОМНАТА" : "ДЕМО-СТОЛ"} <span className="divider-dot">·</span> {serverView ? connectionStatus.toUpperCase() : "ПОДКИДНОЙ"}</div>
-        <button className="ghost-button" onClick={() => setScreen("home")}>Выйти</button>
-      </header>
-      <section className="game-info">
-        <div><span className="eyebrow">ИГРОВОЙ СТОЛ · {phaseLabel}</span><h1>Партия <em>{serverView ? "онлайн" : "демо"}</em></h1></div>
-        <div className="turn-clock"><span>СОЕДИНЕНИЕ</span><strong>{serverView ? connectionStatus.toUpperCase() : "DEMO"}</strong></div>
-      </section>
-      <section className="table-felt">
-        <div className="opponents">
-          {serverView ? serverView.players.filter((player) => player.id !== serverView.you.id).map((player, index) => <div className="player-chip" key={player.id}><div className="avatar">{String.fromCharCode(65 + index)}</div><div><b>{player.id.slice(0, 12)}</b><small>{player.handCount} карт · {player.id === serverView.attackerId ? "атакует" : player.id === serverView.defenderId ? "защищается" : "за столом"}</small></div><span className="status-dot" style={{ opacity: player.connected ? 1 : .25 }} /></div>) : <div className="player-chip"><div className="avatar">A</div><div><b>Демо-соперник</b><small>Локальный режим</small></div></div>}
-        </div>
-        <div className="center-table">
-          <div className="deck-stack"><div className="deck-card"><Butterfly /></div><span>{serverView ? serverView.drawPileCount : 24}</span></div>
-          <div className="trump-area"><span className="table-label">КОЗЫРЬ</span>{serverView && !serverView.trumpCardAvailable ? <div className="empty-table">Козырь взят</div> : <PlayingCard card={displayedTrump} small />}</div>
-          <div className="discard-area"><span className="table-label">АТАКА / ОТБОЙ</span><div className="table-cards">
-            {serverView ? (serverView.table.length ? serverView.table.map((pair) => <div key={pair.attack.id} style={{ display: "flex", gap: 4, alignItems: "center" }}><PlayingCard card={serverCard(pair.attack)} small />{pair.defense ? <PlayingCard card={serverCard(pair.defense)} small /> : <span className="table-label">?</span>}</div>) : <div className="empty-table">Стол свободен<br/>ожидаем атаку</div>) : (tableCards.length ? tableCards.map((card) => <PlayingCard key={card.id} card={card} small />) : <div className="empty-table">Демо-стол<br/>без сервера</div>)}
-          </div></div>
-        </div>
-        <div className="opponents bottom-opponent">{serverView && <div className="player-chip"><div className="avatar">Я</div><div><b>Вы</b><small>{serverView.you.hand.length} карт · {serverView.you.id === serverView.attackerId ? "атакующий" : serverView.you.id === serverView.defenderId ? "защитник" : "игрок"}</small></div><span className="status-dot" /></div>}</div>
-      </section>
-      <div className="action-status"><span className="live-dot" />{turnLabel}</div>
-      {serverView?.phase === "finished" && <div className="action-status">{serverView.loserId === serverView.you.id ? "Вы проиграли эту партию." : serverView.winnerIds.includes(serverView.you.id) ? "Поздравляем! Вы победили." : "Партия завершена."}</div>}
-      <section className="hand-section">
-        <div className="hand-heading"><div><span className="eyebrow">ВАША РУКА</span><h2>{displayedHand.length} <span>карт</span></h2></div><span className="hint">Нажмите на карту, чтобы выбрать</span></div>
-        <div className="hand-cards">{displayedHand.map((card) => <PlayingCard key={card.id} card={card} selected={selected === card.id} onClick={() => setSelected(selected === card.id ? null : card.id)} />)}</div>
-        <div className="game-actions">
-          <button className="action-secondary" disabled={!serverView || !isDefender || serverView.phase !== "defense"} onClick={takeCards}>Взять карты</button>
-          <button className="action-secondary" disabled={!serverView || !isDefender || !allCardsDefended} onClick={() => connectionRef.current?.action({ type: "finish-attack" })}>Отбой</button>
-          <button className="action-primary" disabled={!selected || !serverView || serverView.phase === "finished" || serverView.phase === "round-resolution" || (serverView.phase === "attack" && serverView.attackerId !== serverView.you.id) || (serverView.phase === "defense" && serverView.defenderId === serverView.you.id && !serverView.table.some((pair) => !pair.defense))} onClick={playCard}>Положить карту <span>→</span></button>
-        </div>
-      </section>
-      <footer className="game-footer"><span>GLIKA MATRIX TABLE</span><span>{serverView ? "СОСТОЯНИЕ ПАРТИИ С СЕРВЕРА" : "ДЕМО-РЕЖИМ · СЕТЕВОЕ ПОДКЛЮЧЕНИЕ ПРИ НАСТРОЕННОМ СЕРВЕРЕ"}</span></footer>
-    </main>;
+  if (screen === "table" && (demo || serverView)) {
+    return <>
+      <MatrixRain />
+      <Table view={demo ? DEMO_VIEW : serverView!} online={demo || connectionStatus === "connected"} demo={demo}
+        notice={message} deadline={demo ? null : deadline}
+        onAction={(action: Action) => { setMessage(""); connectionRef.current?.action(action); }}
+        onExit={exitTable} onReconnect={() => connectToRoomWithToken(roomId)} />
+    </>;
   }
 
-  return <main className="app-shell home-shell">
-    <header className="topbar">
-      <div className="brand"><Butterfly /><span>GLIKA <b>DURAK</b></span></div>
-      <div className="topbar-right"><span className="online-indicator"><i /> ONLINE</span><span className="version">BETA 0.1</span></div>
-    </header>
-    <section className="hero">
-      <div className="hero-copy">
-        <span className="eyebrow"><span className="live-dot" /> КАРТОЧНАЯ ИГРА GLIKA</span>
-        <h1>ТВОЙ ХОД.<br /><em>ТВОИ ПРАВИЛА.</em></h1>
-        <p>Классический дурак в новой цифровой вселенной. Собирай друзей, занимай место за столом и играй.</p>
-        <div className="hero-actions"><button className="action-primary large" disabled={!guest || lobbyBusy} onClick={quickJoin}>Играть онлайн <span>→</span></button><button className="action-secondary large" onClick={() => setMessage("Онлайн-комнаты подключим на следующем этапе.")}>Как играть</button></div>
-        <div className="hero-stats"><div><strong>36</strong><span>КАРТ В КОЛОДЕ</span></div><div><strong>2–6</strong><span>ИГРОКОВ</span></div><div><strong>0 ₽</strong><span>БЕЗ ПЛАТЫ ЗА ИГРУ</span></div></div>
-      </div>
-      <div className="hero-art" aria-label="Карты на игровом столе">
-        <div className="orbit orbit-one" /><div className="orbit orbit-two" />
-        <div className="glow-core"><Butterfly /></div>
-        <div className="floating-card card-one"><span>Т</span><b>♠</b></div>
-        <div className="floating-card card-two red"><span>Д</span><b>♥</b></div>
-        <div className="floating-card card-three"><span>К</span><b>♣</b></div>
-        <div className="art-caption">36 КАРТ <i /> ОДНА ПОБЕДА</div>
-      </div>
-    </section>
-    <section className="lobby">
-      <div className="section-title"><div><span className="eyebrow">ВЫБЕРИ СВОЮ ИГРУ</span><h2>Игровая зона</h2></div><span className="beta-tag">ПЕРВЫЙ ЭТАП</span></div>
-      <div className="lobby-grid">        <article className="lobby-card featured">
-          <div className="card-icon">✦</div><span className="eyebrow">ОТКРЫТОЕ ЛОББИ</span><h3>Играть онлайн</h3>
-          <p>{guest ? `Гостевой вход активен · ${guest.userId.slice(0, 14)}` : "Получаем бесплатную гостевую сессию…"}</p>
-          <label className="eyebrow" htmlFor="durak-capacity">МЕСТ ЗА СТОЛОМ</label>
-          <select id="durak-capacity" className="code-input" value={capacity} onChange={(event) => setCapacity(Number(event.target.value))}>
-            {[2,3,4,5,6].map((count) => <option key={count} value={count}>{count} игрока</option>)}
-          </select>
-          <button className="action-primary" disabled={!guest || lobbyBusy} onClick={quickJoin}>Быстрая игра ↗</button>
-          <button className="text-button" disabled={!guest || lobbyBusy} onClick={createPublicTable}>Создать бесплатный стол ↗</button>
-          <button className="text-button" disabled={!guest || lobbyBusy} onClick={refreshLobby}>{lobbyBusy ? "Загрузка…" : "Обновить открытые столы"}</button>
-          <small className="eyebrow">Список обновляется автоматически каждые 8 секунд</small>
-          <button className="text-button" disabled={!guest || lobbyBusy || !roomId} onClick={enterMyTable}>Войти за мой стол ↗</button>
-          {lobbyRooms.map((room) => <button key={room.roomId} className="text-button" onClick={() => enterPublicTable(room.roomId)}>
-            Открытый стол {room.roomId.slice(0, 8)} · {room.playerCount}/{room.capacity} · Войти
-          </button>)}
-        </article>
+  const waiting = lobbyRooms.find((room) => room.roomId === autoJoinRoomId);
+  const openRooms = lobbyRooms.filter((room) => room.roomId !== autoJoinRoomId);
+  return <>
+    <MatrixRain />
+    <main className="page">
+      <header className="topbar">
+        <Brand />
+        <span className={`chip ${guest ? "live" : "off"}`}>{guest ? "В сети" : "Подключаемся"}</span>
+        <button type="button" className="btn small" onClick={() => setRules(true)}>Как играть</button>
+      </header>
 
-        <article className="lobby-card featured">
-          <div className="card-icon">✦</div><span className="eyebrow">БЫСТРЫЙ СТАРТ</span><h3>Демо-партия</h3><p>Познакомься с игровым столом и действиями. Без подключения к серверу.</p>
-          <button className="text-button" onClick={() => setScreen("table")}>Открыть стол <span>↗</span></button>
-        </article>
-      </div>
-    </section>
-    <footer className="home-footer"><span><Butterfly /> GLIKA MATRIX</span><span>ИГРАЙ ЧЕСТНО. ИГРАЙ ВМЕСТЕ.</span></footer>
-  </main>;
+      <section className="hero">
+        <div className="hero-art" aria-hidden="true">
+          <img className="hero-butterfly" src="/butterfly.webp" alt="" />
+          <div className="fan">
+            {([["spades", 14], ["hearts", 12], ["clubs", 13], ["diamonds", 11]] as const).map(([suit, rank]) =>
+              <Card key={suit} card={{ id: suit, suit, rank }} />)}
+          </div>
+        </div>
+        <div className="hero-copy">
+          <h1>Дурак <em>онлайн</em></h1>
+          <p>Классический подкидной в мире GLIKA. Без регистрации и без оплаты.</p>
+          <div className="panel">
+            <span className="label">Игроков за новым столом</span>
+            <div className="seats" role="group" aria-label="Игроков за новым столом">
+              {[2, 3, 4, 5, 6].map((count) => <button type="button" key={count} className={capacity === count ? "active" : ""}
+                aria-pressed={capacity === count} onClick={() => setCapacity(count)}>{count}</button>)}
+            </div>
+            <button type="button" className="btn primary wide" disabled={!guest || lobbyBusy} onClick={quickJoin}>Быстрая игра</button>
+            <button type="button" className="btn wide" disabled={!guest || lobbyBusy} onClick={createPublicTable}>Создать стол</button>
+            {message && <p className="notice" role="status">{message}</p>}
+          </div>
+        </div>
+      </section>
+
+      {autoJoinRoomId && <section className="panel waiting">
+        <div>
+          <b>Ждём игроков за вашим столом</b>
+          <small>{waiting ? `Занято мест: ${waiting.playerCount} из ${waiting.capacity}` : "Партия начнётся, когда все сядут"}</small>
+        </div>
+        <span className="pulse" aria-hidden="true" />
+        <button type="button" className="btn small" disabled={!guest || lobbyBusy} onClick={enterMyTable}>Войти</button>
+      </section>}
+      {!autoJoinRoomId && serverView && roomId && <section className="panel waiting">
+        <div><b>У вас идёт партия</b><small>Место за столом сохранено</small></div>
+        <button type="button" className="btn small" onClick={enterMyTable}>Вернуться</button>
+      </section>}
+
+      <section className="tables">
+        <div className="tables-head">
+          <h2>Открытые столы</h2>
+          <button type="button" className="btn small" disabled={!guest || lobbyBusy} onClick={refreshLobby}>Обновить</button>
+        </div>
+        {openRooms.length === 0
+          ? <p className="empty">Пока никого. Создайте стол и позовите друга.</p>
+          : <ul>{openRooms.map((room) => <li key={room.roomId}>
+              <div><b>Стол {room.roomId.slice(0, 4).toUpperCase()}</b><small>{room.playerCount} из {room.capacity} мест занято</small></div>
+              <button type="button" className="btn small" disabled={!guest || lobbyBusy} onClick={() => enterPublicTable(room.roomId)}>Сесть</button>
+            </li>)}</ul>}
+      </section>
+
+      <footer>
+        <span>GLIKA</span>
+        <button type="button" className="link" onClick={() => { setDemo(true); setMessage(""); setScreen("table"); }}>Посмотреть пример стола</button>
+      </footer>
+    </main>
+    {rules && <Rules onClose={() => setRules(false)} />}
+  </>;
 }
