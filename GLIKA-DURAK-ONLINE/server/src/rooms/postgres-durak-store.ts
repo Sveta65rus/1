@@ -319,12 +319,20 @@ export class PostgresDurakStore implements TurnDeadlineRepository {
     readonly commit: CommitResult;
     readonly snapshot: Awaited<ReturnType<PostgresDurakStore["getReconnectSnapshot"]>>;
   }> {
-    const commit = await this.setPlayerConnected(roomId, authenticatedPlayerId, true, commandId);
-    if (commit.status === "version-conflict") {
-      return { commit, snapshot: null };
+    // Two players commonly reconnect at the same time after a table starts.
+    // Presence updates are versioned room transitions, so one may lose the
+    // optimistic concurrency race. Retry against the latest snapshot instead
+    // of reporting a false membership error to a valid seated player.
+    let commit: CommitResult = { status: "version-conflict", current: null };
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const retryCommandId = attempt === 0 ? commandId : `${commandId}:reconnect:${attempt}`;
+      commit = await this.setPlayerConnected(roomId, authenticatedPlayerId, true, retryCommandId);
+      if (commit.status !== "version-conflict") {
+        const snapshot = await this.getReconnectSnapshot(roomId, authenticatedPlayerId);
+        return { commit, snapshot };
+      }
     }
-    const snapshot = await this.getReconnectSnapshot(roomId, authenticatedPlayerId);
-    return { commit, snapshot };
+    return { commit, snapshot: null };
   }
 
   /** List active room IDs for boot-time state restoration. */
