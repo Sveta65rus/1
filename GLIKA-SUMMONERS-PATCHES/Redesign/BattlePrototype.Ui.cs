@@ -20,9 +20,9 @@ namespace Glika.Summoners
         private Text stageChapterText, stageNameText, stageRewardText, progressText, shopGoldText;
         private int shownStage = -1, shownGold = -1, shownDone = -1;
         private readonly List<GameObject> turnOrderParts = new List<GameObject>();
-        private readonly Image[] turnOrderFrames = new Image[7];
-        private readonly RawImage[] turnOrderPictures = new RawImage[7];
-        private readonly Text[] turnOrderCaptions = new Text[7];
+        private readonly Image[] turnOrderFrames = new Image[10];
+        private readonly RawImage[] turnOrderPictures = new RawImage[10];
+        private readonly Text[] turnOrderCaptions = new Text[10];
         private Text turnOrderTitle;
 
         private void LayoutUi()
@@ -61,10 +61,11 @@ namespace Glika.Summoners
             var log = Add(battleParts, GlikaUi.Panel(root, 332, 117, 620, 190, GlikaUi.Glass, GlikaUi.Green));
             var turn = Add(battleParts, GlikaUi.Panel(root, 1550, 62, 700, 82, GlikaUi.Glass, GlikaUi.Green));
             turn.transform.SetAsFirstSibling(); log.transform.SetAsFirstSibling(); bar.transform.SetAsFirstSibling();
-            Dress(attackButton, "АТАКА", 370, 822, 390, 80, 34, GlikaUi.Red, GlikaUi.Dark);
-            Dress(skillButton, null, 770, 822, 390, 80, 28, GlikaUi.Gold, GlikaUi.Dark);
-            Dress(defendButton, "ЗАЩИТА", 1170, 822, 390, 80, 34, GlikaUi.Blue, GlikaUi.Dark);
-            Dress(targetButton, null, 1550, 822, 390, 80, 28, GlikaUi.Green, GlikaUi.Dark);
+            Dress(attackButton, "АТАКА", 320, 822, 300, 80, 30, GlikaUi.Red, GlikaUi.Dark);
+            Dress(skillButton, null, 640, 822, 300, 80, 22, GlikaUi.Gold, GlikaUi.Dark);
+            Dress(ultimateButton, null, 960, 822, 300, 80, 22, GlikaUi.Violet, GlikaUi.Dark);
+            Dress(defendButton, "ЗАЩИТА", 1280, 822, 300, 80, 30, GlikaUi.Blue, GlikaUi.Dark);
+            Dress(targetButton, null, 1600, 822, 300, 80, 22, GlikaUi.Green, GlikaUi.Dark);
             Dress(returnAfterBattleButton, null, 760, 822, 440, 84, 32, GlikaUi.Green, GlikaUi.Dark);
             Dress(continueButton, null, 1220, 822, 440, 84, 32, GlikaUi.Green, GlikaUi.Bright);
             Dress(pauseButton, "II", 960, 58, 96, 76, 34, GlikaUi.Green, GlikaUi.Dark);
