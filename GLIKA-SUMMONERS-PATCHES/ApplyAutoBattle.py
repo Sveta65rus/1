@@ -74,17 +74,17 @@ METHODS = '''private Button autoButton, speedButton;
 
 patch("BattlePrototype.cs", [
     ("private void TickAtbGauge()", METHODS),
-    ("TickAtbGauge();\\n", "TickAtbGauge();\\n            TickAutoBattle();\\n"),
-    ("out ultimateButton);\\n",
-     "out ultimateButton);\\n            MakeButton(safeAreaRoot,\"АВТО\",new Vector2(.66f,.115f),new Vector2(140,88),ToggleAutoBattle,out autoButton);\\n            MakeButton(safeAreaRoot,\"×1\",new Vector2(.72f,.115f),new Vector2(140,88),ToggleBattleSpeed,out speedButton);\\n"),
+    ("TickAtbGauge();\n", "TickAtbGauge();\n            TickAutoBattle();\n"),
+    ("out ultimateButton);\n",
+     "out ultimateButton);\n            MakeButton(safeAreaRoot,\"АВТО\",new Vector2(.66f,.115f),new Vector2(140,88),ToggleAutoBattle,out autoButton);\n            MakeButton(safeAreaRoot,\"×1\",new Vector2(.72f,.115f),new Vector2(140,88),ToggleBattleSpeed,out speedButton);\n"),
     ("if (defendButton != null && defendButton.gameObject.activeSelf != inBattle)",
-     "if (autoButton != null && autoButton.gameObject.activeSelf != inBattle)\\n                autoButton.gameObject.SetActive(inBattle);\\n            if (speedButton != null && speedButton.gameObject.activeSelf != inBattle)\\n                speedButton.gameObject.SetActive(inBattle);\\n            if (defendButton != null && defendButton.gameObject.activeSelf != inBattle)"),
+     "if (autoButton != null && autoButton.gameObject.activeSelf != inBattle)\n                autoButton.gameObject.SetActive(inBattle);\n            if (speedButton != null && speedButton.gameObject.activeSelf != inBattle)\n                speedButton.gameObject.SetActive(inBattle);\n            if (defendButton != null && defendButton.gameObject.activeSelf != inBattle)"),
     ("if (skillButton != null) skillButton.gameObject.SetActive(false);",
-     "if (autoButton != null) autoButton.gameObject.SetActive(false);\\n            if (speedButton != null) speedButton.gameObject.SetActive(false);\\n            if (skillButton != null) skillButton.gameObject.SetActive(false);"),
+     "if (autoButton != null) autoButton.gameObject.SetActive(false);\n            if (speedButton != null) speedButton.gameObject.SetActive(false);\n            if (skillButton != null) skillButton.gameObject.SetActive(false);"),
 ])
 
 patch("BattlePrototype.Ui.cs", [
     ("Dress(targetButton, null, 1536,",
-     "Dress(autoButton, null, 1217, 822, 120, 80, 20, GlikaUi.Green, GlikaUi.Dark);\\n            Dress(speedButton, null, 1343, 822, 120, 80, 28, GlikaUi.Gold, GlikaUi.Dark);\\n            Dress(targetButton, null, 1536,"),
+     "Dress(autoButton, null, 1217, 822, 120, 80, 20, GlikaUi.Green, GlikaUi.Dark);\n            Dress(speedButton, null, 1343, 822, 120, 80, 28, GlikaUi.Gold, GlikaUi.Dark);\n            Dress(targetButton, null, 1536,"),
 ])
 print("Installed auto battle and x2 speed.")
