@@ -113,3 +113,9 @@ GitHub Actions run #1274, commit `d14c4076`:
 - GitLab mirror pipelines 3271000946, 3271001024 and 3271001084 passed Python syntax compilation and static validators on the three work branches. They do not execute Unity or C# tests.
 - GitHub run #1335 failed at Python syntax validation on the first attempt due to an unescaped C# string literal in the generator. The quoting was corrected in `fa4d3ff441183c0c86c29d284a6d87a61575a0ec`. The previous GitHub Unity compile success (#1333) predates these edits; fresh Unity compile is pending confirmation.
 - The two new tests remain authored but unexecuted because PlayMode is skipped. Do not mark runtime behavior verified. No APK/player build; main, baseline and protected Unity source remain untouched.
+
+
+### Follow-up static mirror validation — 2027-01-01
+
+- GitLab pipelines 3271004172 (Battle), 3271004212 (Progression) and 3271004271 (UI) passed after the final validator/worklog sync. Job traces confirm py_compile and static validators succeeded.
+- This confirms generator/validator Python syntax and mirror integrity only. It does not confirm C# compilation of the newly generated PlayMode test source or PlayMode execution. GitHub run #1333 compile success is from before these edits; #1335 failed before the quoting fix. A fresh Unity compile remains outstanding.
