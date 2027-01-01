@@ -16,8 +16,8 @@ The collection uses `Application.persistentDataPath/glika_collection_roster.json
 
 The catalog validator currently validates a 30-creature draft batch against a 1,000-creature target roster. The full 1,000 creature catalog and production portrait assets are not complete yet.
 
-Basic summon claims require a persisted `BASIC_SUMMON_SCROLL` and refund it if collection persistence fails. Scroll acquisition and the player-facing summon screen remain unintegrated; no free summon path is exposed.
+Basic summon claims require a persisted `BASIC_SUMMON_SCROLL` and refund it if collection persistence fails. The final `ApplyCreatureArt.py` step also runs `ApplySummonAccess.py` and `ApplyMenuArt.py`: the player-facing summon screen is installed, the first launch grants three basic scrolls once, and first stage clears grant basic/rare/legendary scrolls according to stage type. The summon overlay is installed by `ApplySummonCinematics.py` after a successful persisted reward. These paths are statically validated; runtime behavior still requires Unity/Android testing.
 
 ## Verification boundary
 
-GitHub Actions and GitLab CI run static patch generation and source validation only. APK/Android and Unity player builds remain skipped unless the user explicitly authorizes them. Static checks do not prove runtime behavior on a device.
+GitHub Actions runs static patch generation and source validation, plus a Unity Editor C# compile-only job on `claude/review-fixes` when CI credentials are available. This compile job does not build a player or APK. Android/player builds remain separate and require explicit authorization. Static checks and compile-only success do not prove runtime behavior on a device.

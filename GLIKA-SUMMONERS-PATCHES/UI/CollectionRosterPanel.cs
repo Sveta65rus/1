@@ -19,6 +19,12 @@ namespace Glika.Summoners
         private string selectedCreatureId;
         private readonly List<GameObject> rows = new List<GameObject>();
         private readonly Button[] squadButtons = new Button[5];
+        private Transform runeOverlay;
+        private Text runeHeader, runeSummary, runeMessage;
+        private readonly Button[] runeEquipButtons = new Button[6];
+        private readonly Button[] runeBuyButtons = new Button[6];
+        private readonly Button[] runeRemoveButtons = new Button[6];
+        private readonly int[] runeShopIndices = new int[6];
         private string selectedInstanceId;
         private string rarityFilter = "";
         private string classFilter = "";
@@ -93,8 +99,11 @@ namespace Glika.Summoners
             }
             ButtonAt(root, "FAVORITE / UNFAVORITE", new Vector2(.75f,.27f), new Vector2(300,48), ToggleSelectedFavorite);
             ButtonAt(root, "UPGRADE WITH SHARDS", new Vector2(.75f,.39f), new Vector2(300,48), UpgradeSelected);
+            ButtonAt(root, "РУНЫ", new Vector2(.95f,.43f), new Vector2(150,48), OpenRunes);
+            BuildRuneOverlay();
             ButtonAt(root, "CLOSE", new Vector2(.08f,.10f), new Vector2(180,54), ()=>closeAction?.Invoke());
             CollectionRosterService.GetViewSettings(out rarityFilter, out classFilter, out favoritesOnly, out newOnly, out duplicatesOnly, out sort);
+            runeOverlay.gameObject.SetActive(false);
             panel.SetActive(false);
             Refresh();
         }
@@ -152,6 +161,165 @@ namespace Glika.Summoners
             }
             if (cards.Count == 0) detailText.text = "Ничего не найдено. Измените фильтры.";
             RefreshSquadSlots();
+            if (runeOverlay != null && runeOverlay.gameObject.activeSelf) RefreshRuneOverlay();
+        }
+
+
+        private void BuildRuneOverlay()
+        {
+            var overlay = new GameObject("GLIKA Rune Loadout");
+            overlay.transform.SetParent(root, false);
+            runeOverlay = overlay.transform;
+            var rect = overlay.AddComponent<RectTransform>();
+            rect.anchorMin = new Vector2(.025f,.035f); rect.anchorMax = new Vector2(.975f,.965f);
+            rect.offsetMin = Vector2.zero; rect.offsetMax = Vector2.zero;
+            var background = overlay.AddComponent<Image>();
+            background.color = new Color(.004f,.018f,.014f,.99f);
+
+            runeHeader = TextAt(runeOverlay, "GLIKA // RUNE FORGE", new Vector2(.04f,.88f), new Vector2(.70f,.09f), 28, TextAnchor.MiddleLeft);
+            runeSummary = TextAt(runeOverlay, "", new Vector2(.04f,.08f), new Vector2(.92f,.12f), 17, TextAnchor.MiddleLeft);
+            runeMessage = TextAt(runeOverlay, "Выберите слот, чтобы экипировать руну.", new Vector2(.04f,.20f), new Vector2(.92f,.07f), 16, TextAnchor.MiddleCenter);
+            ButtonAt(runeOverlay, "ЗАКРЫТЬ", new Vector2(.92f,.90f), new Vector2(150,48), CloseRunes);
+
+            for (int i = 0; i < 6; i++)
+            {
+                int slot = i;
+                int col = i % 3;
+                int row = i / 3;
+                float x = .18f + col * .32f;
+                float y = row == 0 ? .68f : .39f;
+                TextAt(runeOverlay, "СЛОТ " + (i + 1), new Vector2(x - .13f,y + .10f), new Vector2(.26f,.06f), 18, TextAnchor.MiddleCenter);
+                runeEquipButtons[i] = ButtonAt(runeOverlay, "ЭКИПИРОВАТЬ", new Vector2(x,y), new Vector2(240,48),
+                    () => EquipNextRune(slot));
+                runeBuyButtons[i] = ButtonAt(runeOverlay, "КУПИТЬ", new Vector2(x,y - .10f), new Vector2(240,42),
+                    () => BuyRuneForSlot(slot));
+                runeRemoveButtons[i] = ButtonAt(runeOverlay, "СНЯТЬ", new Vector2(x,y - .19f), new Vector2(240,42),
+                    () => RemoveRune(slot));
+            }
+            overlay.SetActive(false);
+        }
+
+        private void OpenRunes()
+        {
+            if (string.IsNullOrEmpty(selectedInstanceId))
+            {
+                detailText.text = "Сначала выберите призванного бойца в коллекции.";
+                return;
+            }
+            runeOverlay.gameObject.SetActive(true);
+            RefreshRuneOverlay();
+        }
+
+        private void CloseRunes()
+        {
+            if (runeOverlay != null) runeOverlay.gameObject.SetActive(false);
+            Refresh();
+        }
+
+        private void RefreshRuneOverlay()
+        {
+            if (runeOverlay == null || string.IsNullOrEmpty(selectedInstanceId)) return;
+            var hero = CollectionRosterService.GetAll().FirstOrDefault(x => x.InstanceId == selectedInstanceId);
+            if (hero == null)
+            {
+                runeMessage.text = "Экземпляр бойца не найден.";
+                return;
+            }
+
+            var equipped = CampaignProgress.GetEquippedRunes(selectedInstanceId);
+            var setCounts = new Dictionary<string,int>();
+            var inventoryCounts = new int[6];
+            for (int slot = 0; slot < 6; slot++)
+            {
+                var current = equipped[slot];
+                string caption = current == null ? "ПУСТО" :
+                    current.Name + "\n" + current.SetId + "  •  +" + current.Health + " HP / +" +
+                    current.Attack + " ATK / +" + current.Defense + " DEF / +" + current.Speed + " SPD";
+                SetButtonCaption(runeEquipButtons[slot], caption + "\nНАЖМИТЕ: СМЕНИТЬ");
+                runeRemoveButtons[slot].interactable = current != null;
+
+                var options = RuneCatalog.ForSlot(slot);
+                int owned = 0;
+                foreach (var rune in options)
+                    owned += CampaignProgress.GetInventoryQuantity(rune.Id);
+                inventoryCounts[slot] = owned;
+                SetButtonCaption(runeBuyButtons[slot], "КУПИТЬ РУНУ • " + options[0].Cost + " ЗОЛОТА");
+                runeBuyButtons[slot].interactable = CampaignProgress.Current.GoldBalance >= options[0].Cost;
+
+                if (current != null)
+                {
+                    int count;
+                    setCounts.TryGetValue(current.SetId, out count);
+                    setCounts[current.SetId] = count + 1;
+                }
+            }
+
+            var parts = new List<string>();
+            foreach (var pair in setCounts.OrderBy(x => x.Key))
+            {
+                int pieces = pair.Value;
+                float bonus = RuneCatalog.SetBonusPercent(pair.Key, pieces) * 100f;
+                string effect = pair.Key == "VIGOR" ? "HP" : pair.Key == "FURY" ? "ATK" :
+                    pair.Key == "BASTION" ? "DEF" : "SPD";
+                parts.Add(pair.Key + " " + pieces + "/6: " + (bonus > 0 ? "+" + bonus.ToString("0") + "% " + effect : "нужно 2+"));
+            }
+            runeHeader.text = "РУНЫ // " + SummonService.GetCreatureName(hero.CreatureId) +
+                "  •  " + hero.Stars + "★  •  ЗОЛОТО: " + CampaignProgress.Current.GoldBalance;
+            runeSummary.text = "КОМПЛЕКТЫ: " + (parts.Count == 0 ? "нет активных" : string.Join("   |   ", parts.ToArray())) +
+                "\nИНВЕНТАРЬ ПО СЛОТАМ: " + string.Join(" / ", inventoryCounts.Select((n,i) => (i+1) + ":" + n).ToArray()) +
+                "\nБонус комплекта: 2 предмета +5%, 4 предмета +10%, 6 предметов +15%.";
+        }
+
+        private static void SetButtonCaption(Button button, string caption)
+        {
+            if (button == null) return;
+            var label = button.GetComponentInChildren<Text>(true);
+            if (label != null) label.text = caption;
+        }
+
+        private void EquipNextRune(int slot)
+        {
+            if (string.IsNullOrEmpty(selectedInstanceId)) return;
+            var options = RuneCatalog.ForSlot(slot)
+                .Where(x => CampaignProgress.GetInventoryQuantity(x.Id) > 0).ToArray();
+            if (options.Length == 0)
+            {
+                runeMessage.text = "В инвентаре нет рун этого слота. Купите руну за золото.";
+                return;
+            }
+            var equipped = CampaignProgress.GetEquippedRunes(selectedInstanceId)[slot];
+            int currentIndex = equipped == null ? -1 : Array.FindIndex(options, x => x.Id == equipped.Id);
+            var next = options[(currentIndex + 1) % options.Length];
+            if (!CampaignProgress.EquipRune(selectedInstanceId, slot, next.Id))
+                runeMessage.text = "Не удалось экипировать руну. Проверьте инвентарь и сохранение.";
+            else
+                runeMessage.text = "Экипирована: " + next.Name + " [" + next.SetId + "].";
+            RefreshRuneOverlay();
+        }
+
+        private void BuyRuneForSlot(int slot)
+        {
+            var options = RuneCatalog.ForSlot(slot);
+            if (options.Length == 0) return;
+            int index = runeShopIndices[slot] % options.Length;
+            var rune = options[index];
+            if (!CampaignProgress.PurchaseRune(rune.Id))
+                runeMessage.text = "Не удалось купить " + rune.Name + ". Недостаточно золота или ошибка сохранения.";
+            else
+            {
+                runeShopIndices[slot] = (index + 1) % options.Length;
+                runeMessage.text = "Куплена руна: " + rune.Name + ". Теперь нажмите на слот, чтобы экипировать её.";
+            }
+            RefreshRuneOverlay();
+        }
+
+        private void RemoveRune(int slot)
+        {
+            if (!CampaignProgress.UnequipRune(selectedInstanceId, slot))
+                runeMessage.text = "В этом слоте нет экипированной руны.";
+            else
+                runeMessage.text = "Руна снята и возвращена в инвентарь.";
+            RefreshRuneOverlay();
         }
 
         private static int RarityOrder(string rarity)

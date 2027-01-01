@@ -7,6 +7,8 @@ namespace Glika.Summoners
     /// <summary>Hit and skill effects: soft glows, flashes, slashes and sparks instead of solid shapes.</summary>
     public sealed partial class BattlePrototype
     {
+        private static Sprite markerGlowSprite;
+
         // the middle of a fighter's picture, pulled towards the camera so that the effect is drawn over it
         private static Vector3 Front(Vector3 position, float height = 1.3f)
         {
@@ -43,14 +45,19 @@ namespace Glika.Summoners
         // a soft ring lying on the floor under the chosen fighter
         private static void MarkerGlow(Transform marker, bool ally)
         {
-            var texture = Resources.Load<Texture2D>("Fx/ring");
-            if (texture == null) return;
+            if (markerGlowSprite == null)
+            {
+                var texture = Resources.Load<Texture2D>("Fx/ring");
+                if (texture == null) return;
+                markerGlowSprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
+                    new Vector2(.5f, .5f), texture.width);
+            }
             var go = new GameObject("Glow");
             go.transform.SetParent(marker, false);
             go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             go.transform.localScale = new Vector3(1.6f, 1.6f, 1f);
             var view = go.AddComponent<SpriteRenderer>();
-            view.sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(.5f, .5f), texture.width);
+            view.sprite = markerGlowSprite;
             var material = Resources.Load<Material>("GLIKA_Sprite");
             if (material != null) view.sharedMaterial = material;
             view.color = ally ? new Color(.35f, .75f, 1f) : new Color(.3f, 1f, .7f);

@@ -36,7 +36,7 @@ jobs:
           python-version: '3.12'
 
       - name: Validate runtime patch script syntax
-        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
+        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py GLIKA-SUMMONERS-PATCHES/ApplyAtbCombatSystem.py GLIKA-SUMMONERS-PATCHES/ApplyRuneSystem.py GLIKA-SUMMONERS-PATCHES/FixRuneEquipNoOp.py GLIKA-SUMMONERS-PATCHES/ApplyThreeSkills.py GLIKA-SUMMONERS-PATCHES/ApplyRuneUpgrades.py GLIKA-SUMMONERS-PATCHES/ApplyUiRedesign.py GLIKA-SUMMONERS-PATCHES/ApplyAbilitySystem.py GLIKA-SUMMONERS-PATCHES/migrate_ability_catalog.py GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py GLIKA-SUMMONERS-PATCHES/validate_ability_system.py "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
 
       - name: Install C# syntax parser
         run: python -m pip install tree-sitter tree-sitter-c-sharp
@@ -58,6 +58,9 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
           python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyAtbCombatSystem.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyRuneSystem.py
+          python GLIKA-SUMMONERS-PATCHES/FixRuneEquipNoOp.py
           python - <<'PY'
           from pathlib import Path
           from tree_sitter import Language, Parser
@@ -74,6 +77,38 @@ jobs:
           battle = (root / "Assets/_Project/Scripts/Battle/BattlePrototype.cs").read_text(encoding="utf-8")
           factory = (root / "Assets/_Project/Scripts/Battle/GuardianVisualFactory.cs").read_text(encoding="utf-8")
           localizer = (root / "Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs").read_text(encoding="utf-8")
+          ui_shared = root / "Assets/_Project/Scripts/UI/GlikaUi.cs"
+          ui_battle = root / "Assets/_Project/Scripts/Battle/BattlePrototype.Ui.cs"
+          ui_collection = root / "Assets/_Project/Scripts/Summoning/CollectionRosterPanel.cs"
+          ui_fx = root / "Assets/_Project/Scripts/Battle/GlikaFx.cs"
+          for required_ui in (ui_shared, ui_battle, ui_collection, ui_fx):
+              if not required_ui.is_file():
+                  raise SystemExit("Approved UI redesign output is missing: " + str(required_ui))
+          battle_ui = ui_battle.read_text(encoding="utf-8")
+          if "private void LayoutUi()" not in battle_ui or "private void UpdateUi()" not in battle_ui:
+              raise SystemExit("Approved menu/battle/shop layout methods are missing")
+          if "AtbGauge" not in battle or "BossTurnCount" not in battle or "active.AtbGauge = 0f;" not in battle:
+              raise SystemExit("Speed-based ATB combat scheduling is missing or incomplete")
+          if "private void TickAtbGauge()" not in battle or "Time.time < atbResumeTime" not in battle or "living.Min(x => Mathf.Max(0f, 100f - x.AtbGauge) / Mathf.Max(1, x.Speed))" not in battle:
+              raise SystemExit("Deterministic speed-based ATB readiness is missing")
+          if "GrantSummonScroll(" not in battle or '"BASIC", 1' not in battle or '"RARE", 1' not in battle:
+              raise SystemExit("First-clear basic and boss rare summon-scroll rewards are missing")
+          rune_catalog = root / "Assets/_Project/Scripts/Campaign/RuneCatalog.cs"
+          campaign = (root / "Assets/_Project/Scripts/Campaign/CampaignProgress.cs").read_text(encoding="utf-8")
+          if not rune_catalog.is_file() or "public int SaveVersion = 6;" not in campaign:
+              raise SystemExit("Six-slot rune catalog or v5 save migration is missing")
+          if "GetRuneBonuses(spec.InstanceId)" not in battle or "runes.AttackPercent" not in battle:
+              raise SystemExit("Rune stats and set bonuses are not integrated into combat")
+          if "TryGrantRuneFirstClearDrops(currentStage.StageNumber, currentStage.IsBossStage" not in battle or "RuneDropClaimedStages" not in campaign:
+              raise SystemExit("Post-victory rune drop integration is missing")
+          if "BuildRuneOverlay()" not in ui_collection.read_text(encoding="utf-8") or "EquipNextRune" not in ui_collection.read_text(encoding="utf-8") or "runeUpgradeButtons" not in ui_collection.read_text(encoding="utf-8"):
+              raise SystemExit("Interactive six-slot rune loadout or upgrade UI is missing")
+          if "public const int MaxRuneLevel = 15;" not in campaign or "UpgradeRune(string runeId)" not in campaign or "RuneLevels" not in campaign:
+              raise SystemExit("Persistent rune upgrades +0..+15 are missing")
+          if "UltimateCooldown" not in battle or "Mathf.RoundToInt(active.Attack*2.5f)" not in battle or "PlayerAction(\"ultimate\")" not in battle:
+              raise SystemExit("Third active power-strike skill is missing")
+          if "private void UpdateTurnOrderUi()" not in battle_ui or "OrderByDescending(x => x == active)" not in battle_ui or "turnOrderGaugeFills[i].fillAmount" not in battle_ui:
+              raise SystemExit("Live ATB turn-order bars are missing from the battle UI")
           build = (root / "Assets/Editor/GlikaAndroidBuild.cs").read_text(encoding="utf-8")
           for label, source in (("BattlePrototype", battle), ("GuardianVisualFactory", factory)):
               for forbidden in ("Shader.Find(", "new Material(", ".material"):
@@ -112,18 +147,23 @@ jobs:
               raise SystemExit("URP material setup script is missing")
           print(f"PASS: {len(cs_files)} C# files parsed; URP, health bars, preflight and localization checks passed.")
           PY
+      - name: Validate combat mechanics and rune progression
+        run: python GLIKA-SUMMONERS-PATCHES/validate_combat_mechanics.py --project GLIKA-SUMMONERS-UNITY
+
       - name: Validate Unity project
         working-directory: НЕ ТРОГАТЬ
         run: python GLIKA-SUMMONERS-UNITY/ci/validate_unity_project.py
 
       - name: Validate summon catalog and probability configuration
-        run: python GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py
+        run: |
+          python GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py
+          python GLIKA-SUMMONERS-PATCHES/validate_ability_system.py
 
       - name: Validate fighter-to-battle handoff
         run: python "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
 
   compile-unity:
-    if: ${{ github.ref == 'refs/heads/claude/review-fixes' }}
+    if: ${{ github.ref == 'refs/heads/claude/review-fixes' || github.ref == 'refs/heads/work/ui-responsive-increment13' }}
     name: Unity C# compile — no player build
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -164,6 +204,9 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
           python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyAtbCombatSystem.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyRuneSystem.py
+          python GLIKA-SUMMONERS-PATCHES/FixRuneEquipNoOp.py
 
       - name: Cache Unity Library
         uses: actions/cache@v4
@@ -225,7 +268,7 @@ jobs:
   playmode-tests:
     # Unity Personal in the current Unity 6.3 Linux headless image does not grant com.unity.editor.headless.
     # Run PlayMode locally in the interactive Editor; set repository variable UNITY_HEADLESS_CI=true only when a CI-capable entitlement is available.
-    if: ${{ github.ref == 'refs/heads/claude/review-fixes' && vars.UNITY_HEADLESS_CI == 'true' }}
+    if: ${{ (github.ref == 'refs/heads/claude/review-fixes' || github.ref == 'refs/heads/work/ui-responsive-increment13') && vars.UNITY_HEADLESS_CI == 'true' }}
     name: Unity PlayMode — Battle scene smoke test
     runs-on: ubuntu-latest
     timeout-minutes: 75
@@ -265,6 +308,9 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
           python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyAtbCombatSystem.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyRuneSystem.py
+          python GLIKA-SUMMONERS-PATCHES/FixRuneEquipNoOp.py
 
       - name: Verify Unity license secrets
         shell: bash
@@ -322,6 +368,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # CI validation request: Android ARM64 APK.
   build-android:
     # The APK build does not depend on PlayMode: it needs only validation and the Unity compile check.
     if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]') }}
@@ -376,9 +423,21 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
           python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyAtbCombatSystem.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyRuneSystem.py
+          python GLIKA-SUMMONERS-PATCHES/FixRuneEquipNoOp.py
           test -f "$UNITY_PROJECT_PATH/Assets/Editor/GlikaRuntimeShaderSetup.cs"
           test -f "$UNITY_PROJECT_PATH/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
-          echo "Build-only fixes applied. Protected source folder remains unchanged."
+          # Python validation/patch scripts may create bytecode caches in the checkout.
+          # GameCI derives semantic versioning from Git and refuses any untracked files.
+          # Keep the runner checkout pristine before GameCI calculates the APK version.
+          find GLIKA-SUMMONERS-PATCHES -type d -name __pycache__ -prune -exec rm -rf {} +
+          if [[ -n "$(git status --porcelain)" ]]; then
+            echo "::error::Git worktree is dirty after applying build-only fixes:"
+            git status --short
+            exit 1
+          fi
+          echo "Build-only fixes applied. Git worktree is clean; protected source folder remains unchanged."
 
       - name: Record runner resources before Unity
         if: always()

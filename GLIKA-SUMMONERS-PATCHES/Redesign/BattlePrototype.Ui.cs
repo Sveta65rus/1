@@ -19,6 +19,11 @@ namespace Glika.Summoners
         private readonly Image[] itemPricePills = new Image[5];
         private Text stageChapterText, stageNameText, stageRewardText, progressText, shopGoldText;
         private int shownStage = -1, shownGold = -1, shownDone = -1;
+        private readonly List<GameObject> turnOrderParts = new List<GameObject>();
+        private readonly Image[] turnOrderFrames = new Image[7];
+        private readonly RawImage[] turnOrderPictures = new RawImage[7];
+        private readonly Text[] turnOrderCaptions = new Text[7];
+        private Text turnOrderTitle;
 
         private void LayoutUi()
         {
@@ -41,13 +46,26 @@ namespace Glika.Summoners
 
             // ---- battle ----
             var bar = Add(battleParts, GlikaUi.Panel(root, 960, 822, 1630, 104, GlikaUi.Glass, GlikaUi.Green));
+            // Summoners-style turn queue: the actual speed-sorted queue, not a decorative estimate.
+            var orderPanel = Add(battleParts, GlikaUi.Panel(root, 1100, 62, 900, 104, GlikaUi.Glass, GlikaUi.Green));
+            orderPanel.transform.SetAsFirstSibling();
+            turnOrderTitle = Add(battleParts, GlikaUi.Label(root, "ПОРЯДОК ХОДОВ", 1100, 10, 900, 28, 18, GlikaUi.Mint));
+            for (int i = 0; i < turnOrderFrames.Length; i++)
+            {
+                float x = 670 + i * 124;
+                turnOrderFrames[i] = Add(battleParts, GlikaUi.Panel(root, x, 76, 116, 72, GlikaUi.Glass, GlikaUi.Green, 3));
+                turnOrderFrames[i].gameObject.SetActive(false);
+                turnOrderPictures[i] = Add(battleParts, GlikaUi.Picture(root, null, x, 65, 48, 48));
+                turnOrderCaptions[i] = Add(battleParts, GlikaUi.Label(root, "", x + 24, 112, 108, 24, 15, Color.white));
+            }
             var log = Add(battleParts, GlikaUi.Panel(root, 332, 117, 620, 190, GlikaUi.Glass, GlikaUi.Green));
             var turn = Add(battleParts, GlikaUi.Panel(root, 1550, 62, 700, 82, GlikaUi.Glass, GlikaUi.Green));
             turn.transform.SetAsFirstSibling(); log.transform.SetAsFirstSibling(); bar.transform.SetAsFirstSibling();
-            Dress(attackButton, "АТАКА", 370, 822, 390, 80, 34, GlikaUi.Red, GlikaUi.Dark);
-            Dress(skillButton, null, 770, 822, 390, 80, 28, GlikaUi.Gold, GlikaUi.Dark);
-            Dress(defendButton, "ЗАЩИТА", 1170, 822, 390, 80, 34, GlikaUi.Blue, GlikaUi.Dark);
-            Dress(targetButton, null, 1550, 822, 390, 80, 28, GlikaUi.Green, GlikaUi.Dark);
+            Dress(attackButton, "АТАКА", 320, 822, 300, 80, 30, GlikaUi.Red, GlikaUi.Dark);
+            Dress(skillButton, null, 640, 822, 300, 80, 22, GlikaUi.Gold, GlikaUi.Dark);
+            Dress(ultimateButton, null, 960, 822, 300, 80, 22, GlikaUi.Violet, GlikaUi.Dark);
+            Dress(defendButton, "ЗАЩИТА", 1280, 822, 300, 80, 30, GlikaUi.Blue, GlikaUi.Dark);
+            Dress(targetButton, null, 1600, 822, 300, 80, 22, GlikaUi.Green, GlikaUi.Dark);
             Dress(returnAfterBattleButton, null, 760, 822, 440, 84, 32, GlikaUi.Green, GlikaUi.Dark);
             Dress(continueButton, null, 1220, 822, 440, 84, 32, GlikaUi.Green, GlikaUi.Bright);
             Dress(pauseButton, "II", 960, 58, 96, 76, 34, GlikaUi.Green, GlikaUi.Dark);
@@ -140,7 +158,7 @@ namespace Glika.Summoners
             bool shop = !battleStarted && shopOpen;
             Show(menuParts, menu);
             Show(shopParts, shop);
-            Show(battleParts, battleStarted);
+            Show(battleParts, battleStarted && !battleOver);
             Show(guardianButton, false);
             Show(collectionCloseButton, false);
             Show(stageInfoText, false);
@@ -165,14 +183,47 @@ namespace Glika.Summoners
             if (battleStarted)
             {
                 Put(logText.rectTransform, 332, 117, 584, 168, logText, TextAnchor.UpperLeft);
-                Put(turnText.rectTransform, 1550, 62, 680, 66, turnText, TextAnchor.MiddleCenter);
-                turnText.fontSize = 28;
+                Put(turnText.rectTransform, 1740, 62, 360, 66, turnText, TextAnchor.MiddleCenter);
+                turnText.fontSize = 20;
+                UpdateTurnOrderUi();
                 turnText.text = battleOver ? "Бой завершён" :
                     "Раунд " + round + (active == null ? "" : "  •  ходит " + GlikaRussianLocalization.Translate(active.Name));
                 if (battleOver) Put(statusText.rectTransform, 960, 200, 1400, 90, statusText, TextAnchor.MiddleCenter);
                 statusText.fontSize = 52;
             }
             if (shop) shopGoldText.text = "Золото: " + gold;
+        }
+
+        private void UpdateTurnOrderUi()
+        {
+            if (turnOrderFrames[0] == null) return;
+            for (int i = 0; i < turnOrderFrames.Length; i++)
+            {
+                Combatant unit = i < turnQueue.Count ? turnQueue[i] : null;
+                bool visible = unit != null && unit.Alive;
+                turnOrderFrames[i].gameObject.SetActive(visible);
+                turnOrderPictures[i].enabled = false;
+                turnOrderCaptions[i].text = "";
+                if (!visible) continue;
+
+                string resourceName = unit.Name != null && unit.Name.StartsWith("GLK-", StringComparison.Ordinal)
+                    ? SummonService.GetCreatureName(unit.Name) : unit.Name;
+                string displayName = GlikaRussianLocalization.Translate(resourceName ?? unit.Name ?? "");
+                if (displayName.Length > 10) displayName = displayName.Substring(0, 9) + "…";
+
+                Texture2D portrait = Resources.Load<Texture2D>("Creatures/" + resourceName);
+                turnOrderPictures[i].texture = portrait;
+                turnOrderPictures[i].enabled = portrait != null;
+
+                bool isActive = unit == active;
+                Color edge = isActive ? GlikaUi.Gold : unit.IsAlly ? GlikaUi.Green : GlikaUi.Red;
+                Color fill = isActive ? new Color32(72, 54, 12, 250) :
+                    unit.IsAlly ? new Color32(8, 48, 28, 238) : new Color32(58, 18, 22, 238);
+                turnOrderFrames[i].sprite = GlikaUi.Box(fill, edge, isActive ? 5 : 3);
+                turnOrderFrames[i].color = Color.white;
+                turnOrderCaptions[i].text = displayName + "\nSPD " + unit.Speed;
+                turnOrderCaptions[i].color = isActive ? GlikaUi.GoldText : Color.white;
+            }
         }
 
         private static void Put(RectTransform rect, float x, float y, float width, float height, Text text, TextAnchor anchor)
