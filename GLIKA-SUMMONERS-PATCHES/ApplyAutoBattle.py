@@ -91,3 +91,7 @@ patch("BattlePrototype.Ui.cs", [
     ('Dress(pauseButton, "II", 960, 58,', 'Dress(pauseButton, "II", 1840, 160,'),
 ])
 print("Installed auto battle and x2 speed.")
+
+# Last step of the chain, so every CI job (including the APK build) gets the same elements.
+import runpy
+runpy.run_path(str(Path(__file__).with_name("ApplyFourElements.py")), run_name="__main__")
