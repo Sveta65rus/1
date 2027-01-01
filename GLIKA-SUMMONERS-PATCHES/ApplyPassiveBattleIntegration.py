@@ -63,8 +63,7 @@ if advance_start < 0 or advance_end < 0:
     raise SystemExit("Passive integration: AdvanceTurn method boundaries not found")
 advance_method = battle[advance_start:advance_end]
 turn_start_pattern = re.compile(
-    r"(?m)^(?P<indent>[ \\t]*)active[ \\t]*=[ \\t]*turnQueue[ \\t]*\\[[ \\t]*0[ \\t]*\\][ \\t]*;"
-    r"(?P<clear>(?:[ \\t]*ClearTargetSelection\\([ \\t]*\\)[ \\t]*;|[ \\t]*\\r?\\n[ \\t]*ClearTargetSelection\\([ \\t]*\\)[ \\t]*;)?)"
+    r"(?m)^(?P<indent> *)active *= *turnQueue\[[ ]*0[ ]*\];(?: *ClearTargetSelection\(\);| *\r?\n *ClearTargetSelection\(\);)"
 )
 turn_matches = list(turn_start_pattern.finditer(advance_method))
 if len(turn_matches) != 1:
@@ -72,9 +71,9 @@ if len(turn_matches) != 1:
 turn_match = turn_matches[0]
 turn_indent = turn_match.group("indent")
 turn_replacement = (
-    turn_indent + "active = turnQueue[0];ClearTargetSelection();\\n" +
-    turn_indent + "TickPassiveOwner(active);\\n" +
-    turn_indent + "PublishPassiveEvent(PassiveTrigger.TurnStart, active, active, 1f);\\n" +
+    turn_indent + "active=turnQueue[0];ClearTargetSelection();\n" +
+    turn_indent + "TickPassiveOwner(active);\n" +
+    turn_indent + "PublishPassiveEvent(PassiveTrigger.TurnStart, active, active, 1f);\n" +
     turn_indent + "if (!active.Alive) { EndTurn(); return; }"
 )
 advance_method = advance_method[:turn_match.start()] + turn_replacement + advance_method[turn_match.end():]
