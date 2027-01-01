@@ -62,6 +62,8 @@ for marker in (
     "private void BeginSelectedStage()", "private void BeginStageCombat()",
     "private void RestartStage()", "private void BeginRestartedStage()",
     "BeforeFirstBattle", "AfterVictory", "ChapterComplete",
+    "bool storyEligible = false;", "storyEligible = saved;",
+    "if (!defeated && storyEligible && currentStage != null)",
     'turnText.text="BATTLE COMPLETE";', "PlayerPrefs.GetInt", "PlayerPrefs.Save"
 ):
     require(marker in patch, "Story installer missing " + marker)
