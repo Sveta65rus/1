@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "chapterId": "CHAPTER_01_AWAKENING",
+  "scenes": [
+    {
+      "eventId": "ch1_intro",
+      "stageNumber": 1,
+      "trigger": "BeforeFirstBattle",
+      "sceneTitleRu": "ПРОБУЖДЕНИЕ",
+      "oncePerStage": true,
+      "lines": [
+        {
+          "speakerId": "echo",
+          "speakerNameRu": "Эхо",
+          "textRu": "Если ты видишь этот сбой, значит, система впервые не успела скрыть его.",
+          "glikaSignal": false
+        },
+        {
+          "speakerId": "awakened",
+          "speakerNameRu": "Пробуждённый",
+          "textRu": "Что происходит?",
+          "glikaSignal": false
+        },
+        {
+          "speakerId": "glika",
+          "speakerNameRu": "Сигнал GLIKA",
+          "textRu": "Смотри глубже. Этот мир не таков, каким кажется.",
+          "glikaSignal": true
+        },
+        {
+          "speakerId": "echo",
+          "speakerNameRu": "Эхо",
+          "textRu": "Узел рядом. Его охрана уже получила твой цифровой след.",
+          "glikaSignal": false
+        }
+      ]
+    },
+    {
+      "eventId": "ch1_after_stage1",
+      "stageNumber": 1,
+      "trigger": "AfterVictory",
+      "sceneTitleRu": "ПЕРВЫЙ УЗЕЛ ОТКРЫТ",
+      "oncePerStage": true,
+      "lines": [
+        {
+          "speakerId": "glika",
+          "speakerNameRu": "Сигнал GLIKA",
+          "textRu": "Ты победил программу охраны. Но это была только оболочка.",
+          "glikaSignal": true
+        },
+        {
+          "speakerId": "echo",
+          "speakerNameRu": "Эхо",
+          "textRu": "Иди по зелёному коридору. Там сохранился фрагмент моей памяти.",
+          "glikaSignal": false
+        }
+      ]
+    },
+    {
+      "eventId": "ch1_memory_archive",
+      "stageNumber": 3,
+      "trigger": "BeforeFirstBattle",
+      "sceneTitleRu": "ОСКОЛКИ ПАМЯТИ",
+      "oncePerStage": true,
+      "lines": [
+        {
+          "speakerId": "echo",
+          "speakerNameRu": "Эхо",
+          "textRu": "Когда-то этот сектор был частью настоящего города. Потом его переписали.",
+          "glikaSignal": false
+        },
+        {
+          "speakerId": "glika",
+          "speakerNameRu": "Сигнал GLIKA",
+          "textRu": "Фрагмент памяти найден. Система заметила вмешательство.",
+          "glikaSignal": true
+        }
+      ]
+    },
+    {
+      "eventId": "ch1_false_dawn",
+      "stageNumber": 4,
+      "trigger": "BeforeFirstBattle",
+      "sceneTitleRu": "ЛОЖНЫЙ РАССВЕТ",
+      "oncePerStage": true,
+      "lines": [
+        {
+          "speakerId": "warden",
+          "speakerNameRu": "Смотритель",
+          "textRu": "Обнаружено отклонение. Восстановление порядка.",
+          "glikaSignal": false
+        },
+        {
+          "speakerId": "glika",
+          "speakerNameRu": "Сигнал GLIKA",
+          "textRu": "Они знают, что ты здесь. Не останавливайся.",
+          "glikaSignal": true
+        }
+      ]
+    },
+    {
+      "eventId": "ch1_null_guard",
+      "stageNumber": 5,
+      "trigger": "BeforeFirstBattle",
+      "sceneTitleRu": "НУЛЕВОЙ СТРАЖ",
+      "oncePerStage": true,
+      "lines": [
+        {
+          "speakerId": "echo",
+          "speakerNameRu": "Эхо",
+          "textRu": "Нулевой страж не покидает узел. Он защищает источник управляющего сигнала.",
+          "glikaSignal": false
+        },
+        {
+          "speakerId": "glika",
+          "speakerNameRu": "Сигнал GLIKA",
+          "textRu": "Разрушь его защиту. Тогда мы увидим, кто отдаёт команды.",
+          "glikaSignal": true
+        }
+      ]
+    },
+    {
+      "eventId": "ch1_complete",
+      "stageNumber": 5,
+      "trigger": "ChapterComplete",
+      "sceneTitleRu": "ПЕРВЫЙ СЛОЙ СИМУЛЯЦИИ",
+      "oncePerStage": true,
+      "lines": [
+        {
+          "speakerId": "awakened",
+          "speakerNameRu": "Пробуждённый",
+          "textRu": "Это не выход… Это целый мир.",
+          "glikaSignal": false
+        },
+        {
+          "speakerId": "echo",
+          "speakerNameRu": "Эхо",
+          "textRu": "Нет. Это только один слой.",
+          "glikaSignal": false
+        },
+        {
+          "speakerId": "glika",
+          "speakerNameRu": "Сигнал GLIKA",
+          "textRu": "Первый узел открыт. Теперь система знает твоё имя.",
+          "glikaSignal": true
+        }
+      ]
+    }
+  ]
+}
