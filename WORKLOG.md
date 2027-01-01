@@ -189,4 +189,13 @@ GitHub: `claude/review-fixes`
 - Updated `NOTES-FOR-CHATGPT.md` with the current branch, three GitHub areas, three GitLab branches, protected areas, and cross-sync rules.
 - Added the technical audit and opening chapter scenario documents on the GitHub working branch: `GLIKA-SUMMONERS-PATCHES/PROJECT_AUDIT_2027-01-01.md` and `GLIKA-SUMMONERS-PATCHES/STORY_CHAPTER_01_AWAKENING.md`.
 - GitHub Actions run #1276 for the story specification commit: Static project validation **success**; Unity C# compile-only job was still in progress at last poll; Windows player skipped; no APK build requested or produced.
-- Next: wait for run #1276 compile result; then create a pinned baseline branch from the verified working HEAD. Add this control note to all three GitLab workstream branches without touching protected `main`. Resume code work with the battle/ability runtime integration and keep the story chapter spec as the next campaign milestone.
+- Pinned baseline branch has now been created from the latest notes commit; see the following entry. Add this control note to all three GitLab workstream branches without touching protected `main`. Resume code work with the battle/ability runtime integration and keep the story chapter spec as the next campaign milestone.
+
+
+## 2027-01-01 — pinned baseline and GitLab journal sync
+- Created immutable GitHub reference branch `baseline/glika-summoners-2027-01-01` at commit `33b2ed83da2ec1c0fda288bab0fd7c9d85cc9807`. The branch is a snapshot, not a development branch.
+- Updated the GitHub assistant notes with the exact baseline SHA and current CI status.
+- Updated `WORKLOG.md` on all three GitLab workstream branches in private project `glika-group/project-1`: `feature/summoners-battle`, `feature/summoners-progression`, `feature/summoners-ui`.
+- New GitLab pipelines triggered by the journal commits: battle `3270629678`, progression `3270629737`, UI `3270629793`; all were running at last poll.
+- GitHub Actions run #1276: static validation success; Unity C# compile, Android, and PlayMode jobs were cancelled by later pushes. Do not claim run #1276 compile success. Previous confirmed Unity C# compile success remains run #1274 on code commit `d14c4076`.
+- Continue from `work/ui-responsive-increment13`; do not change GitHub or GitLab `main`, do not edit the protected Unity source folder, do not build APK unless explicitly requested.
