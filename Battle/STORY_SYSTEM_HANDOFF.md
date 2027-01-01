@@ -29,3 +29,9 @@ Implementation scope: data-driven Russian story overlay for the first five campa
 - In-Unity interaction, mobile safe-area layout and device rendering remain unverified until separately tested.
 - No APK build is part of this increment.
 - Protected Unity source is read-only; generated files go only into the disposable CI project.
+
+
+## 2027-01-01 — CI result
+- GitHub Actions run #1288: static validation passed and Unity C# compile-only passed.
+- PlayMode and device rendering have not been tested; Android APK was not requested or built.
+- The same patch, catalog and validator passed all three GitLab workstream pipelines: 3270644660, 3270644744 and 3270644815.

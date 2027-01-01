@@ -81,3 +81,14 @@
 - Эталон не заменяет рабочую ветку; все следующие изменения делать в `work/ui-responsive-increment13`.
 - GitLab worklogs обновлены в трёх ветках проекта `glika-group/project-1`.
 - После обновления заметок GitLab запустил pipelines: battle `3270629678`, progression `3270629737`, UI `3270629793`; все были running на момент записи.
+
+
+## 2027-01-01 — Chapter 1 story runtime validated
+- Latest story implementation commit before this journal update: a40e507c365c89a8fe368d7fb8747b8b15748e0a.
+- GitHub Actions run #1288: static project validation SUCCESS; Unity C# compile-only SUCCESS. PlayMode was skipped, Android APK was skipped (no build request), Windows player remains disabled.
+- Story patch applies to the disposable Unity copy; generated presenter and catalog are not written into the protected Unity source folder.
+- GitLab project glika-group/project-1 received the same story patch/data/validator on all three workstream branches:
+  - battle commit 486f5f77d92acc0c3fb417940dcdf9d653c6442d; pipeline 3270644660 SUCCESS.
+  - progression commit cdfa279745a6a4bedc1bf0d9223f8d90261c596a; pipeline 3270644744 SUCCESS.
+  - UI commit b8b44857a4215e5b21484cd4bf452cdbf68879b4; pipeline 3270644815 SUCCESS.
+- Next: verify story overlay visually in Unity/device when an interactive test environment is available; then proceed to passive battle event integration. Do not claim PlayMode/device validation until run.

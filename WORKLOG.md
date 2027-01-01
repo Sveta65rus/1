@@ -199,3 +199,17 @@ GitHub: `claude/review-fixes`
 - New GitLab pipelines triggered by the journal commits: battle `3270629678`, progression `3270629737`, UI `3270629793`; all were running at last poll.
 - GitHub Actions run #1276: static validation success; Unity C# compile, Android, and PlayMode jobs were cancelled by later pushes. Do not claim run #1276 compile success. Previous confirmed Unity C# compile success remains run #1274 on code commit `d14c4076`.
 - Continue from `work/ui-responsive-increment13`; do not change GitHub or GitLab `main`, do not edit the protected Unity source folder, do not build APK unless explicitly requested.
+
+
+## 2027-01-01 — Chapter 1 story implementation validated and synchronized
+- GitHub working branch: work/ui-responsive-increment13. Story implementation commit: a40e507c365c89a8fe368d7fb8747b8b15748e0a.
+- Added GLIKA-SUMMONERS-PATCHES/Data/StoryChapter01.v1.json (six Russian story events), ApplyStorySystem.py, validate_story_system.py, and integrated the installer after the ability-system installer in ApplyCreatureArt.py.
+- Added Battle/STORY_SYSTEM_HANDOFF.md. Updated .github/workflows/glika-summoners-gameci.yml to syntax-check the story patch and validator and run the story data validator.
+- Initial CI run #1287 failed because ApplyRuntimeFixes localizes the BATTLE COMPLETE label before the story patch runs. Fixed the anchor to accept both localized and original forms; this is covered by commit a40e507c.
+- GitHub Actions run #1288: Static project validation SUCCESS; Unity C# compile-only SUCCESS. PlayMode skipped; Android APK skipped because not requested; Windows player intentionally disabled.
+- Synced shared story patch, validator and catalog plus branch-specific documentation into all three GitLab workstreams:
+  - feature/summoners-battle commit 486f5f77; pipeline 3270644660 SUCCESS.
+  - feature/summoners-progression commit cdfa2797; pipeline 3270644744 SUCCESS.
+  - feature/summoners-ui commit b8b44857; pipeline 3270644815 SUCCESS.
+- No changes to GitHub/GitLab main, no edits to protected Unity source, no APK built.
+- Next: visual interaction test of the story overlay, then connect PassiveEventBus to real battle lifecycle events. Keep the current baseline branch immutable.
