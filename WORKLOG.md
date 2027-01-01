@@ -397,3 +397,11 @@ GitHub: `work/ui-responsive-increment13`
 - Replaced five battle arenas with dark neon-green Matrix scenes.
 - Replaced first creature set: IGNIS, SHIP, BRUM, FROST, VOLT, CINDER, CINDER_ALPHA, Ketta, MOSS, BASALT, GLACIER.
 - Remaining catalog creatures, shop icons, five story chapters, three unique skills, passives and GLIKA signature effects are still unfinished.
+
+## 2027-01-02 — GLIKA MATRIX visual pass, remaining creatures and menu
+- Replaced the remaining fantasy creature pictures with original GLIKA MATRIX sprites: 32 files in `Art/*.png`, 1024 RGBA with keyed transparency. This covers the rest of the 30-creature catalog plus SPARK, MOSSHEART_COLOSSUS and MATRIX_SOVEREIGN.
+- Replaced menu `backdrop.jpg` and shop icons IGNIS_SIGIL, VOLT_TALISMAN, TITAN_PLATE, EMERALD_CLOAK. MATRIX_CORE was already Matrix.
+- Original pictures remain in local `Art/OriginalFantasy/` and `MenuArt/OriginalFantasy/`; those archive folders stay untracked.
+- No catalog stats, passives, skills, elements or story text changed. Signature effects Hack/Rewrite/Glitch/Network/Erase are still unimplemented. Chapters 2–5 are still unfinished. No fifth element was added.
+- Patch chain applied to the disposable Unity copy: 43 creature pictures installed. Static validators passed: catalog, ability, story, combat mechanics, fighter-skill handoff, and `validate_unity_project.py` (171 checks). Local Unity 6.3.0f1 batch compile of the disposable copy exited 0 with no `error CS` lines.
+- PlayMode and device checks are still outstanding. APK was not rebuilt. Nothing committed or pushed. Protected Unity source, baseline and `main` remain untouched.
