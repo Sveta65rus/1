@@ -12,6 +12,7 @@ CATALOG = ROOT / "Data/CreatureCatalog.v1.json"
 CONTRACT = ROOT / "Abilities/AbilityContract.cs"
 EXECUTOR = ROOT / "Abilities/AbilityRuntime.cs"
 PASSIVES = ROOT / "Abilities/PassiveEventBus.cs"
+PASSIVE_INTEGRATION = ROOT / "ApplyPassiveBattleIntegration.py"
 INSTALLER = ROOT / "ApplyAbilitySystem.py"
 ART = ROOT / "ApplyCreatureArt.py"
 WORKFLOW = ROOT.parent / ".github/workflows/glika-summoners-gameci.yml"
@@ -29,8 +30,8 @@ except json.JSONDecodeError as exc:
     errors.append("CreatureCatalog.v1.json is invalid: " + str(exc))
     catalog = {}
 
-contract, executor, passives, installer, art, workflow = map(
-    read, (CONTRACT, EXECUTOR, PASSIVES, INSTALLER, ART, WORKFLOW)
+contract, executor, passives, installer, art, workflow, passive_integration = map(
+    read, (CONTRACT, EXECUTOR, PASSIVES, INSTALLER, ART, WORKFLOW, PASSIVE_INTEGRATION)
 )
 
 creatures = catalog.get("creatures", [])
@@ -76,6 +77,20 @@ for item in creatures:
                 f"{cid}: legacy target mismatch for {effect}")
         require(expected_effect in contract, f"{cid}: migration target {expected_effect} absent from contract")
     require("FromLegacySignatureSkill" in contract, "Legacy migration adapter is missing")
+require("TryCreateFromCatalog" in contract and "Enum.TryParse<PassiveTrigger>" in contract,
+        "Passive catalog factory must parse named trigger/effect/target enums")
+require("Passive effect is not implemented by the battle adapter" in contract,
+        "Passive factory must fail closed for unsupported effects")
+for creature in creatures:
+    passive_items = creature.get("passives", [])
+    require(isinstance(passive_items, list), f"{creature.get('id')}: passives must be an array")
+    for passive in passive_items:
+        require(isinstance(passive, dict), f"{creature.get('id')}: passive entry must be an object")
+        if not isinstance(passive, dict):
+            continue
+        for field in ("id", "displayName", "trigger", "effect", "targetRule"):
+            require(isinstance(passive.get(field), str) and passive.get(field),
+                    f"{creature.get('id')}: passive is missing string field {field}")
 
 for marker in (
     "AbilityKind", "AbilityTargetRule", "AbilityEffect", "AbilityResource",
@@ -139,10 +154,36 @@ require("НЕ ТРОГАТЬ" not in installer, "Installer must never write into
 require("migrate_catalog" in installer, "Installer does not generate the migrated catalog")
 require("signatureSkill" in read(ROOT / "Abilities/README.md"), "Compatibility boundary is undocumented")
 
+for marker in (
+    "GLIKA_AbilityCatalog.v2", "JsonUtility.FromJson<PassiveCatalogRoot>",
+    "PassiveDefinition.TryCreateFromCatalog", "passiveEventBus.Register(unit, definition, state)",
+    "PassiveTrigger.BattleStart", "PassiveTrigger.TurnStart", "PassiveTrigger.BeforeAttack",
+    "PassiveTrigger.AfterAttack", "PassiveTrigger.BeforeDamage", "PassiveTrigger.AfterDamage",
+    "PassiveTrigger.AfterHeal", "PassiveTrigger.AllyDeath", "PassiveTrigger.EnemyDeath",
+    "PassiveTrigger.TurnEnd", "TickPassiveOwner(active)", "passiveEventBus.Clear()",
+    "passiveDeathEventsSent", "passiveDispatchInProgress", "DispatchPassiveDeathEvents",
+    "if(target.IsAlly != caster.IsAlly)", "if(target.IsAlly == caster.IsAlly)"
+):
+    require(marker in passive_integration, "Passive battle integration missing " + marker)
+require("ApplyPassiveBattleIntegration.py" in workflow,
+        "Passive battle integration patch is not wired into the CI workflow")
+pycompile_line = next((line for line in workflow.splitlines() if "run: python -m py_compile" in line), "")
+require("ApplyPassiveBattleIntegration.py" in pycompile_line,
+        "Passive battle integration patch is not syntax-checked in CI")
+apply_lines = [i for i, line in enumerate(workflow.splitlines())
+               if "python GLIKA-SUMMONERS-PATCHES/ApplyPassiveBattleIntegration.py" in line]
+require(len(apply_lines) == 4,
+        "Passive battle integration must run in all four Unity patch sequences")
+for index in apply_lines:
+    lines = workflow.splitlines()
+    require(index > 0 and "ApplyAutoBattle.py" in lines[index - 1],
+            "Passive battle integration must run after combat and auto-battle patches")
+
 if errors:
     for error in errors: print("FAIL: " + error)
     print(f"RESULT: FAIL ({len(errors)} error(s))")
     sys.exit(1)
 print(f"PASS: {len(creatures)} legacy signature skills have migration mappings; active executor and passive event contracts are present.")
 print("PASS: generated BattlePrototype routes catalog signature skills through AbilityExecutor and ticks runtime cooldown.")
-print("NOTE: passive event publishing, PlayMode and physical-device coverage remain outstanding.")
+print("PASS: generated battle patch loads catalog passives, registers owners and wires all ten lifecycle triggers.")
+print("NOTE: the current 30-creature catalog has no configured passives; PlayMode and physical-device coverage remain outstanding.")
