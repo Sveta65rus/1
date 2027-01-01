@@ -92,3 +92,13 @@
   - progression commit cdfa279745a6a4bedc1bf0d9223f8d90261c596a; pipeline 3270644744 SUCCESS.
   - UI commit b8b44857a4215e5b21484cd4bf452cdbf68879b4; pipeline 3270644815 SUCCESS.
 - Next: verify story overlay visually in Unity/device when an interactive test environment is available; then proceed to passive battle event integration. Do not claim PlayMode/device validation until run.
+
+
+## 2027-01-01 — responsive Chapter 1 story overlay correction
+- Static inspection found that the first story presenter used a fixed 1180 × 560 card, fixed text boxes and fixed button widths. Under the responsive 1920 × 886 canvas with CanvasScaler Expand, portrait safe-area width can be far smaller than 1180 UI units.
+- Updated GLIKA-SUMMONERS-PATCHES/ApplyStorySystem.py: card width/height now fit the available Safe Area RectTransform (up to 1180 × 560 with margins); text boxes, font sizes and both dialogue buttons are recalculated from the card dimensions; text uses best-fit; layout recalculates after safe-area size/orientation changes.
+- Updated validate_story_system.py to require responsive sizing, text fitting, button re-layout and orientation-size tracking.
+- Commits: patch 7f736dbba6ace7af8884cd62d552c1fdd8e78993; validator 36233f02023448d58b7321ca9e8470385030d792.
+- Static battle-flow trace: before-combat story is shown before combatants/turn queue are built; after-victory story is shown after battle completion, with pause/actions disabled and Continue hidden. The overlay's raycast-blocking dim layer prevents touches passing to underlying controls. This is a source-level trace, not a PlayMode/device test.
+- CI for the responsive correction is pending verification. No PlayMode/device rendering has been claimed. No APK requested or built; protected Unity source and baseline branch remain read-only.
+- Next: verify current GitHub Actions run, synchronize the same patch/validator and branch notes across all three GitLab workstreams, then continue with passive battle-event integration.
