@@ -144,3 +144,9 @@
 - GitLab `validate_ability_system.py` and legacy `validate_gitlab_mirror.py` both pass. The latter was updated to check current semantic equivalents: per-instance star multiplier, invalid-assignment counter and complete-squad rejection.
 - No balance, campaign-save, reward or progression data changed. Protected Unity folder, baseline and `main` untouched.
 - Next: add focused PlayMode tests for owner filtering, cooldown/chance/activation caps, attacker/defender target resolution, all ten triggers and death de-duplication. Only after tests should actual passive entries be authored and balanced.
+
+
+## 2027-01-01 — passive chance boundary
+- Fixed chance=0 edge case in PassiveEventBus: a zero-chance passive can no longer activate when Unity Random.value returns exactly zero; chance=1 remains guaranteed.
+- Static validator now checks the explicit guard. Commits: `8404318f75a839627d7ab72821292153d9695cc3` and `4b3727a4869f919bfe6f715932413b837e741d5b`.
+- CI pending; no PlayMode/device testing and no APK/player build. Current 30-creature catalog remains without authored passives.
