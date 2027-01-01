@@ -16,6 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 CATALOG_PATH = ROOT / "Data" / "CreatureCatalog.v1.json"
 ODDS_PATH = ROOT / "Data" / "SummonProbabilities.v1.json"
+ART_PATH = ROOT / "Art"
 RARITY_CODES = {
     "Common": "CMN",
     "Uncommon": "UNC",
@@ -37,7 +38,7 @@ EXPECTED_CLASSES = {
 EXPECTED_FACTIONS = {
     "Crownward", "Wildborn", "Stoneforged", "Arcanum", "Umbral",
 }
-EXPECTED_ELEMENTS = {"Fire", "Nature", "Earth", "Ice", "Electric"}
+EXPECTED_ELEMENTS = {"Fire", "Water", "Earth", "Air"}
 
 
 class ValidationError(Exception):
@@ -103,6 +104,8 @@ def validate_catalog(data: dict) -> int:
 
         require(isinstance(creature.get("name"), str) and creature["name"].strip(),
                 f"{cid}: missing display name")
+        art_file = ART_PATH / (creature["name"] + ".png")
+        require(art_file.is_file(), f"{cid}: missing owner-provided creature artwork {art_file.name}")
         require(creature.get("faction") in EXPECTED_FACTIONS, f"{cid}: invalid faction")
         require(creature.get("class") in EXPECTED_CLASSES, f"{cid}: invalid class")
         require(creature.get("element") in EXPECTED_ELEMENTS, f"{cid}: invalid element")
@@ -321,6 +324,8 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
         "instance.CreatureId, instance.InstanceId, creatureDefinition",
         "string[] partyIds = allies.Select(x => string.IsNullOrEmpty(x.CreatureId) ? x.Name : x.CreatureId).ToArray();",
         "CampaignProgress.GetCreatureHealthPermille(spec.CreatureId ?? spec.Name)",
+        "CollectionRosterService.GetHealthPermille(spec.InstanceId)",
+        "CollectionRosterService.SaveSquadHealth(",
         "CampaignProgress.GetEquippedEquipment(spec.CreatureId ?? spec.Name)",
         "catalog creature health IDs",
     ):

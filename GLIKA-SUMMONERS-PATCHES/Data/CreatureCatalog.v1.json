@@ -32,10 +32,9 @@
     ],
     "elements": [
       "Fire",
-      "Nature",
+      "Water",
       "Earth",
-      "Ice",
-      "Electric"
+      "Air"
     ],
     "rarities": [
       "Common",
@@ -98,7 +97,7 @@
       "rarity": "Common",
       "faction": "Crownward",
       "class": "Healer",
-      "element": "Nature",
+      "element": "Earth",
       "stats": {
         "hp": 118,
         "attack": 12,
@@ -125,7 +124,7 @@
       "rarity": "Common",
       "faction": "Crownward",
       "class": "Ranger",
-      "element": "Electric",
+      "element": "Air",
       "stats": {
         "hp": 105,
         "attack": 20,
@@ -179,7 +178,7 @@
       "rarity": "Common",
       "faction": "Wildborn",
       "class": "Healer",
-      "element": "Nature",
+      "element": "Earth",
       "stats": {
         "hp": 132,
         "attack": 11,
@@ -206,7 +205,7 @@
       "rarity": "Common",
       "faction": "Wildborn",
       "class": "Assassin",
-      "element": "Ice",
+      "element": "Water",
       "stats": {
         "hp": 98,
         "attack": 23,
@@ -260,7 +259,7 @@
       "rarity": "Common",
       "faction": "Wildborn",
       "class": "Summoner",
-      "element": "Nature",
+      "element": "Earth",
       "stats": {
         "hp": 125,
         "attack": 14,
@@ -314,7 +313,7 @@
       "rarity": "Common",
       "faction": "Stoneforged",
       "class": "Warrior",
-      "element": "Electric",
+      "element": "Air",
       "stats": {
         "hp": 136,
         "attack": 20,
@@ -341,7 +340,7 @@
       "rarity": "Common",
       "faction": "Arcanum",
       "class": "Mage",
-      "element": "Ice",
+      "element": "Water",
       "stats": {
         "hp": 101,
         "attack": 24,
@@ -422,7 +421,7 @@
       "rarity": "Common",
       "faction": "Umbral",
       "class": "Mage",
-      "element": "Electric",
+      "element": "Air",
       "stats": {
         "hp": 108,
         "attack": 22,
@@ -449,7 +448,7 @@
       "rarity": "Common",
       "faction": "Umbral",
       "class": "Defender",
-      "element": "Ice",
+      "element": "Water",
       "stats": {
         "hp": 148,
         "attack": 15,
@@ -503,7 +502,7 @@
       "rarity": "Uncommon",
       "faction": "Wildborn",
       "class": "Ranger",
-      "element": "Nature",
+      "element": "Earth",
       "stats": {
         "hp": 124,
         "attack": 23,
@@ -557,7 +556,7 @@
       "rarity": "Uncommon",
       "faction": "Arcanum",
       "class": "Mage",
-      "element": "Ice",
+      "element": "Water",
       "stats": {
         "hp": 116,
         "attack": 27,
@@ -584,7 +583,7 @@
       "rarity": "Uncommon",
       "faction": "Umbral",
       "class": "Assassin",
-      "element": "Electric",
+      "element": "Air",
       "stats": {
         "hp": 108,
         "attack": 26,
@@ -611,7 +610,7 @@
       "rarity": "Uncommon",
       "faction": "Crownward",
       "class": "Defender",
-      "element": "Nature",
+      "element": "Earth",
       "stats": {
         "hp": 184,
         "attack": 16,
@@ -665,7 +664,7 @@
       "rarity": "Uncommon",
       "faction": "Arcanum",
       "class": "Summoner",
-      "element": "Electric",
+      "element": "Air",
       "stats": {
         "hp": 130,
         "attack": 20,
@@ -692,7 +691,7 @@
       "rarity": "Rare",
       "faction": "Crownward",
       "class": "Healer",
-      "element": "Ice",
+      "element": "Water",
       "stats": {
         "hp": 158,
         "attack": 16,
@@ -719,7 +718,7 @@
       "rarity": "Rare",
       "faction": "Wildborn",
       "class": "Defender",
-      "element": "Nature",
+      "element": "Earth",
       "stats": {
         "hp": 205,
         "attack": 19,
@@ -773,7 +772,7 @@
       "rarity": "Rare",
       "faction": "Arcanum",
       "class": "Mage",
-      "element": "Electric",
+      "element": "Air",
       "stats": {
         "hp": 142,
         "attack": 30,
@@ -800,7 +799,7 @@
       "rarity": "Epic",
       "faction": "Arcanum",
       "class": "Summoner",
-      "element": "Ice",
+      "element": "Water",
       "stats": {
         "hp": 176,
         "attack": 28,
