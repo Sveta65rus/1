@@ -105,11 +105,11 @@ battle = replace_method_once(
 )
 battle = replace_method_once(
     battle, "        private void DealDamage(Combatant source", "        private Color ElementColor",
-    '            WriteLog(source.Name+" "+action+" "+target.Name+" for "+hpDamage+" damage"+(absorbed>0?" ("+absorbed+" shield absorbed).":"." )+affinity);',
-    '            WriteLog(source.Name+" "+action+" "+target.Name+" for "+hpDamage+" damage"+(absorbed>0?" ("+absorbed+" shield absorbed).":"." )+affinity);\n'
-    '            PublishPassiveEvent(PassiveTrigger.AfterDamage, source, target, previousHp - target.Hp);\n'
-    '            DispatchPassiveDeathEvents(source);\n'
-    '            PublishPassiveEvent(PassiveTrigger.AfterAttack, source, target, previousHp - target.Hp);',
+    "            UpdateHealthBar(target);",
+    "            UpdateHealthBar(target);\n"
+    "            PublishPassiveEvent(PassiveTrigger.AfterDamage, source, target, previousHp - target.Hp);\n"
+    "            DispatchPassiveDeathEvents(source);\n"
+    "            PublishPassiveEvent(PassiveTrigger.AfterAttack, source, target, previousHp - target.Hp);",
     "AfterDamage and AfterAttack hooks"
 )
 battle = replace_method_once(
