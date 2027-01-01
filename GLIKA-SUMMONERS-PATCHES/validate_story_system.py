@@ -54,12 +54,20 @@ for event in ((1, "BeforeFirstBattle"), (1, "AfterVictory"),
 patch = PATCH.read_text(encoding="utf-8") if PATCH.is_file() else ""
 for marker in (
     "GlikaStoryPresenter.cs", "GLIKA_StoryChapter01.json",
+    "private RectTransform cardRect, layoutParent, nextButtonRect, skipButtonRect;",
+    "private void ApplyResponsiveLayout()", "layoutParent.rect.size",
+    "Mathf.Min(1180f, available.x - 40f)", "Mathf.Min(560f, available.y - 40f)",
+    "cardRect.sizeDelta = new Vector2(width, height);", "resizeTextForBestFit = true",
+    "if ((currentSize - lastLayoutSize).sqrMagnitude > 1f)",
     "private void BeginSelectedStage()", "private void BeginStageCombat()",
     "private void RestartStage()", "private void BeginRestartedStage()",
     "BeforeFirstBattle", "AfterVictory", "ChapterComplete",
     'turnText.text="BATTLE COMPLETE";', "PlayerPrefs.GetInt", "PlayerPrefs.Save"
 ):
     require(marker in patch, "Story installer missing " + marker)
+require("ApplyResponsiveLayout();" in patch, "Story overlay does not apply its responsive layout")
+require("SetRect(nextButtonRect" in patch and "SetRect(skipButtonRect" in patch,
+        "Story dialogue buttons must be repositioned inside the responsive card")
 
 orchestrator = ROOT / "ApplyCreatureArt.py"
 if orchestrator.is_file():
