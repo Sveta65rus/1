@@ -1,0 +1,14 @@
+{
+  "name": "GLIKA.Summoners.Abilities",
+  "rootNamespace": "Glika.Summoners",
+  "references": [],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
