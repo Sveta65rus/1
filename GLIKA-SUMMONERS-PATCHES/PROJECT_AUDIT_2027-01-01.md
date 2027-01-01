@@ -125,3 +125,12 @@ GitHub Actions run #1274, commit `d14c4076`:
 
 - After worklog synchronization, GitLab pipelines 3271006867 (Battle), 3271006927 (Progression) and 3271006983 (UI) passed. Their traces confirm py_compile, ability/mirror validators and job success.
 - These results remain static mirror validation only. A fresh Unity compile for the latest generated PlayMode test source is not confirmed, and PlayMode is not executed.
+
+
+## 2027-01-01 — art pipeline and ATB localization follow-up
+- Branch HEAD before this follow-up: `a47eb7efc0dfaef9e13d18304f7783008a558c69`.
+- CI #1352 (`fc6d102c816c560af9a925ed7fe9fef3ee54a248`) completed successfully: static validation and Unity C# compile-only passed; APK and PlayMode were skipped.
+- CI #1353 failed in the disposable-copy patch stage, before compilation. Root cause: `ApplyAtbCombatSystem.py` still expected/generated the English `SPD` caption after the UI source had been localized. This is a patch-chain anchor mismatch, not a Unity compile error.
+- Fix in progress: align both ATB UI replacement strings with Russian `СКР.`; keep a validator that prevents English `SPD` from returning.
+- Added/updated the creature artwork crosswalk and checks for the menu/arena/Fx art pipeline. Visual review of all assets, bestiary archive extraction, and in-device layout are still outstanding.
+- APK remains intentionally deferred. No APK job was run; PlayMode was skipped.

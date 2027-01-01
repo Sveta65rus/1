@@ -303,3 +303,12 @@ GitHub: `work/ui-responsive-increment13`
 ## 2027-01-01 — final worklog mirror pipelines
 - After the worklog synchronization, all three latest GitLab pipelines passed: Battle #3271006867 (SHA 468b3ae6d4884732acaa9e915b9c339eca49d986), Progression #3271006927 (SHA 8244ec0c0c097515529a4ff9d7e28d2153c9d40b), UI #3271006983 (SHA abe659477114ae5e9e163784b385d2b0bc190c07).
 - Their job traces confirm Python py_compile, ability validator, mirror validator and job success. These are static mirror checks only; no Unity C# compile or PlayMode execution.
+
+
+## 2027-01-01 — art pipeline and ATB localization follow-up
+- Branch HEAD before this follow-up: `a47eb7efc0dfaef9e13d18304f7783008a558c69`.
+- CI #1352 (`fc6d102c816c560af9a925ed7fe9fef3ee54a248`) completed successfully: static validation and Unity C# compile-only passed; APK and PlayMode were skipped.
+- CI #1353 failed in the disposable-copy patch stage, before compilation. Root cause: `ApplyAtbCombatSystem.py` still expected/generated the English `SPD` caption after the UI source had been localized. This is a patch-chain anchor mismatch, not a Unity compile error.
+- Fix in progress: align both ATB UI replacement strings with Russian `СКР.`; keep a validator that prevents English `SPD` from returning.
+- Added/updated the creature artwork crosswalk and checks for the menu/arena/Fx art pipeline. Visual review of all assets, bestiary archive extraction, and in-device layout are still outstanding.
+- APK remains intentionally deferred. No APK job was run; PlayMode was skipped.

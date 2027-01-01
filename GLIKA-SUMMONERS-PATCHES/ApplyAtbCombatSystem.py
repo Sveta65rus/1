@@ -195,7 +195,7 @@ ui = replace_once(
                     unit.IsAlly ? new Color32(8, 48, 28, 238) : new Color32(58, 18, 22, 238);
                 turnOrderFrames[i].sprite = GlikaUi.Box(fill, edge, isActive ? 5 : 3);
                 turnOrderFrames[i].color = Color.white;
-                turnOrderCaptions[i].text = displayName + "\\nSPD " + unit.Speed;
+                turnOrderCaptions[i].text = displayName + "\\nСКР. " + unit.Speed;
                 turnOrderCaptions[i].color = isActive ? GlikaUi.GoldText : Color.white;
             }""",
     """            var ordered = allies.Concat(enemies).Where(x => x.Alive)
@@ -231,7 +231,7 @@ ui = replace_once(
                     unit.IsAlly ? new Color32(8, 48, 28, 238) : new Color32(58, 18, 22, 238);
                 turnOrderFrames[i].sprite = GlikaUi.Box(fill, edge, isActive ? 5 : 3);
                 turnOrderFrames[i].color = Color.white;
-                turnOrderCaptions[i].text = displayName + "\\nSPD " + unit.Speed + " • ATB " +
+                turnOrderCaptions[i].text = displayName + "\\nСКР. " + unit.Speed + " • ATB " +
                     Mathf.RoundToInt(unit.AtbGauge) + "%";
                 turnOrderCaptions[i].color = isActive ? GlikaUi.GoldText : Color.white;
                 turnOrderGaugeFills[i].fillAmount = Mathf.Clamp01(unit.AtbGauge / 100f);
