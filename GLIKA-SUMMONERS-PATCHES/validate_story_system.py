@@ -71,6 +71,21 @@ require("ApplyResponsiveLayout();" in patch, "Story overlay does not apply its r
 require("SetRect(nextButtonRect" in patch and "SetRect(skipButtonRect" in patch,
         "Story dialogue buttons must be repositioned inside the responsive card")
 
+# The post-victory scene must be gated by the result of the campaign save.
+turn_anchor = patch.find("turn_start_anchor =")
+save_anchor = patch.find("save_anchor =")
+save_assignment = patch.find("storyEligible = saved;", save_anchor if save_anchor >= 0 else 0)
+victory_gate = patch.find('victory_hook = """if (!defeated && storyEligible && currentStage != null)')
+require(turn_anchor >= 0 and save_anchor >= 0 and save_assignment >= 0 and victory_gate >= 0,
+        "Story save-success gate is incomplete")
+if turn_anchor >= 0 and save_anchor >= 0 and save_assignment >= 0 and victory_gate >= 0:
+    require(turn_anchor < save_anchor < save_assignment < victory_gate,
+            "Story save-success gate is not applied in lifecycle order")
+    require("CampaignProgress.RecordVictory(" in patch[save_anchor:save_assignment],
+            "Story eligibility must be derived from CampaignProgress.RecordVictory")
+    require('"bool storyEligible = false;"' in patch,
+            "Story eligibility must default to false before the victory branch")
+
 orchestrator = ROOT / "ApplyCreatureArt.py"
 if orchestrator.is_file():
     require("ApplyStorySystem.py" in orchestrator.read_text(encoding="utf-8"),
