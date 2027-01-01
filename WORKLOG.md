@@ -336,3 +336,10 @@ GitHub: `work/ui-responsive-increment13`
 - The PR coordination request is posted; no Claude reply/review was present in the retrieved timeline at this audit. No overlapping source files were edited and no PR was merged.
 - GitHub Actions #1356 (run ID `53129514809`) on HEAD `15effed4b1a09b86cabe5738a36062d3a87b8120`: static validation SUCCESS; Unity 6.3 C# compile-only SUCCESS on disposable project copy; Windows player, Android APK and PlayMode SKIPPED. No APK/player generated.
 - Added `Battle/PR2_COORDINATION_AUDIT_2027-01-01.md` with exact overlap and safe next step. Next: reconcile ownership/changes with Claude, then implement Hack and Rewrite with focused tests. Protected Unity source, baseline and main remain untouched.
+
+
+## 2027-01-01 — PR #2 deeper compatibility review
+- Inspected the complete changed-file list and relevant patch hunks. PR #2 is broad: ability/passive runtime, a second battle integration generator, summon/save schema and instance-bound equipment, collection UI, art orchestration, workflow and validators.
+- Found a direct API incompatibility: PR changes IPassiveExecutionContext from current CanTrigger + full PassiveEvent TryApply to IsRelevant + target/magnitude TryApply. Its new battle integration also differs from the current branch's event-context, deterministic-RNG, owner-policy and death-drain implementation. A blind merge would risk replacing existing behavior/tests.
+- PR base is claude/review-fixes, not canonical work/ui-responsive-increment13. Chain migration/target limits and SaveVersion/equipment migration also need dedicated regression review.
+- Decision: keep PR #2 open/unmerged; wait for Claude ownership/status response, then port only compatible hunks after tests. No PR code copied; no shared source edited. Next: coordinate PR ownership, then resume Hack/Rewrite on the agreed contract.
