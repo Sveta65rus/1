@@ -446,3 +446,10 @@ GitHub: `work/ui-responsive-increment13`
 - Android update: previous APKs stayed `versionCode` 1. New APK is `com.glika.summoners` `versionCode` 3 / `1.0.3`, same Android Debug SHA-256 `81363dffbb514e50dbbd2a573f9f3857575ac488591ad9f27f5abf10de73c6ef`. One last uninstall should not be needed if the phone already has that debug cert.
 - Validators: catalog, ability, story, combat, fighter-handoff PASS. Disposable `validate_unity_project.py` 192 checks PASS. Unity 6.3.0f1 compile exited 0 with no `error CS`.
 - Local APK: `Builds/Android/GLIKA-SUMMONERS.apk` (49,447,812 bytes), ARM64. PlayMode and phone install still outstanding. Nothing committed or pushed.
+
+## 2027-01-02 — TZ leftover Matrix names, world title, APK 4
+- Re-read `GLIKA SUMMONERS — план игры.docx`. Implemented only TZ names that exist. Did not invent unique skill kits, passives, evolution costs, Rewrite/Network/Erase numbers, Glitch outcomes, chapter II–V dialogues/stages, or 20–30 stage lists.
+- World map header is now «КОД РЕАЛЬНОСТИ» from the plan. Stage 15 title «Владыка Матрицы» replaced with chapter III title «Хранители Ядра», because the plan has no unique boss name. Leftover «Матрица» display text was replaced with plan words: Ядро, Хранители Ядра, Код Реальности. Shop cloak name no longer uses leftover fantasy «Изумрудный плащ».
+- Owner tray/service/close-X request was cancelled as sent to the wrong chat. No tray, service, or Windows close-to-tray code was added.
+- End check against the plan: remaining gaps are only those blocked by missing plan data. Validators: catalog, ability, story, combat, fighter-handoff PASS. Disposable `validate_unity_project.py` 192 checks PASS. Unity 6.3.0f1 compile exited 0 with no `error CS`.
+- Local APK: `Builds/Android/GLIKA-SUMMONERS.apk` (49,462,168 bytes), `com.glika.summoners`, `versionCode` 4 / `1.0.4`, ARM64. APK metadata contains «КОД РЕАЛЬНОСТИ», «Хранители Ядра», «ПЕРВЫЙ ВЗМАХ», «ПРИЗЫВ И ЭХО», and does not contain «Владыка Матрицы» / OriginalFantasy / Overgrown Path. PlayMode and phone install still outstanding. Nothing committed or pushed.

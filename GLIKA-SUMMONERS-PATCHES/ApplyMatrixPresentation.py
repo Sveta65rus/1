@@ -33,7 +33,7 @@ STAGE_TITLES = (
     (12, "Voltage Field", "Хранители Ядра"),
     (13, "Ancient Guardians", "Хранители Ядра"),
     (14, "Last Stand", "Хранители Ядра"),
-    (15, "The Matrix Sovereign", "Владыка Матрицы"),
+    (15, "The Matrix Sovereign", "Хранители Ядра"),
 )
 
 FANTASY_MARKERS = (
@@ -61,6 +61,9 @@ FANTASY_MARKERS = (
     "КОЛОСС МОХОВОГО СЕРДЦА",
     "Сердце Глубоколесья",
     "Heart of Deepwood",
+    "The Matrix Sovereign",
+    "Владыка Матрицы",
+    "ВЛАДЫКА МАТРИЦЫ",
 )
 
 LOCALIZATION_REPLACEMENTS = (
@@ -164,6 +167,16 @@ LOCALIZATION_REPLACEMENTS = (
     ('[" raises STONE AEGIS: +"]=" поднимает «Каменную эгиду»: +"',
      '[" raises STONE AEGIS: +"]=" поднимает «Щит»: +"'),
     ('{"GUARDIAN: ", "ХРАНИТЕЛЬ: "}', '{"GUARDIAN: ", "ЭХО: "}'),
+    ('["THE MATRIX SOVEREIGN"]="ВЛАДЫКА МАТРИЦЫ"', '["THE MATRIX SOVEREIGN"]="ХРАНИТЕЛИ ЯДРА"'),
+    ('["MATRIX SOVEREIGN"]="ВЛАДЫКА МАТРИЦЫ"', '["MATRIX SOVEREIGN"]="ХРАНИТЕЛИ ЯДРА"'),
+    ('["ACHIEVEMENTS  //  MATRIX LEGACY"]="ДОСТИЖЕНИЯ  //  НАСЛЕДИЕ МАТРИЦЫ"',
+     '["ACHIEVEMENTS  //  MATRIX LEGACY"]="ДОСТИЖЕНИЯ  //  КОД РЕАЛЬНОСТИ"'),
+    ('["End of the Matrix"]="Конец Матрицы"', '["End of the Matrix"]="Хранители Ядра"'),
+    ('["Matrix Core"]="Ядро Матрицы"', '["Matrix Core"]="Ядро"'),
+    ('[" unleashes MATRIX PULSE!"]=" высвобождает «Импульс Матрицы»!"',
+     '[" unleashes MATRIX PULSE!"]=" наносит удар!"'),
+    ('["MATRIX PULSE"]="ИМПУЛЬС МАТРИЦЫ"', '["MATRIX PULSE"]="УДАР"'),
+    ('["Emerald Cloak"]="Изумрудный плащ"', '["Emerald Cloak"]="Плащ"'),
 )
 
 
@@ -192,6 +205,15 @@ if 'Stage(1, "Первый сигнал"' not in catalog:
             f'Stage({number}, "{new}"',
             old,
         )
+    CATALOG.write_text(catalog, encoding="utf-8")
+catalog = CATALOG.read_text(encoding="utf-8")
+if 'Stage(15, "Владыка Матрицы"' in catalog:
+    catalog = replace_once(
+        catalog,
+        'Stage(15, "Владыка Матрицы"',
+        'Stage(15, "Хранители Ядра"',
+        "stage 15 Matrix leftover",
+    )
     CATALOG.write_text(catalog, encoding="utf-8")
 
 achievements = ACHIEVEMENTS.read_text(encoding="utf-8")
@@ -232,11 +254,32 @@ if "Guardian Ascension" in achievements:
     )
     ACHIEVEMENTS.write_text(achievements, encoding="utf-8")
 
+achievements = ACHIEVEMENTS.read_text(encoding="utf-8")
+if "End of the Matrix" in achievements:
+    achievements = replace_once(
+        achievements,
+        'new AchievementDefinition("SOVEREIGN", "End of the Matrix", "Complete the final campaign stage.")',
+        'new AchievementDefinition("SOVEREIGN", "Хранители Ядра", "Пройдите главу «Хранители Ядра».")',
+        "sovereign achievement",
+    )
+    ACHIEVEMENTS.write_text(achievements, encoding="utf-8")
+achievements = ACHIEVEMENTS.read_text(encoding="utf-8")
+if "Battle-Hardened" in achievements:
+    achievements = replace_once(
+        achievements,
+        'new AchievementDefinition("VETERAN", "Battle-Hardened", "Win 10 campaign battles.")',
+        'new AchievementDefinition("VETERAN", "Закалённый в боях", "Одержите 10 побед в кампании.")',
+        "veteran achievement",
+    )
+    ACHIEVEMENTS.write_text(achievements, encoding="utf-8")
+
 localization = LOCALIZATION.read_text(encoding="utf-8")
 if ('["OVERGROWN PATH"]="ЗАРОСШАЯ ТРОПА"' in localization
         or '["Rootsong"]="Песнь корней"' in localization
         or "Каменную эгиду" in localization
-        or "КАМЕННАЯ ЭГИДА BRUM" in localization):
+        or "КАМЕННАЯ ЭГИДА BRUM" in localization
+        or "Матриц" in localization
+        or '["Emerald Cloak"]="Изумрудный плащ"' in localization):
     for old, new in LOCALIZATION_REPLACEMENTS:
         if old in localization:
             localization = replace_once(localization, old, new, old)
@@ -244,6 +287,10 @@ if ('["OVERGROWN PATH"]="ЗАРОСШАЯ ТРОПА"' in localization
 localization = LOCALIZATION.read_text(encoding="utf-8")
 if "Каменную эгиду" in localization or "КАМЕННАЯ ЭГИДА" in localization:
     raise SystemExit("ApplyMatrixPresentation: leftover fantasy shield text remains")
+if "Матриц" in localization:
+    raise SystemExit("ApplyMatrixPresentation: leftover Matrix wording remains in localization")
+if "Изумрудный плащ" in localization:
+    raise SystemExit("ApplyMatrixPresentation: leftover fantasy cloak name remains")
 
 collection = COLLECTION.read_text(encoding="utf-8")
 if "ПРИЗЫВ И ЭХО" not in collection:
@@ -257,7 +304,10 @@ if "Фракция:" in SUMMON.read_text(encoding="utf-8"):
     raise SystemExit("ApplyMatrixPresentation: fantasy faction label remains on the summon card")
 battle = BATTLE.read_text(encoding="utf-8")
 if 'ПРИЗЫВ И ГЕРОИ' in battle:
-    BATTLE.write_text(battle.replace('ПРИЗЫВ И ГЕРОИ', 'ПРИЗЫВ И ЭХО'), encoding="utf-8")
+    battle = battle.replace('ПРИЗЫВ И ГЕРОИ', 'ПРИЗЫВ И ЭХО')
+if "ACHIEVEMENTS  //  MATRIX LEGACY" in battle:
+    battle = battle.replace("ACHIEVEMENTS  //  MATRIX LEGACY", "ДОСТИЖЕНИЯ  //  КОД РЕАЛЬНОСТИ")
+BATTLE.write_text(battle, encoding="utf-8")
 
 catalog_text = CATALOG.read_text(encoding="utf-8")
 for marker in FANTASY_MARKERS:

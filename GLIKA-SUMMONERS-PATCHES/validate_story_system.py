@@ -116,7 +116,7 @@ matrix_patch = ROOT / "ApplyMatrixPresentation.py"
 require(matrix_patch.is_file(), "Matrix presentation patch is missing")
 matrix_text = matrix_patch.read_text(encoding="utf-8") if matrix_patch.is_file() else ""
 for marker in ("Первый сигнал", "Зелёный коридор", "Осколки памяти", "Ложный рассвет",
-               "Нулевой страж", "Свободные", "Хранители Ядра", "Владыка Матрицы"):
+               "Нулевой страж", "Свободные", "Хранители Ядра"):
     require(marker in matrix_text, "Matrix presentation missing title " + marker)
 require("ApplyMatrixPresentation.py" in orchestrator.read_text(encoding="utf-8") or
         "ApplyMatrixPresentation.py" in (ROOT / "ApplyPassiveBattleIntegration.py").read_text(encoding="utf-8"),
@@ -130,6 +130,7 @@ if unity_catalog.is_file():
     for marker in ("Overgrown Path", "Deepwood Echo", "Broken Stones", "Ancient Guardians",
                    "Frozen Ruins", "Mossheart Colossus", "Last Stand"):
         require(marker not in catalog_text, "Playable campaign still has fantasy stage title " + marker)
+    require("Владыка Матрицы" not in catalog_text, "Playable campaign still has leftover Matrix stage title")
     for marker in ("Первый сигнал", "Зелёный коридор", "Нулевой страж", "Свободные", "Хранители Ядра"):
         require(marker in catalog_text, "Playable campaign missing Matrix stage title " + marker)
 unity_loc = ROOT.parent / "GLIKA-SUMMONERS-UNITY/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
@@ -139,7 +140,13 @@ if unity_loc.is_file():
     for marker in ("Песнь корней", "Дети леса", "Каменные кузнецы", "Стражи короны", "Древняя кора",
                    "Каменную эгиду", "КАМЕННАЯ ЭГИДА"):
         require(marker not in loc_text, "Playable localization still has fantasy text " + marker)
+    require("Матриц" not in loc_text, "Playable localization still has leftover Matrix wording")
     require("КОДЕКС ЭХА" in loc_text, "Playable localization missing Echo codex title")
+unity_ui = ROOT.parent / "GLIKA-SUMMONERS-UNITY/Assets/_Project/Scripts/Battle/BattlePrototype.Ui.cs"
+if unity_ui.is_file():
+    ui_text = unity_ui.read_text(encoding="utf-8")
+    require("КОД РЕАЛЬНОСТИ" in ui_text, "World map missing TZ world name")
+    require("ПЕРВЫЙ ВЗМАХ" in ui_text and "ПОСЛЕДНИЙ КОД" in ui_text, "World map missing TZ chapter titles")
 if unity_collection.is_file():
     collection_text = unity_collection.read_text(encoding="utf-8")
     require("ПРИЗЫВ И ЭХО" in collection_text, "Collection screen missing Echo title")

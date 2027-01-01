@@ -39,7 +39,7 @@ namespace Glika.Summoners
             Add(menuParts, GlikaUi.Label(root, "GLIKA  ПРИЗЫВАТЕЛИ", 960, 42, 860, 56, 48, Color.white));
             progressText = Add(menuParts, GlikaUi.Label(root, "", 1610, 42, 540, 48, 24, Color.white));
 
-            Add(menuParts, GlikaUi.Label(root, "КАРТА МИРА", 960, 78, 400, 28, 18, Color.white));
+            Add(menuParts, GlikaUi.Label(root, "КОД РЕАЛЬНОСТИ", 960, 78, 400, 28, 18, Color.white));
             string[] chapterNames = { "I  ПЕРВЫЙ ВЗМАХ", "II  СВОБОДНЫЕ", "III  ХРАНИТЕЛИ ЯДРА", "IV  РАЗЛОМ", "V  ПОСЛЕДНИЙ КОД" };
             for (int i = 0; i < 5; i++)
             {
