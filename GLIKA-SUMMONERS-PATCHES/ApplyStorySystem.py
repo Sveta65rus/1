@@ -21,6 +21,12 @@ def replace_method(source: str, start: str, end: str, replacement: str, label: s
         raise SystemExit("ApplyStorySystem: end anchor missing for " + label)
     return source[:begin] + replacement.rstrip() + "\n\n" + source[finish:]
 
+def replace_once(source: str, old: str, new: str, label: str) -> str:
+    count = source.count(old)
+    if count != 1:
+        raise SystemExit("ApplyStorySystem: expected exactly one anchor for " + label + ", found " + str(count))
+    return source.replace(old, new, 1)
+
 if not PROJECT.is_dir() or not BATTLE.is_file():
     raise SystemExit("ApplyStorySystem: disposable Unity BattlePrototype is missing")
 catalog = json.loads(DATA.read_text(encoding="utf-8"))
