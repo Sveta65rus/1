@@ -239,6 +239,8 @@ for marker in (
     "passiveDeathEventsSent.TryMark(dead)", "PassiveRuntimePlayModeTests.cs",
     "GLIKA.Summoners.Abilities", "EventPolicy_CoversAllTenLifecycleTriggers",
     "EventBus_DispatchesOnlyToOwnersParticipatingInTheEvent",
+    "EventBus_KeepsRuntimeStateIndependentForOwnersSharingPassiveId",
+    "EventBus_FailedEffectDoesNotConsumeActivationOrCooldown",
     "EventBus_EnforcesInternalCooldownOnOwnerTurns", "EventBus_UsesDeterministicChanceSource",
     "EventBus_EnforcesPerBattleActivationLimit", "TargetResolver_UsesValidSelectedTargetsAndSafeFallbacks",
     "DeathTracker_EmitsEachCombatantDeathOnlyOncePerBattle"
