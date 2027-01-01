@@ -1,7 +1,7 @@
 # GLIKA: SUMMONERS — WORKLOG
 
 ## Branch
-GitHub: `claude/review-fixes`
+GitHub: `work/ui-responsive-increment13`
 
 ## Safety and workflow
 - Unity 6.3 (6000.3.0f1).
@@ -244,3 +244,13 @@ GitHub: `claude/review-fixes`
 - GitHub implementation commits: factory 1f6f65b7cd5550f54cd0b5ad01f6dc7e46f98c5f; patch 87d85cd8dba2054e9d0be846fc8688798a3c7fcc and fix 47b9645b22de9859b12ac3985f33b9ae48c78c5a; validator f6412acc219c055ea19f1066918b9f71a413fe35; workflow f51419d988f81d7a767fcd7d9700263a1718d12b; docs 9d2227228f65a49bd03511ae353cd200ac286aef and 5e93bb418b375de884bcc7cb1ce907b67d85fb76.
 - CI pending. No PlayMode/device verification and no APK/player build. Protected source, baseline and main untouched.
 - Next: run static validation and Unity C# compile, then synchronize all three GitLab branches.
+
+
+## 2027-01-01 — passive catalog validator correction
+- Reviewed the current passive integration after GitHub Actions run #1318. The runtime patch loads v2 catalog passives, registers owner-scoped state, publishes the ten lifecycle triggers and bounds nested dispatch; the current 30-creature catalog still intentionally contains no authored passive definitions.
+- Found a forward-compatibility defect in `validate_ability_system.py`: migration validation required every `passives` array to be empty, which would reject the first legitimate authored passive even though the migration preserves the array and the runtime supports validated definitions.
+- Replaced the empty-array assertion with source-to-migrated preservation validation; added a synthetic non-empty passive migration probe, global passive-ID uniqueness, trigger/effect/target validation and numeric/range/duration checks.
+- GitHub commit: `5cc24e269b0e3bce2e6c99ff35b411c9136d884f`. Static CI was triggered by this commit; record the actual run result after completion.
+- No passive definitions were added to the 30 creature records; no balance choices were invented. Active signature skills and legacy compatibility remain unchanged.
+- This is validator coverage only. No Unity runtime/PlayMode/device test, no APK/player build. Protected Unity source, baseline branch and both main branches remain untouched.
+- Next: verify static + Unity compile CI for this validator change; then sync the corrected validator and updated audit/worklog to the three GitLab workstreams, preserving branch-specific files.
