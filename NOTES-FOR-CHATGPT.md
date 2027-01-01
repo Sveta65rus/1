@@ -150,3 +150,13 @@
 - Fixed chance=0 edge case in PassiveEventBus: a zero-chance passive can no longer activate when Unity Random.value returns exactly zero; chance=1 remains guaranteed.
 - Static validator now checks the explicit guard. Commits: `8404318f75a839627d7ab72821292153d9695cc3` and `4b3727a4869f919bfe6f715932413b837e741d5b`.
 - CI pending; no PlayMode/device testing and no APK/player build. Current 30-creature catalog remains without authored passives.
+
+
+## 2027-01-01 — passive runtime compile and test-suite checkpoint
+- GitHub Actions run #1326 (run ID `53107794580`, attempt 2) on branch `work/ui-responsive-increment13`, HEAD `1d3611d5c2f9ac3ecc404438144e0ef827195867`: Static project validation SUCCESS; Unity 6.3 C# compile-only SUCCESS on the disposable project copy.
+- The first attempt's Unity compile job was cancelled; the compile job was rerun by itself. The successful attempt completed the Unity Editor compile and uploaded diagnostics. Windows x64 player SKIPPED; PlayMode SKIPPED; Android ARM64 APK SKIPPED. No player/APK was built.
+- Passive PlayMode test source is generated into the disposable Unity copy. Eight NUnit tests cover all ten lifecycle trigger policies, owner filtering and duplicate registration, owner-turn cooldown, deterministic chance including 0/1 boundaries, per-battle activation cap, safe target selection/fallback, death-event de-duplication, and fail-closed catalog validation. These tests are authored and compile with the project, but PlayMode execution is NOT verified (job skipped).
+- GitLab latest mirror pipelines all SUCCESS: Battle `3270754335` (pipeline SHA `be9af4df117a8842bab229d1cd13d141359878e8`), Progression `3270754410` (SHA `2bb760db6220905a1b442f272c2a73c52b81ffa5`), UI `3270754469` (SHA `10e9b87d4bb77fa397740cc0a633a643452ac6d2`). These are mirror validation pipelines, not Unity runtime tests.
+- The current 30-creature catalog still has no authored passives. Do not invent passive data or balance. The event bus has per-owner state; the generated runtime uses the shared owner/target/death policy helpers. Runtime gameplay behavior still needs PlayMode/device validation.
+- Next: strengthen tests for independent owners sharing the same passive ID and for failed effect application (no activation/cooldown consumption); inspect lifecycle ordering around passive-caused deaths and burn damage; keep catalog passives empty until design approval.
+- main, the pinned baseline, and `НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY` remain untouched. No APK/player build.
