@@ -112,3 +112,17 @@
 - Responsive layout and battle-flow checks remain source-level only. No PlayMode/device rendering has been performed; no APK built.
 - Passive audit: `Battle/PASSIVE_RUNTIME_AUDIT_2027-01-01.md`. The event bus contract exists but has no battle publishers; current catalog has no authored passives; validator explicitly requires empty passive arrays; no runtime passive catalog loader/registration exists. Next code increment must address schema validation, runtime loading, one-time registration, lifecycle publication and a bounded effect adapter without changing active skills or campaign saves.
 - Protected Unity source, baseline branch, GitHub/GitLab main remain untouched.
+
+
+## 2027-01-01 — catalog-backed passive battle lifecycle integration
+- Added `PassiveDefinition.TryCreateFromCatalog` to parse named Trigger/Effect/TargetRule values from JSON and fail closed for unsupported combinations.
+- Added `GLIKA-SUMMONERS-PATCHES/ApplyPassiveBattleIntegration.py`. It is scheduled after ApplyAutoBattle in all four Unity patch sequences and applies only to the disposable Unity copy.
+- Runtime loads `Resources/GLIKA_AbilityCatalog.v2.json`, registers configured passives by creature ID, resets event-bus/runtime state for each new or replayed battle, and publishes BattleStart, TurnStart, BeforeAttack, AfterAttack, BeforeDamage, AfterDamage, AfterHeal, AllyDeath, EnemyDeath and TurnEnd.
+- Passive cooldowns tick once at the owner's TurnStart. Passive death events are deduplicated. Nested passive-trigger publication is blocked to avoid unbounded recursion; deaths caused by passive effects are drained after the active dispatch. Single-target support/offensive effects are explicitly bounded and unsupported effect/target pairs are rejected.
+- Generalized the ability effect adapter's team checks so future passives can affect their owner's side on both player and enemy teams.
+- Updated validate_ability_system.py to check catalog structure, passive factory, ten trigger hooks, registration, cooldown, death deduplication and workflow wiring.
+- Updated Abilities/README.md and Battle/ABILITY_DEFINITION_HANDOFF.md with exact integration limits.
+- Current 30-creature catalog still has empty passives arrays; no creature has been assigned a passive, and no new balance data was invented.
+- GitHub implementation commits: AbilityContract factory 1f6f65b7cd5550f54cd0b5ad01f6dc7e46f98c5f; integration patch 87d85cd8dba2054e9d0be846fc8688798a3c7fcc; newline fix 47b9645b22de9859b12ac3985f33b9ae48c78c5a; validator f6412acc219c055ea19f1066918b9f71a413fe35; workflow f51419d988f81d7a767fcd7d9700263a1718d12b; docs 9d2227228f65a49bd03511ae353cd200ac286aef and 5e93bb418b375de884bcc7cb1ce907b67d85fb76.
+- CI for this increment pending. Static validator and Unity C# compile have not yet been claimed. No PlayMode/device tests; no APK/player build. Protected Unity source, baseline and main remain untouched.
+- Next: verify static validation, generated patch application and Unity C# compile; then mirror validated patch/contract/validator/docs into all three GitLab workstreams.
