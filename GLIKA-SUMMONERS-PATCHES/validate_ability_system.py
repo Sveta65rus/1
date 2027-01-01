@@ -173,7 +173,7 @@ for marker in (
     "CanTrigger(PassiveDefinition passive, object owner, PassiveEvent passiveEvent)",
     "context.CanTrigger(item.Definition, item.Owner, passiveEvent)",
     "TryApply(PassiveDefinition passive, object owner, PassiveEvent passiveEvent)",
-    "item.Definition.Chance <= 0f || UnityEngine.Random.value > item.Definition.Chance"
+    "item.Definition.Chance <= 0f || randomValue() > item.Definition.Chance"
 ):
     require(marker in contract + passives, "Passive event system missing " + marker)
 require("BattleAbilityContext" in read(ROOT / "ApplySummoningSystem.py"), "Battle adapter is not generated")
@@ -222,7 +222,12 @@ require("signatureSkill" in read(ROOT / "Abilities/README.md"), "Compatibility b
 for marker in (
     "class PassiveEventPolicy", "IsOwnerRelevant", "class PassiveTargetResolver",
     "EnemySingle", "AllySingle", "AllyLowestHpRatio", "SelfOrAlly",
-    "class PassiveDeathEventTracker", "TryMark", "ReferenceEquals"
+    "class PassiveDeathEventTracker", "TryMark", "ReferenceEquals",
+    "case PassiveTrigger.BattleStart:", "case PassiveTrigger.TurnStart:",
+    "return ReferenceEquals(owner, passiveEvent.Source);",
+    "ReferenceEquals(owner, passiveEvent.Source) ||",
+    "trigger == PassiveTrigger.AllyDeath",
+    "ownerTeam.Value == deadTeam.Value", "ownerTeam.Value != deadTeam.Value"
 ):
     require(marker in policies, "Passive runtime policy missing " + marker)
 require("PassiveRuntimePolicies.cs" in installer and "GLIKA.Summoners.Abilities" in installer,
@@ -244,10 +249,9 @@ for marker in (
     "GLIKA_AbilityCatalog.v2", "JsonUtility.FromJson<PassiveCatalogRoot>",
     "PassiveDefinition.TryCreateFromCatalog", "passiveEventBus.Register(unit, definition, state)",
     "public bool CanTrigger(PassiveDefinition passive, object ownerObject, PassiveEvent passiveEvent)",
-    "ReferenceEquals(actor, passiveEvent.Source)", "ReferenceEquals(actor, passiveEvent.Target)",
+    "public bool CanTrigger(PassiveDefinition passive, object ownerObject, PassiveEvent passiveEvent)",
     "TryApply(PassiveDefinition passive, object ownerObject, PassiveEvent passiveEvent)",
     "eventTarget = passiveEvent.Source as Combatant",
-    "case PassiveTrigger.AllyDeath:", "case PassiveTrigger.EnemyDeath:",
     "PassiveTrigger.BattleStart", "PassiveTrigger.TurnStart", "PassiveTrigger.BeforeAttack",
     "PassiveTrigger.AfterAttack", "PassiveTrigger.BeforeDamage", "PassiveTrigger.AfterDamage",
     "PassiveTrigger.AfterHeal", "PassiveTrigger.AllyDeath", "PassiveTrigger.EnemyDeath",
