@@ -109,8 +109,14 @@ battle = replace_once(
 battle = replace_once(
     battle,
     "            if (bossTurn) CheckBossPhase(active);",
-    "            if (bossTurn) { CheckBossPhase(active); active.BossTurnCount++; }",
-    "count actual boss turns",
+    "            if (bossTurn) CheckBossPhase(active);",
+    "check boss phase before resolving its turn",
+)
+battle = replace_once(
+    battle,
+    "            EndTurn();\\n        }\\n\\n        private Combatant SelectEnemyTarget",
+    "            if (bossTurn) active.BossTurnCount++;\\n            EndTurn();\\n        }\\n\\n        private Combatant SelectEnemyTarget",
+    "count boss turns after resolving the current turn",
 )
 battle = replace_once(
     battle,
