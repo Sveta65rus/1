@@ -83,6 +83,17 @@ require("current.GoldBalance += cost;" in campaign and "current.RuneLevels = bef
 require("runeUpgradeButtons" in collection and "UpgradeRuneInSlot" in collection,
         "six-slot rune UI must expose upgrade actions")
 
+# Re-equipping the rune already occupying a slot must be a successful no-op,
+# even though its inventory count is zero while equipped.
+equip = campaign.split("public static bool EquipRune(", 1)
+require(len(equip) == 2, "EquipRune API is missing")
+equip_body = equip[1].split("public static bool UnequipRune(", 1)[0]
+same_rune = equip_body.find("if (currentSlot != null && currentSlot.RuneId == runeId) return true;")
+inventory_guard = equip_body.find("if (GetInventoryQuantity(runeId) <= 0) return false;")
+require(same_rune >= 0 and inventory_guard > same_rune,
+        "EquipRune must recognize the already-equipped rune before checking inventory quantity")
+
+
 # Validate the intended arithmetic independently of Unity's UI.
 levels = list(range(16))
 multipliers = [1.0 + level * 0.1 for level in levels]
