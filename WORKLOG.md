@@ -343,3 +343,12 @@ GitHub: `work/ui-responsive-increment13`
 - Found a direct API incompatibility: PR changes IPassiveExecutionContext from current CanTrigger + full PassiveEvent TryApply to IsRelevant + target/magnitude TryApply. Its new battle integration also differs from the current branch's event-context, deterministic-RNG, owner-policy and death-drain implementation. A blind merge would risk replacing existing behavior/tests.
 - PR base is claude/review-fixes, not canonical work/ui-responsive-increment13. Chain migration/target limits and SaveVersion/equipment migration also need dedicated regression review.
 - Decision: keep PR #2 open/unmerged; wait for Claude ownership/status response, then port only compatible hunks after tests. No PR code copied; no shared source edited. Next: coordinate PR ownership, then resume Hack/Rewrite on the agreed contract.
+
+
+## 2027-01-01 — ATB and status lifecycle audit
+- Rechecked the canonical working branch head `9ffbf005f1accf922c43c19cd2dfce8d8b3277c0`; it is 88 commits ahead of the already-merged Increment13 PR #3 base. PR #3 was merged before this work; no changes were made to `main`.
+- Traced the disposable patch order for ATB, three active actions and auto-battle against the read-only Unity reference. Confirmed source-level turn flow: speed readiness, actor-only gauge reset, owner-turn cooldown decrement, affected-unit-turn Burn/Stun/Freeze processing, per-boss cadence, and auto-battle action fallback.
+- Added `Battle/ATB_TURN_LIFECYCLE_AUDIT_2027-01-01.md` with the exact source-level trace and an eight-part PlayMode test matrix. This is an audit/handoff, not a claim that runtime behavior has passed.
+- GitHub Actions #1358 (run ID `53131963390`) on this HEAD: static validation SUCCESS; Unity 6.3 C# compile-only SUCCESS on disposable project copy; Windows player, PlayMode and Android APK SKIPPED. No APK/player generated.
+- Identified unclosed runtime-test decisions: exact cooldown boundary, simultaneous Stun+Freeze consumption, pause/resume and ×2 timing, and boss telegraph cadence. No combat source or balance values changed.
+- Next: add isolated PlayMode tests when a supported runner is available; continue non-overlapping work while PR #2 ownership remains unconfirmed. Protected Unity source, baseline and `main` remain untouched.
