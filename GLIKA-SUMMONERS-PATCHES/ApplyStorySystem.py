@@ -306,6 +306,18 @@ battle = BATTLE.read_text(encoding="utf-8")
 battle = replace_method(battle, "        private void BeginSelectedStage()", "        private void RestartStage()", begin_method, "begin stage")
 battle = replace_method(battle, "        private void RestartStage()", "        private void EndTurn()", restart_method, "restart stage")
 
+turn_start_anchor = "            if(battleOver)return;\n            if(!allies.Any(x=>x.Alive)||!enemies.Any(x=>x.Alive))"
+battle = replace_once(battle, turn_start_anchor,
+    "            if(battleOver)return;\n            bool storyEligible = false;\n            if(!allies.Any(x=>x.Alive)||!enemies.Any(x=>x.Alive))",
+    "story eligibility state for successful victory save")
+
+save_anchor = """bool saved = currentStage != null && CampaignProgress.RecordVictory(
+                        currentStage.StageNumber, currentStage.GoldReward, currentStage.ExperienceReward,
+                        partyIds, partyHp, partyMaxHp);"""
+battle = replace_once(battle, save_anchor,
+    save_anchor + "\\n                    storyEligible = saved;",
+    "gate story completion on successful campaign save")
+
 victory_anchors = (
     'turnText.text=GlikaRussianLocalization.Translate("BATTLE COMPLETE");',
     'turnText.text="BATTLE COMPLETE";'
@@ -315,7 +327,7 @@ if len(matches) != 1:
     candidates = [line.strip() for line in battle.splitlines() if "BATTLE COMPLETE" in line or "БОЙ ЗАВЕРШЁН" in line]
     raise SystemExit("ApplyStorySystem: expected one battle-complete anchor; found " + repr(candidates))
 victory_anchor = matches[0]
-victory_hook = """if (!defeated && currentStage != null)
+victory_hook = """if (!defeated && storyEligible && currentStage != null)
                 {
                     string storyTrigger = currentStage.StageNumber == 5 ? "ChapterComplete" : "AfterVictory";
                     if (GlikaStoryPresenter.TryShow(safeAreaRoot, currentStage.StageNumber, storyTrigger,
