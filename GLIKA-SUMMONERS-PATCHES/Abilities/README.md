@@ -73,3 +73,8 @@ Run `python GLIKA-SUMMONERS-PATCHES/validate_ability_system.py`, followed by sta
 validation and the Unity C# compile workflow. A successful compile is not a substitute
 for PlayMode or physical-device testing. Android APK/player builds are separate and are
 not part of this integration increment.
+
+
+## PlayMode coverage prepared — 2027-01-01
+
+The ability installer places the contracts and passive policies in the `GLIKA.Summoners.Abilities` assembly in the disposable Unity copy. The passive integration patch adds `PassiveRuntimePlayModeTests.cs` to the existing PlayMode test assembly, with coverage for all ten owner/trigger mappings, duplicate registration, cooldown, deterministic chance, activation caps, target selection/fallbacks, death de-duplication, and invalid catalog entries. The PlayMode job remains gated by `UNITY_HEADLESS_CI=true`; these tests are authored and compile-checked, not yet reported as executed.

@@ -9,7 +9,7 @@ PATCH = Path(__file__).resolve().parent
 PROJECT = PATCH.parent / "GLIKA-SUMMONERS-UNITY"
 SOURCE = PATCH / "Abilities"
 DEST = PROJECT / "Assets/_Project/Scripts/Abilities"
-FILES = ("AbilityContract.cs", "AbilityRuntime.cs", "PassiveEventBus.cs")
+FILES = ("AbilityContract.cs", "AbilityRuntime.cs", "PassiveEventBus.cs", "PassiveRuntimePolicies.cs")
 
 if not PROJECT.is_dir():
     raise SystemExit("ApplyAbilitySystem: disposable Unity project copy is missing")
@@ -35,5 +35,23 @@ for name, markers in {
     missing = [marker for marker in markers if marker not in content]
     if missing:
         raise SystemExit(name + ": missing contract markers: " + ", ".join(missing))
+
+assembly_definition = {
+    "name": "GLIKA.Summoners.Abilities",
+    "rootNamespace": "Glika.Summoners",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": False,
+    "overrideReferences": False,
+    "precompiledReferences": [],
+    "autoReferenced": True,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": False,
+}
+(DEST / "GLIKA.Summoners.Abilities.asmdef").write_text(
+    json.dumps(assembly_definition, indent=2) + chr(10), encoding="utf-8"
+)
 
 print("Installed ability/passive contracts into disposable Unity copy.")

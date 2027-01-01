@@ -66,8 +66,14 @@ namespace Glika.Summoners
             }
         }
 
+        private readonly Func<float> randomValue;
         private readonly List<Registration> registrations = new List<Registration>();
         private readonly HashSet<RegistrationKey> registrationKeys = new HashSet<RegistrationKey>();
+
+        public PassiveEventBus(Func<float> randomValue = null)
+        {
+            this.randomValue = randomValue ?? (() => UnityEngine.Random.value);
+        }
 
         public void Register(object owner, PassiveDefinition definition, PassiveRuntimeState state)
         {

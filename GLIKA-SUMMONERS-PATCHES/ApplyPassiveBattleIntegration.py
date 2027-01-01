@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Wire catalog passives into the battle lifecycle in the disposable Unity copy."""
 from pathlib import Path
+import json
 import re
 
 ROOT = Path("GLIKA-SUMMONERS-UNITY/Assets/_Project/Scripts")
 BATTLE = ROOT / "Battle/BattlePrototype.cs"
+PROJECT = Path("GLIKA-SUMMONERS-UNITY")
 
 
 def replace_once(source, old, new, label):
@@ -37,8 +39,7 @@ for directive in ("using System;", "using System.Collections.Generic;", "using S
 fields = """        private readonly PassiveEventBus passiveEventBus = new PassiveEventBus();
         private readonly System.Collections.Generic.Dictionary<Combatant, System.Collections.Generic.List<PassiveRuntimeState>> passiveStatesByOwner =
             new System.Collections.Generic.Dictionary<Combatant, System.Collections.Generic.List<PassiveRuntimeState>>();
-        private readonly System.Collections.Generic.HashSet<Combatant> passiveDeathEventsSent =
-            new System.Collections.Generic.HashSet<Combatant>();
+        private readonly PassiveDeathEventTracker passiveDeathEventsSent = new PassiveDeathEventTracker();
         private BattlePassiveExecutionContext passiveExecutionContext;
         private bool passiveDispatchInProgress;
         private bool drainingPassiveDeaths;
@@ -262,28 +263,8 @@ runtime_code = r'''        [System.Serializable]
                 var actor = ownerObject as Combatant;
                 if (passive == null || actor == null || !actor.Alive || passiveEvent == null)
                     return false;
-
-                switch (passiveEvent.Trigger)
-                {
-                    case PassiveTrigger.BattleStart:
-                        return true;
-                    case PassiveTrigger.TurnStart:
-                    case PassiveTrigger.TurnEnd:
-                    case PassiveTrigger.BeforeAttack:
-                    case PassiveTrigger.AfterAttack:
-                        return ReferenceEquals(actor, passiveEvent.Source);
-                    case PassiveTrigger.BeforeDamage:
-                    case PassiveTrigger.AfterDamage:
-                    case PassiveTrigger.AfterHeal:
-                        return ReferenceEquals(actor, passiveEvent.Source) ||
-                               ReferenceEquals(actor, passiveEvent.Target);
-                    case PassiveTrigger.AllyDeath:
-                        return passiveEvent.Target is Combatant allyDead && allyDead.IsAlly == actor.IsAlly;
-                    case PassiveTrigger.EnemyDeath:
-                        return passiveEvent.Target is Combatant enemyDead && enemyDead.IsAlly != actor.IsAlly;
-                    default:
-                        return false;
-                }
+                return PassiveEventPolicy.IsOwnerRelevant(passiveEvent.Trigger, actor, passiveEvent,
+                    candidate => candidate is Combatant unit ? (bool?)unit.IsAlly : null);
             }
 
             public bool TryApply(PassiveDefinition passive, object ownerObject, PassiveEvent passiveEvent)
@@ -379,25 +360,11 @@ runtime_code = r'''        [System.Serializable]
             if (passive == null || caster == null) return null;
             var alliesOnSide = caster.IsAlly ? allies : enemies;
             var enemiesOnSide = caster.IsAlly ? enemies : allies;
-            switch (passive.TargetRule)
-            {
-                case AbilityTargetRule.Self:
-                    return caster;
-                case AbilityTargetRule.EnemySingle:
-                    return selected != null && selected.Alive && selected.IsAlly != caster.IsAlly
-                        ? selected : enemiesOnSide.FirstOrDefault(x => x.Alive);
-                case AbilityTargetRule.AllySingle:
-                    return selected != null && selected.Alive && selected.IsAlly == caster.IsAlly
-                        ? selected : alliesOnSide.FirstOrDefault(x => x.Alive);
-                case AbilityTargetRule.AllyLowestHpRatio:
-                    return alliesOnSide.Where(x => x.Alive && x.Hp < x.MaxHp)
-                        .OrderBy(x => (float)x.Hp / x.MaxHp).FirstOrDefault();
-                case AbilityTargetRule.SelfOrAlly:
-                    return selected != null && selected.Alive && selected.IsAlly == caster.IsAlly
-                        ? selected : caster;
-                default:
-                    return null;
-            }
+            return PassiveTargetResolver.Resolve(passive.TargetRule, caster, selected,
+                alliesOnSide.Cast<object>(), enemiesOnSide.Cast<object>(),
+                candidate => ((Combatant)candidate).Alive,
+                candidate => ((Combatant)candidate).Hp,
+                candidate => ((Combatant)candidate).MaxHp) as Combatant;
         }
 
         private void TickPassiveOwner(Combatant owner)
@@ -439,7 +406,7 @@ runtime_code = r'''        [System.Serializable]
                     Combatant dead = allies.Concat(enemies)
                         .FirstOrDefault(x => x != null && !x.Alive && !passiveDeathEventsSent.Contains(x));
                     if (dead == null) break;
-                    passiveDeathEventsSent.Add(dead);
+                    if (!passiveDeathEventsSent.TryMark(dead)) break;
                     passiveDispatchInProgress = true;
                     try
                     {
@@ -476,6 +443,21 @@ required = (
 missing = [marker for marker in required if marker not in battle]
 if missing:
     raise SystemExit("Passive integration postconditions failed: " + ", ".join(missing))
+
+TEST_SOURCE_TEXT = "using System;\nusing System.Collections.Generic;\nusing NUnit.Framework;\nusing Glika.Summoners;\n\nnamespace Glika.Summoners.Tests\n{\n    public sealed class PassiveRuntimePlayModeTests\n    {\n        private sealed class Actor\n        {\n            public bool IsAlly;\n            public bool Alive = true;\n            public int Hp;\n            public int MaxHp;\n            public Actor(bool ally, int hp = 100, int maxHp = 100)\n            {\n                IsAlly = ally;\n                Hp = hp;\n                MaxHp = maxHp;\n            }\n        }\n\n        private sealed class RecordingContext : IPassiveExecutionContext\n        {\n            public readonly List<object> AppliedOwners = new List<object>();\n            public bool CanTrigger(PassiveDefinition passive, object owner, PassiveEvent passiveEvent)\n            {\n                return PassiveEventPolicy.IsOwnerRelevant(passive.Trigger, owner, passiveEvent, TeamOf);\n            }\n            public bool TryApply(PassiveDefinition passive, object owner, PassiveEvent passiveEvent)\n            {\n                AppliedOwners.Add(owner);\n                return true;\n            }\n            public void Log(string message) { }\n        }\n\n        private static bool? TeamOf(object value)\n        {\n            var actor = value as Actor;\n            return actor == null ? (bool?)null : actor.IsAlly;\n        }\n\n        private static PassiveDefinition CreatePassive(string id = \"test.passive\", string trigger = \"TurnStart\",\n            float chance = 1f, int cooldown = 0, int limit = 0)\n        {\n            PassiveDefinition definition;\n            string error;\n            bool created = PassiveDefinition.TryCreateFromCatalog(id, id, \"Test passive\", trigger,\n                \"Damage\", \"EnemySingle\", 1f, 0, cooldown, chance, limit, out definition, out error);\n            Assert.That(created, Is.True, error);\n            return definition;\n        }\n\n        private static PassiveEvent Event(PassiveTrigger trigger, object source = null, object target = null)\n        {\n            return new PassiveEvent { Trigger = trigger, Source = source, Target = target, Magnitude = 1f };\n        }\n\n        [Test]\n        public void EventPolicy_CoversAllTenLifecycleTriggers()\n        {\n            var ally = new Actor(true);\n            var allyMate = new Actor(true);\n            var enemy = new Actor(false);\n\n            Assert.IsTrue(PassiveEventPolicy.IsOwnerRelevant(PassiveTrigger.BattleStart, ally, Event(PassiveTrigger.BattleStart), TeamOf));\n            Assert.IsTrue(PassiveEventPolicy.IsOwnerRelevant(PassiveTrigger.TurnStart, ally, Event(PassiveTrigger.TurnStart, ally), TeamOf));\n            Assert.IsTrue(PassiveEventPolicy.IsOwnerRelevant(PassiveTrigger.BeforeAttack, ally, Event(PassiveTrigger.BeforeAttack, ally, enemy), TeamOf));\n            Assert.IsTrue(PassiveEventPolicy.IsOwnerRelevant(PassiveTrigger.AfterAttack, ally, Event(PassiveTrigger.AfterAttack, ally, enemy), TeamOf));\n            Assert.IsTrue(PassiveEventPolicy.IsOwnerRelevant(PassiveTrigger.BeforeDamage, enemy, Event(PassiveTrigger.BeforeDamage, ally, enemy), TeamOf));\n            Assert.IsTrue(PassiveEventPolicy.IsOwnerRelevant(PassiveTrigger.AfterDamage, ally, Event(PassiveTrigger.AfterDamage, ally, enemy), TeamOf));\n            Assert.IsTrue(PassiveEventPolicy.IsOwnerRelevant(PassiveTrigger.AfterHeal, allyMate, Event(PassiveTrigger.AfterHeal, ally, allyMate), TeamOf));\n            Assert.IsTrue(PassiveEventPolicy.IsOwnerRelevant(PassiveTrigger.AllyDeath, allyMate, Event(PassiveTrigger.AllyDeath, enemy, ally), TeamOf));\n            Assert.IsTrue(PassiveEventPolicy.IsOwnerRelevant(PassiveTrigger.EnemyDeath, ally, Event(PassiveTrigger.EnemyDeath, allyMate, enemy), TeamOf));\n            Assert.IsTrue(PassiveEventPolicy.IsOwnerRelevant(PassiveTrigger.TurnEnd, ally, Event(PassiveTrigger.TurnEnd, ally), TeamOf));\n\n            Assert.IsFalse(PassiveEventPolicy.IsOwnerRelevant(PassiveTrigger.TurnStart, allyMate, Event(PassiveTrigger.TurnStart, ally), TeamOf));\n            Assert.IsFalse(PassiveEventPolicy.IsOwnerRelevant(PassiveTrigger.AllyDeath, enemy, Event(PassiveTrigger.AllyDeath, ally, allyMate), TeamOf));\n            Assert.IsFalse(PassiveEventPolicy.IsOwnerRelevant(PassiveTrigger.EnemyDeath, allyMate, Event(PassiveTrigger.EnemyDeath, ally, enemy), TeamOf));\n        }\n\n        [Test]\n        public void EventBus_DispatchesOnlyToOwnersParticipatingInTheEvent()\n        {\n            var ally = new Actor(true);\n            var allyMate = new Actor(true);\n            var passive = CreatePassive();\n            var bus = new PassiveEventBus(() => 0.1f);\n            var stateA = new PassiveRuntimeState(passive.Id);\n            var stateB = new PassiveRuntimeState(passive.Id);\n            var context = new RecordingContext();\n\n            bus.Register(ally, passive, stateA);\n            bus.Register(allyMate, passive, stateB);\n            bus.Register(ally, passive, stateA);\n\n            int count = bus.Publish(Event(PassiveTrigger.TurnStart, ally), context);\n\n            Assert.AreEqual(1, count);\n            Assert.AreEqual(1, context.AppliedOwners.Count);\n            Assert.AreSame(ally, context.AppliedOwners[0]);\n        }\n\n        [Test]\n        public void EventBus_EnforcesInternalCooldownOnOwnerTurns()\n        {\n            var owner = new Actor(true);\n            var passive = CreatePassive(cooldown: 2);\n            var bus = new PassiveEventBus(() => 0.1f);\n            var state = new PassiveRuntimeState(passive.Id);\n            var context = new RecordingContext();\n            bus.Register(owner, passive, state);\n\n            Assert.AreEqual(1, bus.Publish(Event(PassiveTrigger.TurnStart, owner), context));\n            Assert.AreEqual(0, bus.Publish(Event(PassiveTrigger.TurnStart, owner), context));\n            state.TickTurn();\n            Assert.AreEqual(0, bus.Publish(Event(PassiveTrigger.TurnStart, owner), context));\n            state.TickTurn();\n            Assert.AreEqual(1, bus.Publish(Event(PassiveTrigger.TurnStart, owner), context));\n        }\n\n        [Test]\n        public void EventBus_UsesDeterministicChanceSource()\n        {\n            var owner = new Actor(true);\n            var passive = CreatePassive(chance: 0.25f);\n            var context = new RecordingContext();\n            var rejected = new PassiveEventBus(() => 0.9f);\n            rejected.Register(owner, passive, new PassiveRuntimeState(passive.Id));\n            Assert.AreEqual(0, rejected.Publish(Event(PassiveTrigger.TurnStart, owner), context));\n\n            var accepted = new PassiveEventBus(() => 0.1f);\n            accepted.Register(owner, passive, new PassiveRuntimeState(passive.Id));\n            Assert.AreEqual(1, accepted.Publish(Event(PassiveTrigger.TurnStart, owner), context));\n\n            var zeroChance = new PassiveEventBus(() => 0f);\n            var never = CreatePassive(chance: 0f);\n            zeroChance.Register(owner, never, new PassiveRuntimeState(never.Id));\n            Assert.AreEqual(0, zeroChance.Publish(Event(PassiveTrigger.TurnStart, owner), context));\n        }\n\n        [Test]\n        public void EventBus_EnforcesPerBattleActivationLimit()\n        {\n            var owner = new Actor(true);\n            var passive = CreatePassive(limit: 1);\n            var bus = new PassiveEventBus(() => 0.1f);\n            var context = new RecordingContext();\n            bus.Register(owner, passive, new PassiveRuntimeState(passive.Id));\n\n            Assert.AreEqual(1, bus.Publish(Event(PassiveTrigger.TurnStart, owner), context));\n            Assert.AreEqual(0, bus.Publish(Event(PassiveTrigger.TurnStart, owner), context));\n        }\n\n        [Test]\n        public void TargetResolver_UsesValidSelectedTargetsAndSafeFallbacks()\n        {\n            var caster = new Actor(true, 90, 100);\n            var ally = new Actor(true, 40, 100);\n            var lowest = new Actor(true, 10, 100);\n            var enemy = new Actor(false, 50, 100);\n            var deadEnemy = new Actor(false, 0, 100) { Alive = false };\n\n            Func<object, bool> alive = value => ((Actor)value).Alive;\n            Func<object, int> hp = value => ((Actor)value).Hp;\n            Func<object, int> maxHp = value => ((Actor)value).MaxHp;\n            object resolved;\n\n            resolved = PassiveTargetResolver.Resolve(AbilityTargetRule.EnemySingle, caster, enemy,\n                new object[] { caster, ally, lowest }, new object[] { enemy, deadEnemy }, alive, hp, maxHp);\n            Assert.AreSame(enemy, resolved);\n            resolved = PassiveTargetResolver.Resolve(AbilityTargetRule.EnemySingle, caster, deadEnemy,\n                new object[] { caster, ally, lowest }, new object[] { deadEnemy, enemy }, alive, hp, maxHp);\n            Assert.AreSame(enemy, resolved);\n            resolved = PassiveTargetResolver.Resolve(AbilityTargetRule.AllySingle, caster, ally,\n                new object[] { caster, ally, lowest }, new object[] { enemy }, alive, hp, maxHp);\n            Assert.AreSame(ally, resolved);\n            resolved = PassiveTargetResolver.Resolve(AbilityTargetRule.AllyLowestHpRatio, caster, null,\n                new object[] { caster, ally, lowest }, new object[] { enemy }, alive, hp, maxHp);\n            Assert.AreSame(lowest, resolved);\n            resolved = PassiveTargetResolver.Resolve(AbilityTargetRule.Self, caster, enemy,\n                new object[] { caster, ally }, new object[] { enemy }, alive, hp, maxHp);\n            Assert.AreSame(caster, resolved);\n            resolved = PassiveTargetResolver.Resolve(AbilityTargetRule.SelfOrAlly, caster, enemy,\n                new object[] { caster, ally }, new object[] { enemy }, alive, hp, maxHp);\n            Assert.AreSame(caster, resolved);\n            resolved = PassiveTargetResolver.Resolve(AbilityTargetRule.SelfOrAlly, caster, ally,\n                new object[] { caster, ally }, new object[] { enemy }, alive, hp, maxHp);\n            Assert.AreSame(ally, resolved);\n        }\n\n        [Test]\n        public void DeathTracker_EmitsEachCombatantDeathOnlyOncePerBattle()\n        {\n            var dead = new Actor(false, 0, 100) { Alive = false };\n            var tracker = new PassiveDeathEventTracker();\n\n            Assert.IsTrue(tracker.TryMark(dead));\n            Assert.IsFalse(tracker.TryMark(dead));\n            Assert.IsTrue(tracker.Contains(dead));\n            tracker.Clear();\n            Assert.IsFalse(tracker.Contains(dead));\n            Assert.IsTrue(tracker.TryMark(dead));\n        }\n\n        [Test]\n        public void CatalogFactory_RejectsUnsupportedEffectAndInvalidChance()\n        {\n            PassiveDefinition definition;\n            string error;\n            Assert.IsFalse(PassiveDefinition.TryCreateFromCatalog(\"bad.effect\", \"Bad\", \"Test\",\n                \"TurnStart\", \"DebuffAttack\", \"EnemySingle\", 1f, 1, 0, 1f, 0, out definition, out error));\n            Assert.IsFalse(PassiveDefinition.TryCreateFromCatalog(\"bad.chance\", \"Bad\", \"Test\",\n                \"TurnStart\", \"Damage\", \"EnemySingle\", 1f, 0, 0, 1.1f, 0, out definition, out error));\n        }\n    }\n}\n"
+
+
+TEST_DIRECTORY = PROJECT / "Assets/Tests/PlayMode"
+TEST_ASSEMBLY = TEST_DIRECTORY / "GLIKA.Summoners.PlayModeTests.asmdef"
+if not TEST_ASSEMBLY.is_file():
+    raise SystemExit("Passive integration: PlayMode test assembly definition is missing")
+test_assembly = json.loads(TEST_ASSEMBLY.read_text(encoding="utf-8"))
+test_references = list(test_assembly.get("references", []))
+if "GLIKA.Summoners.Abilities" not in test_references:
+    test_references.append("GLIKA.Summoners.Abilities")
+test_assembly["references"] = test_references
+TEST_ASSEMBLY.write_text(json.dumps(test_assembly, indent=2) + chr(10), encoding="utf-8")
+(TEST_DIRECTORY / "PassiveRuntimePlayModeTests.cs").write_text(TEST_SOURCE_TEXT, encoding="utf-8")
 
 BATTLE.write_text(battle, encoding="utf-8")
 print("Installed catalog-backed passive loading, registration, cooldown state and ten battle lifecycle triggers.")

@@ -12,6 +12,7 @@ CATALOG = ROOT / "Data/CreatureCatalog.v1.json"
 CONTRACT = ROOT / "Abilities/AbilityContract.cs"
 EXECUTOR = ROOT / "Abilities/AbilityRuntime.cs"
 PASSIVES = ROOT / "Abilities/PassiveEventBus.cs"
+POLICIES = ROOT / "Abilities/PassiveRuntimePolicies.cs"
 PASSIVE_INTEGRATION = ROOT / "ApplyPassiveBattleIntegration.py"
 INSTALLER = ROOT / "ApplyAbilitySystem.py"
 ART = ROOT / "ApplyCreatureArt.py"
@@ -30,8 +31,8 @@ except json.JSONDecodeError as exc:
     errors.append("CreatureCatalog.v1.json is invalid: " + str(exc))
     catalog = {}
 
-contract, executor, passives, installer, art, workflow, passive_integration = map(
-    read, (CONTRACT, EXECUTOR, PASSIVES, INSTALLER, ART, WORKFLOW, PASSIVE_INTEGRATION)
+contract, executor, passives, policies, installer, art, workflow, passive_integration = map(
+    read, (CONTRACT, EXECUTOR, PASSIVES, POLICIES, INSTALLER, ART, WORKFLOW, PASSIVE_INTEGRATION)
 )
 
 creatures = catalog.get("creatures", [])
@@ -217,6 +218,27 @@ require("migrate_ability_catalog.py" in workflow, "Catalog migrator is not synta
 require("НЕ ТРОГАТЬ" not in installer, "Installer must never write into protected Unity source")
 require("migrate_catalog" in installer, "Installer does not generate the migrated catalog")
 require("signatureSkill" in read(ROOT / "Abilities/README.md"), "Compatibility boundary is undocumented")
+
+for marker in (
+    "class PassiveEventPolicy", "IsOwnerRelevant", "class PassiveTargetResolver",
+    "EnemySingle", "AllySingle", "AllyLowestHpRatio", "SelfOrAlly",
+    "class PassiveDeathEventTracker", "TryMark", "ReferenceEquals"
+):
+    require(marker in policies, "Passive runtime policy missing " + marker)
+require("PassiveRuntimePolicies.cs" in installer and "GLIKA.Summoners.Abilities" in installer,
+        "Ability installer must copy policy helpers and create the runtime assembly")
+require("new PassiveEventBus(Func<float> randomValue = null)" in passives and "randomValue()" in passives,
+        "Passive event bus must expose an injectable deterministic chance source")
+for marker in (
+    "PassiveEventPolicy.IsOwnerRelevant", "PassiveTargetResolver.Resolve",
+    "passiveDeathEventsSent.TryMark(dead)", "PassiveRuntimePlayModeTests.cs",
+    "GLIKA.Summoners.Abilities", "EventPolicy_CoversAllTenLifecycleTriggers",
+    "EventBus_DispatchesOnlyToOwnersParticipatingInTheEvent",
+    "EventBus_EnforcesInternalCooldownOnOwnerTurns", "EventBus_UsesDeterministicChanceSource",
+    "EventBus_EnforcesPerBattleActivationLimit", "TargetResolver_UsesValidSelectedTargetsAndSafeFallbacks",
+    "DeathTracker_EmitsEachCombatantDeathOnlyOncePerBattle"
+):
+    require(marker in passive_integration, "Passive PlayMode test integration missing " + marker)
 
 for marker in (
     "GLIKA_AbilityCatalog.v2", "JsonUtility.FromJson<PassiveCatalogRoot>",

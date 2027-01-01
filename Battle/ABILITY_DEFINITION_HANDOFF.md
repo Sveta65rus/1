@@ -36,3 +36,11 @@ Scope: repository patch implementation and CI compile verification. No protected
 - All ten passive lifecycle events are wired and filtered by participating owner. Damage/heal target resolution receives the complete event context; passive-generated event recursion is blocked and deaths are processed once.
 - This confirms patch application, source validation and compilation only. Runtime behaviour in PlayMode or on a physical device is not yet verified.
 - Current catalog remains 30 creatures with empty passive arrays; no actual passive has been enabled or balanced.
+
+
+## Passive PlayMode test suite prepared — 2027-01-01
+
+- Extracted owner/trigger eligibility, target selection and once-per-battle death tracking into pure policy helpers used by the battle adapter.
+- Added deterministic random-source injection to PassiveEventBus so chance checks can be tested without flaky probabilistic assertions.
+- Added PlayMode tests for the ten triggers, event-owner filtering, duplicate registrations, cooldowns, chance, activation caps, target fallback rules, death de-duplication and fail-closed catalog entries.
+- Tests are generated in the disposable Unity copy and compiled by the Unity C# compile workflow. The PlayMode job remains gated by `UNITY_HEADLESS_CI=true`; no PlayMode execution is claimed.
