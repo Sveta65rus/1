@@ -353,11 +353,63 @@ def validate_battle_roster_and_skills(catalog: dict, runtime_source: str) -> Non
     require("targetMarkers.TryGetValue(selectedTarget,out var marker))marker.SetActive(true);" in runtime_source,
             "Selecting an ally must activate its target ring")
 
+
+def validate_graphics_pipeline() -> None:
+    """Check that the owner-provided creature, menu and combat-FX art is wired into the patch chain."""
+    menu_assets = (
+        "backdrop.jpg", "arena_emerald.jpg", "arena_deepwood.jpg",
+        "arena_frozen.jpg", "arena_fire.jpg", "arena_void.jpg",
+        "EMERALD_CLOAK.jpg", "IGNIS_SIGIL.jpg", "MATRIX_CORE.jpg",
+        "TITAN_PLATE.jpg", "VOLT_TALISMAN.jpg",
+    )
+    fx_assets = (
+        "bolt.png", "burst.png", "flame.png", "glow.png", "leaf.png",
+        "ring.png", "shard.png", "shield.png", "slash.png", "spark.png",
+    )
+    for asset in menu_assets:
+        require((ROOT / "MenuArt" / asset).is_file(), f"Missing menu/arena artwork: {asset}")
+    for asset in fx_assets:
+        require((ROOT / "FxArt" / asset).is_file(), f"Missing combat FX artwork: {asset}")
+    require(len(list((ROOT / "MenuArt").glob("*.jpg"))) == 11,
+            "MenuArt must contain the 11 authored menu, arena and shop images")
+    require(len(list((ROOT / "FxArt").glob("*.png"))) == 10,
+            "FxArt must contain the 10 authored combat effect textures")
+
+    creature_patch = (ROOT / "ApplyCreatureArt.py").read_text(encoding="utf-8")
+    menu_patch = (ROOT / "ApplyMenuArt.py").read_text(encoding="utf-8")
+    ui_patch = (ROOT / "ApplyUiRedesign.py").read_text(encoding="utf-8")
+    for required in (
+        'ART.glob("*.png")', 'Resources/Creatures',
+        "Sprite.Create(", "renderer.flipX = enemy",
+        "GuardianBillboard", "GuardianProceduralAnimator",
+    ):
+        require(required in creature_patch, f"Creature artwork integration is missing {required!r}")
+    for required in ('ART.glob("*.jpg")', "expected 11 pictures", 'Resources/Menu'):
+        require(required in menu_patch, f"Menu artwork integration is missing {required!r}")
+    for required in (
+        'GlikaUi.cs', 'BattlePrototype.Ui.cs', 'GlikaFx.cs',
+        'BattlePrototype.Fx.cs', 'FxArt', 'Resources/Fx',
+    ):
+        require(required in ui_patch, f"GLIKA UI/FX integration is missing {required!r}")
+
+    shared_ui = (ROOT / "Redesign" / "GlikaUi.cs").read_text(encoding="utf-8")
+    battle_ui = (ROOT / "Redesign" / "BattlePrototype.Ui.cs").read_text(encoding="utf-8")
+    fx_source = (ROOT / "Redesign" / "GlikaFx.cs").read_text(encoding="utf-8")
+    for required in ("Green", "Mint", "Dark", "Bright", "Glass", "Box(", "Style("):
+        require(required in shared_ui, f"GLIKA Matrix UI palette/component is missing {required!r}")
+    for required in ("LayoutUi()", "UpdateUi()", "UpdateTurnOrderUi()",
+                     "GlikaRussianLocalization.Translate("):
+        require(required in battle_ui, f"Battle UI integration is missing {required!r}")
+    require('Resources.Load<Texture2D>("Fx/" + art)' in fx_source and "Sprite.Create(" in fx_source,
+            "Combat effects are not loading the authored FX textures")
+
+
 def main() -> int:
     try:
         catalog = load_json(CATALOG_PATH)
         odds = load_json(ODDS_PATH)
         creature_count = validate_catalog(catalog)
+        validate_graphics_pipeline()
         scroll_count = validate_odds(odds)
         basic = next((item for item in odds["scrolls"] if item.get("id") == "BASIC"), None)
         require(basic is not None, "Basic scroll config (BASIC) is missing")

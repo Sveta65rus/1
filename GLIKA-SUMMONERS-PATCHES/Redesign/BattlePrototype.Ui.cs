@@ -221,7 +221,7 @@ namespace Glika.Summoners
                     unit.IsAlly ? new Color32(8, 48, 28, 238) : new Color32(58, 18, 22, 238);
                 turnOrderFrames[i].sprite = GlikaUi.Box(fill, edge, isActive ? 5 : 3);
                 turnOrderFrames[i].color = Color.white;
-                turnOrderCaptions[i].text = displayName + "\nSPD " + unit.Speed;
+                turnOrderCaptions[i].text = displayName + "\nСКР. " + unit.Speed;
                 turnOrderCaptions[i].color = isActive ? GlikaUi.GoldText : Color.white;
             }
         }

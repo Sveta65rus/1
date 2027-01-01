@@ -126,4 +126,7 @@ require(multipliers[0] == 1.0 and abs(multipliers[-1] - 2.5) < 1e-9,
 require(costs == sorted(costs) and costs[0] == 100 and costs[-1] == 1500,
         "rune upgrade costs must rise from 100 to 1500 gold")
 
+require('displayName + "\\nСКР. " + unit.Speed' in ui and "SPD " not in ui,
+        "Turn-order speed caption must be localized in Russian")
+
 print("PASS: ATB readiness/freeze/reset, boss cadence, Power Strike cooldown and rune +0..+15 progression.")
