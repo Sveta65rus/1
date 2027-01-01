@@ -114,7 +114,7 @@ battle = replace_once(
 )
 battle = replace_once(
     battle,
-    "            EndTurn();\\n        }\\n\\n        private Combatant SelectEnemyTarget",
+    "            EndTurn();\n        }\n\n        private Combatant SelectEnemyTarget",
     "            if (bossTurn) active.BossTurnCount++;\\n            EndTurn();\\n        }\\n\\n        private Combatant SelectEnemyTarget",
     "count boss turns after resolving the current turn",
 )
