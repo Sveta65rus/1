@@ -126,3 +126,11 @@
 - GitHub implementation commits: AbilityContract factory 1f6f65b7cd5550f54cd0b5ad01f6dc7e46f98c5f; integration patch 87d85cd8dba2054e9d0be846fc8688798a3c7fcc; newline fix 47b9645b22de9859b12ac3985f33b9ae48c78c5a; validator f6412acc219c055ea19f1066918b9f71a413fe35; workflow f51419d988f81d7a767fcd7d9700263a1718d12b; docs 9d2227228f65a49bd03511ae353cd200ac286aef and 5e93bb418b375de884bcc7cb1ce907b67d85fb76.
 - CI for this increment pending. Static validator and Unity C# compile have not yet been claimed. No PlayMode/device tests; no APK/player build. Protected Unity source, baseline and main remain untouched.
 - Next: verify static validation, generated patch application and Unity C# compile; then mirror validated patch/contract/validator/docs into all three GitLab workstreams.
+
+
+## 2027-01-01 — passive catalog validator follow-up
+- Passive runtime integration is now present in `ApplyPassiveBattleIntegration.py`: it loads `GLIKA_AbilityCatalog.v2`, registers passives per combatant, tracks cooldown/activation state per battle, and publishes ten battle lifecycle triggers. The runtime adapter currently supports only explicit single-target damage/status and ally-support effect combinations; unsupported pairs fail closed.
+- The existing 30-creature catalog still has no authored passives. Do not assign abilities/passives or invent balance without a separate design pass.
+- Corrected `validate_ability_system.py` so it no longer requires all passive arrays to be empty. It now verifies migration preservation (including a synthetic non-empty passive probe), unique passive IDs, trigger/effect/target combinations and numeric constraints.
+- Validator fix commit: `5cc24e269b0e3bce2e6c99ff35b411c9136d884f`. CI status must be checked before treating this increment as validated.
+- Keep existing active signature skill migration and `signatureSkill` compatibility unchanged. No PlayMode/device validation and no APK build.
