@@ -226,3 +226,26 @@ restart_method = """        private void RestartStage()
             StartRound();
             RefreshHud();
         }"""
+
+battle = BATTLE.read_text(encoding="utf-8")
+battle = replace_method(battle, "        private void BeginSelectedStage()", "        private void RestartStage()", begin_method, "begin stage")
+battle = replace_method(battle, "        private void RestartStage()", "        private void EndTurn()", restart_method, "restart stage")
+
+victory_anchor = 'turnText.text="BATTLE COMPLETE";'
+if battle.count(victory_anchor) != 1:
+    raise SystemExit("ApplyStorySystem: expected exactly one battle-complete anchor")
+victory_hook = """if (!defeated && currentStage != null)
+                {
+                    string storyTrigger = currentStage.StageNumber == 5 ? "ChapterComplete" : "AfterVictory";
+                    if (GlikaStoryPresenter.TryShow(safeAreaRoot, currentStage.StageNumber, storyTrigger,
+                        () => { if (continueButton != null) continueButton.gameObject.SetActive(true); }))
+                    {
+                        if (continueButton != null) continueButton.gameObject.SetActive(false);
+                    }
+                }
+                """
+battle = battle.replace(victory_anchor, victory_hook + victory_anchor, 1)
+if "GlikaStoryPresenter.TryShow" not in battle or "ChapterComplete" not in battle:
+    raise SystemExit("ApplyStorySystem: story triggers were not installed")
+BATTLE.write_text(battle, encoding="utf-8")
+print("Installed six-scene Chapter 1 story presenter and campaign hooks.")
