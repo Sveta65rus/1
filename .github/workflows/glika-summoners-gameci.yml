@@ -92,6 +92,10 @@ jobs:
               raise SystemExit("Speed-based ATB combat scheduling is missing or incomplete")
           if "private void TickAtbGauge()" not in battle or "Time.time < atbResumeTime" not in battle or "living.Min(x => Mathf.Max(0f, 100f - x.AtbGauge) / Mathf.Max(1, x.Speed))" not in battle:
               raise SystemExit("Deterministic speed-based ATB readiness is missing")
+          if "private void TickAutoBattle()" not in battle or "GLIKA_auto_battle" not in battle or "GLIKA_battle_speed_x2" not in battle or "TickAutoBattle();" not in battle:
+              raise SystemExit("Persistent auto-battle and x2 speed controls are missing")
+          if 'Dress(pauseButton, "II", 1840, 160,' not in battle_ui:
+              raise SystemExit("Pause button is not positioned in the upper-right turn-caption area")
           if "GrantSummonScroll(" not in battle or '"BASIC", 1' not in battle or '"RARE", 1' not in battle:
               raise SystemExit("First-clear basic and boss rare summon-scroll rewards are missing")
           rune_catalog = root / "Assets/_Project/Scripts/Campaign/RuneCatalog.cs"
@@ -208,6 +212,7 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplyAtbCombatSystem.py
           python GLIKA-SUMMONERS-PATCHES/ApplyRuneSystem.py
           python GLIKA-SUMMONERS-PATCHES/FixRuneEquipNoOp.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyAutoBattle.py
 
       - name: Cache Unity Library
         uses: actions/cache@v4
@@ -312,6 +317,7 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplyAtbCombatSystem.py
           python GLIKA-SUMMONERS-PATCHES/ApplyRuneSystem.py
           python GLIKA-SUMMONERS-PATCHES/FixRuneEquipNoOp.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyAutoBattle.py
 
       - name: Verify Unity license secrets
         shell: bash
@@ -427,6 +433,7 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplyAtbCombatSystem.py
           python GLIKA-SUMMONERS-PATCHES/ApplyRuneSystem.py
           python GLIKA-SUMMONERS-PATCHES/FixRuneEquipNoOp.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyAutoBattle.py
           test -f "$UNITY_PROJECT_PATH/Assets/Editor/GlikaRuntimeShaderSetup.cs"
           test -f "$UNITY_PROJECT_PATH/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
           # Python validation/patch scripts may create bytecode caches in the checkout.
