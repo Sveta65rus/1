@@ -168,7 +168,7 @@ for marker in (
     "PassiveTrigger.BattleStart", "PassiveTrigger.TurnStart", "PassiveTrigger.BeforeAttack",
     "PassiveTrigger.AfterAttack", "PassiveTrigger.BeforeDamage", "PassiveTrigger.AfterDamage",
     "PassiveTrigger.AfterHeal", "PassiveTrigger.AllyDeath", "PassiveTrigger.EnemyDeath",
-    "PassiveTrigger.TurnEnd", "TickPassiveOwner(active)", "passiveEventBus.Clear()",
+    "PassiveTrigger.TurnEnd", "TickPassiveOwner(active)", "if(active.Cooldown>0)active.Cooldown--;", "passiveEventBus.Clear()",
     "passiveDeathEventsSent", "passiveDispatchInProgress", "DispatchPassiveDeathEvents",
     "if(target.IsAlly != caster.IsAlly)", "if(target.IsAlly == caster.IsAlly)"
 ):

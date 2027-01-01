@@ -58,11 +58,11 @@ battle = replace_method_once(
 )
 battle = replace_method_once(
     battle, "        private void AdvanceTurn()", "        private void EnemyTurn()",
-    "            active=turnQueue[0];ClearTargetSelection();",
-    "            active=turnQueue[0];ClearTargetSelection();\n"
+    "            if(active.Cooldown>0)active.Cooldown--;",
     "            TickPassiveOwner(active);\n"
     "            PublishPassiveEvent(PassiveTrigger.TurnStart, active, active, 1f);\n"
-    "            if (!active.Alive) { EndTurn(); return; }",
+    "            if (!active.Alive) { EndTurn(); return; }\n"
+    "            if(active.Cooldown>0)active.Cooldown--;",
     "TurnStart lifecycle"
 )
 battle = replace_method_once(
