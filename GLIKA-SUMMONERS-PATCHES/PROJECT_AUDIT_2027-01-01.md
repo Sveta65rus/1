@@ -43,7 +43,7 @@ GitHub Actions run #1274, commit `d14c4076`:
 
 1. **Матрица как сюжет пока не реализована.** Текущая кампания — фэнтезийная структура из 15 этапов и трёх глав. Нет завершённой сюжетной линии цифровой симуляции, ключевых персонажей, диалоговой системы и сюжетных развилок.
 2. **Способности существ пока ограничены совместимостью со старым каталогом.** 30 записей каталога имеют по одной legacy signatureSkill, мигрируемой в одну активную AbilityDefinition. Это ещё не полноценный выбор нескольких активных умений.
-3. **Пассивные способности не подключены к боевому циклу.** Контракты PassiveDefinition и PassiveEventBus существуют, но события боя пока не публикуются интегрированным runtime.
+3. **Пассивные способности подключены на уровне runtime-патча, но не подтверждены в реальном бою.** ApplyPassiveBattleIntegration.py загружает schema-v2 каталог, регистрирует пассивы по владельцам и публикует десять lifecycle-триггеров. Реализация ограничена явными single-target effect/target pairs; неподдерживаемые комбинации fail closed. В каталоге 30 существ массивы passives[] пока пусты. Unity compile подтверждён, PlayMode/device поведение ещё не проверено.
 4. **Каталог 30 существ имеет статус draft.** Целевой план на 1000 записей — долгосрочная конфигурация, не готовый контент. Нельзя считать 1000 существ реализованными.
 5. **Арт и игровые ID требуют сверки.** В репозитории есть отдельные наборы иллюстраций и 30 записей каталога. До следующего этапа нужно составить точную таблицу соответствия ID, русского имени, изображения, элемента, класса и навыка. Не заменять авторские изображения без разрешения.
 6. **Визуальная модель не равна production 3D-ригам.** Часть бойцов отображается как иллюстрации/standee; процедурные модели и transform-анимации не являются полноценными импортированными skinned meshes.
@@ -96,3 +96,12 @@ GitHub Actions run #1274, commit `d14c4076`:
 4. Device validation — проверено на целевом устройстве.
 
 В отчётах всегда указывать фактически достигнутый уровень.
+
+## 8. Актуализация passive runtime — 2027-01-01
+
+- GitHub Actions #1326, run ID `53107794580`, attempt 2, HEAD `1d3611d5c2f9ac3ecc404438144e0ef827195867`: static validation SUCCESS; Unity 6.3 C# compile-only SUCCESS на одноразовой копии проекта.
+- PlayMode SKIPPED; Android APK SKIPPED; Windows x64 player SKIPPED. Следовательно, NUnit/PlayMode тесты подготовлены и включены в disposable project, но фактически не исполнялись. Device validation отсутствует.
+- Сформирован набор из восьми тестов: десять lifecycle policy cases, owner filtering/duplicate registration, cooldown, chance boundaries, activation cap, target selection/fallback, exactly-once death tracker, fail-closed factory. Следующий прирост покрытия: per-owner isolation for same passive ID; failed TryApply must not consume cooldown/activation; explicit passive-caused death and burn event ordering tests.
+- GitLab mirror validation: Battle 3270754335 SUCCESS; Progression 3270754410 SUCCESS; UI 3270754469 SUCCESS. Это проверки зеркал, не runtime tests.
+- Текущий каталог 30 существ сохраняет пустые passives[]. Не добавлять определения без отдельного design/balance review.
+- Результат подтверждает уровни 1 (static/patch validation) и 2 (Unity compile) по правилу готовности. Уровни 3 (automated runtime) и 4 (device) не достигнуты.
