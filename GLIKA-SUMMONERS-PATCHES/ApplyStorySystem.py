@@ -49,7 +49,9 @@ namespace Glika.Summoners
         private GlikaStoryScene scene;
         private Action completed;
         private int lineIndex;
-        private Text titleText, signalText, speakerText, bodyText, nextLabel;
+        private Text titleText, signalText, speakerText, bodyText, nextLabel, skipLabel;
+        private RectTransform cardRect, layoutParent, nextButtonRect, skipButtonRect;
+        private Vector2 lastLayoutSize;
 
         public static bool TryShow(Transform parent, int stageNumber, string trigger, Action onComplete)
         {
@@ -81,9 +83,11 @@ namespace Glika.Summoners
         private void Initialize(GlikaStoryScene data, Action onComplete)
         {
             scene = data; completed = onComplete;
+            layoutParent = transform.parent as RectTransform;
             var card = new GameObject("Story Card", typeof(RectTransform), typeof(Image), typeof(Outline));
             card.transform.SetParent(transform, false);
             var rect = card.GetComponent<RectTransform>();
+            cardRect = rect;
             rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
             rect.pivot = new Vector2(.5f, .5f); rect.anchoredPosition = Vector2.zero;
             rect.sizeDelta = new Vector2(1180f, 560f);
@@ -98,9 +102,10 @@ namespace Glika.Summoners
             bodyText.horizontalOverflow = HorizontalWrapMode.Wrap;
             bodyText.verticalOverflow = VerticalWrapMode.Overflow;
             bodyText.supportRichText = false;
-            CreateButton(card.transform, "ПРОДОЛЖИТЬ", new Vector2(.68f, .12f), new Vector2(300f, 64f), Advance, out nextLabel);
-            CreateButton(card.transform, "ПРОПУСТИТЬ", new Vector2(.32f, .12f), new Vector2(260f, 64f), Finish, out _);
+            CreateButton(card.transform, "ПРОДОЛЖИТЬ", new Vector2(.68f, .12f), new Vector2(300f, 64f), Advance, out nextLabel, out nextButtonRect);
+            CreateButton(card.transform, "ПРОПУСТИТЬ", new Vector2(.32f, .12f), new Vector2(260f, 64f), Finish, out skipLabel, out skipButtonRect);
             ShowLine();
+            ApplyResponsiveLayout();
         }
 
         private static Text CreateText(Transform parent, string objectName, string value, Vector2 anchor, Vector2 size, int fontSize, Color color, TextAnchor alignment)
@@ -115,16 +120,86 @@ namespace Glika.Summoners
             return text;
         }
 
-        private static void CreateButton(Transform parent, string caption, Vector2 anchor, Vector2 size, Action action, out Text label)
+        private static void CreateButton(Transform parent, string caption, Vector2 anchor, Vector2 size, Action action, out Text label, out RectTransform buttonRect)
         {
             var go = new GameObject(caption, typeof(RectTransform), typeof(Image), typeof(Button)); go.transform.SetParent(parent, false);
             var rect = go.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = anchor; rect.pivot = new Vector2(.5f, .5f);
             rect.anchoredPosition = Vector2.zero; rect.sizeDelta = size;
+            buttonRect = rect;
             var image = go.GetComponent<Image>(); image.color = new Color(.025f, .19f, .11f, 1f);
             var button = go.GetComponent<Button>(); button.targetGraphic = image; button.onClick.AddListener(() => action());
             label = CreateText(go.transform, "Label", caption, new Vector2(.5f, .5f), size, 22, new Color(.55f, 1f, .72f), TextAnchor.MiddleCenter);
             label.rectTransform.offsetMin = Vector2.zero; label.rectTransform.offsetMax = Vector2.zero;
+        }
+
+        private void Update()
+        {
+            if (layoutParent == null || cardRect == null) return;
+            Vector2 currentSize = layoutParent.rect.size;
+            if ((currentSize - lastLayoutSize).sqrMagnitude > 1f)
+                ApplyResponsiveLayout();
+        }
+
+        private static void SetRect(RectTransform rect, Vector2 anchor, Vector2 size)
+        {
+            if (rect == null) return;
+            rect.anchorMin = rect.anchorMax = anchor;
+            rect.pivot = new Vector2(.5f, .5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = size;
+        }
+
+        private static void SetTextLayout(Text text, Vector2 anchor, Vector2 size, int fontSize)
+        {
+            if (text == null) return;
+            SetRect(text.rectTransform, anchor, size);
+            text.fontSize = fontSize;
+            text.resizeTextForBestFit = true;
+            text.resizeTextMinSize = Mathf.Max(12, fontSize - 5);
+            text.resizeTextMaxSize = fontSize;
+        }
+
+        private void ApplyResponsiveLayout()
+        {
+            if (layoutParent == null || cardRect == null) return;
+            Vector2 available = layoutParent.rect.size;
+            if (available.x <= 0f || available.y <= 0f) return;
+
+            float width = Mathf.Min(1180f, available.x - 40f);
+            float height = Mathf.Min(560f, available.y - 40f);
+            if (width <= 0f || height <= 0f) return;
+
+            lastLayoutSize = available;
+            cardRect.sizeDelta = new Vector2(width, height);
+
+            float inset = Mathf.Clamp(width * .055f, 12f, 64f);
+            float contentWidth = Mathf.Max(80f, width - inset * 2f);
+            float scale = Mathf.Clamp(Mathf.Min(width / 1180f, height / 560f), .55f, 1f);
+            int titleFont = Mathf.Clamp(Mathf.RoundToInt(32f * scale), 16, 32);
+            int signalFont = Mathf.Clamp(Mathf.RoundToInt(20f * scale), 13, 20);
+            int speakerFont = Mathf.Clamp(Mathf.RoundToInt(26f * scale), 14, 26);
+            int bodyFont = Mathf.Clamp(Mathf.RoundToInt(27f * scale), 14, 27);
+            int buttonFont = Mathf.Clamp(Mathf.RoundToInt(22f * scale), 12, 22);
+
+            SetTextLayout(titleText, new Vector2(.5f, .91f), new Vector2(contentWidth, height * .12f), titleFont);
+            SetTextLayout(signalText, new Vector2(.5f, .77f), new Vector2(contentWidth, height * .08f), signalFont);
+            SetTextLayout(speakerText, new Vector2(.5f, .65f), new Vector2(contentWidth, height * .10f), speakerFont);
+            SetTextLayout(bodyText, new Vector2(.5f, .42f), new Vector2(contentWidth, height * .34f), bodyFont);
+            bodyText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            bodyText.verticalOverflow = VerticalWrapMode.Truncate;
+            bodyText.resizeTextForBestFit = true;
+            bodyText.resizeTextMinSize = Mathf.Max(12, bodyFont - 6);
+            bodyText.resizeTextMaxSize = bodyFont;
+
+            float buttonGap = Mathf.Clamp(width * .035f, 8f, 28f);
+            float buttonWidth = Mathf.Max(64f, (contentWidth - buttonGap) * .5f);
+            float buttonHeight = Mathf.Clamp(height * .12f, 38f, 68f);
+            float centerOffset = (buttonWidth + buttonGap) * .5f;
+            SetRect(skipButtonRect, new Vector2(.5f - centerOffset / width, .12f), new Vector2(buttonWidth, buttonHeight));
+            SetRect(nextButtonRect, new Vector2(.5f + centerOffset / width, .12f), new Vector2(buttonWidth, buttonHeight));
+            SetTextLayout(skipLabel, new Vector2(.5f, .5f), new Vector2(Mathf.Max(48f, buttonWidth - 12f), buttonHeight - 8f), buttonFont);
+            SetTextLayout(nextLabel, new Vector2(.5f, .5f), new Vector2(Mathf.Max(48f, buttonWidth - 12f), buttonHeight - 8f), buttonFont);
         }
 
         private void ShowLine()
