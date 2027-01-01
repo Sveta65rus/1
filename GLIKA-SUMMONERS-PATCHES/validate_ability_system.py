@@ -241,6 +241,7 @@ for marker in (
     "EventBus_DispatchesOnlyToOwnersParticipatingInTheEvent",
     "EventBus_KeepsRuntimeStateIndependentForOwnersSharingPassiveId",
     "EventBus_FailedEffectDoesNotConsumeActivationOrCooldown",
+    "public bool ApplyResult = true;", "return ApplyResult;",
     "EventBus_EnforcesInternalCooldownOnOwnerTurns", "EventBus_UsesDeterministicChanceSource",
     "EventBus_EnforcesPerBattleActivationLimit", "TargetResolver_UsesValidSelectedTargetsAndSafeFallbacks",
     "DeathTracker_EmitsEachCombatantDeathOnlyOncePerBattle"
