@@ -213,3 +213,13 @@ GitHub: `claude/review-fixes`
   - feature/summoners-ui commit b8b44857; pipeline 3270644815 SUCCESS.
 - No changes to GitHub/GitLab main, no edits to protected Unity source, no APK built.
 - Next: visual interaction test of the story overlay, then connect PassiveEventBus to real battle lifecycle events. Keep the current baseline branch immutable.
+
+
+## 2027-01-01 — Increment: responsive Chapter 1 story overlay
+- Audited the story presenter against the actual battle UI canvas and Safe Area setup. The original 1180 × 560 fixed dialog card could exceed portrait safe-area width.
+- Implemented Safe Area-aware card sizing, dynamic text and button geometry, best-fit text and a layout refresh when the parent rect changes (including orientation changes).
+- Extended validate_story_system.py to require the responsive code paths.
+- GitHub commits on work/ui-responsive-increment13: patch 7f736dbba6ace7af8884cd62d552c1fdd8e78993; validator 36233f02023448d58b7321ca9e8470385030d792.
+- Source-level battle-flow check: pre-battle dialogue runs before combatants are built; post-victory dialogue runs after pause/actions are disabled and hides Continue until the callback. Overlay raycast blocks underlying taps. No gameplay or campaign-save code was changed.
+- CI pending at log time. Unity PlayMode/device rendering remain unverified; APK was not built. Protected Unity folder, baseline and main untouched.
+- Next: verify GitHub CI, synchronize shared files into the three GitLab workstreams, then connect PassiveEventBus to real battle events.
