@@ -328,3 +328,11 @@ GitHub: `work/ui-responsive-increment13`
 - Added Battle/SPECIAL_EFFECTS_DESIGN.md with explicit semantics, target rules, duration/stacking requirements, deterministic testing and a safe implementation order. This is a design handoff, not a claim that the mechanics are implemented.
 - Avoided editing Abilities/AbilityContract.cs and Abilities/PassiveEventBus.cs because PR #2 overlaps those paths. No protected Unity source changed. No APK build.
 - Next: reconcile PR #2 ability-contract changes with current branch; then implement Hack/Rewrite without disturbing existing status effects. Glitch, Network and Erase follow in the documented order.
+
+
+## 2027-01-01 — PR #2 coordination audit before GLIKA signature effects
+- Rechecked active HEAD: `15effed4b1a09b86cabe5738a36062d3a87b8120`; PR #2 remains open/draft and unmerged. PR head `fix/battle-abilities-passives` at `f0b0396279f21ccea66ba3934a6508a74756f043`, base `claude/review-fixes` at `ed424b3b042b74bf23eb592be6880966b0043be6`.
+- PR #2 overlaps the exact shared ability/runtime integration paths needed for Hack and Rewrite: AbilityContract, AbilityRuntime, PassiveEventBus, ApplySummoningSystem, ability/passive integration generator, validators and GameCI workflow. It also introduces a temporary attack-debuff path, which is not the promised Hack or Rewrite behavior.
+- The PR coordination request is posted; no Claude reply/review was present in the retrieved timeline at this audit. No overlapping source files were edited and no PR was merged.
+- GitHub Actions #1356 (run ID `53129514809`) on HEAD `15effed4b1a09b86cabe5738a36062d3a87b8120`: static validation SUCCESS; Unity 6.3 C# compile-only SUCCESS on disposable project copy; Windows player, Android APK and PlayMode SKIPPED. No APK/player generated.
+- Added `Battle/PR2_COORDINATION_AUDIT_2027-01-01.md` with exact overlap and safe next step. Next: reconcile ownership/changes with Claude, then implement Hack and Rewrite with focused tests. Protected Unity source, baseline and main remain untouched.

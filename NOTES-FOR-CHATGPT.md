@@ -206,3 +206,10 @@
 - Added Battle/SPECIAL_EFFECTS_DESIGN.md with explicit semantics, target rules, duration/stacking requirements, deterministic testing and a safe implementation order. This is a design handoff, not a claim that the mechanics are implemented.
 - Avoided editing Abilities/AbilityContract.cs and Abilities/PassiveEventBus.cs because PR #2 overlaps those paths. No protected Unity source changed. No APK build.
 - Next: reconcile PR #2 ability-contract changes with current branch; then implement Hack/Rewrite without disturbing existing status effects. Glitch, Network and Erase follow in the documented order.
+
+
+## Продолжение 01.01.2027 — координация PR #2
+- Актуальный HEAD рабочей ветки на момент аудита: `15effed4b1a09b86cabe5738a36062d3a87b8120`.
+- PR #2 остаётся открытым черновиком, не влит. Он пересекается с контрактом/исполнителем способностей, PassiveEventBus, генератором Summoning, боевой интеграцией, валидаторами и workflow. Поэтому не менять эти общие файлы до ответа Claude и согласования пересечений.
+- CI #1356 на текущем HEAD: статическая проверка PASS и Unity 6.3 C# compile-only PASS на одноразовой копии. APK, Windows player и PlayMode пропущены; APK не собирался.
+- Следующий шаг: согласовать PR #2, затем реализовать Взлом и Перезапись. Подробности: `Battle/PR2_COORDINATION_AUDIT_2027-01-01.md`.
