@@ -63,13 +63,16 @@ if advance_start < 0 or advance_end < 0:
     raise SystemExit("Passive integration: AdvanceTurn method boundaries not found")
 advance_method = battle[advance_start:advance_end]
 turn_start_pattern = re.compile(
-    r"(?m)^(?P<indent> *)active *= *turnQueue\[[ ]*0[ ]*\];(?: *ClearTargetSelection\(\);| *\r?\n *ClearTargetSelection\(\);)"
+    r"active\s*=\s*turnQueue\s*\[\s*0\s*\]\s*;(?:\s*ClearTargetSelection\s*\(\s*\)\s*;)?"
 )
 turn_matches = list(turn_start_pattern.finditer(advance_method))
 if len(turn_matches) != 1:
-    raise SystemExit("Passive integration: expected one ATB active-unit assignment in AdvanceTurn, found " + str(len(turn_matches)))
+    raise SystemExit("Passive integration: expected one ATB active-unit assignment in AdvanceTurn, found " + str(len(turn_matches)) +
+                     "; method excerpt: " + repr(advance_method[:1600]))
 turn_match = turn_matches[0]
-turn_indent = turn_match.group("indent")
+line_start = advance_method.rfind("\n", 0, turn_match.start()) + 1
+line_prefix = advance_method[line_start:turn_match.start()]
+turn_indent = re.match(r"[ \t]*", line_prefix).group(0)
 turn_replacement = (
     turn_indent + "active=turnQueue[0];ClearTargetSelection();\n" +
     turn_indent + "TickPassiveOwner(active);\n" +
