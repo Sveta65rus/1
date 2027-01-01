@@ -72,9 +72,10 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .tables>.empty{justify-content:center;color:var(--muted);border-style:dashed}
 footer{display:flex;justify-content:space-between;align-items:center;min-height:64px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;letter-spacing:.1em}
 
-.card{display:block;width:100%;aspect-ratio:240/326;border-radius:9.5%/7%;user-select:none}
+.card{display:block;position:relative;width:100%;aspect-ratio:240/326;border-radius:9.5%/7%;user-select:none;overflow:hidden}
+.card>img,img.card{display:block;width:100%;height:100%;object-fit:cover}
 
-.table-page{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;--card:clamp(58px,9vw,96px)}
+.table-page{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;--card:clamp(64px,10vw,108px)}
 .opponents{display:contents}
 .arena{flex:1;display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) minmax(0,auto);grid-template-rows:auto 1fr;grid-template-areas:"tl top tr" "left felt right";gap:8px;padding:10px 0 0}
 .seat{align-self:center;justify-self:center}
@@ -96,10 +97,10 @@ footer{display:flex;justify-content:space-between;align-items:center;min-height:
 .trump-sign.hearts,.trump-sign.diamonds,.trump-name.hearts,.trump-name.diamonds{color:var(--red)}
 .pairs{position:relative;flex:1;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:14px 18px}
 .pairs .empty{color:var(--muted);letter-spacing:.1em}
-.pair{position:relative;width:calc(var(--card)*1.25);height:calc(var(--card)*1.62);padding:0;border:0;background:none;animation:deal .25s ease-out}
+.pair{position:relative;width:calc(var(--card)*1.52);height:calc(var(--card)*1.78);padding:0;border:0;background:none;animation:deal .25s ease-out}
 .pair:disabled{color:inherit}
 .pair .card{position:absolute;left:0;top:0;width:var(--card);box-shadow:0 8px 18px #000b}
-.pair .cover{left:calc(var(--card)*.25);top:calc(var(--card)*.26);transform:rotate(9deg)}
+.pair .cover{left:calc(var(--card)*.46);top:calc(var(--card)*.16);transform:rotate(8deg)}
 .pair.target .card{outline:2px solid #ffd25a;box-shadow:0 0 20px rgba(255,210,90,.6)}
 @keyframes deal{from{opacity:0;transform:translateY(16px) scale(.92)}}
 .turn{display:flex;align-items:center;justify-content:center;gap:16px;min-height:62px;text-align:center}
@@ -108,8 +109,8 @@ footer{display:flex;justify-content:space-between;align-items:center;min-height:
 .timer{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:2px solid var(--line);font-weight:800;font-variant-numeric:tabular-nums}
 .timer.mine{border-color:var(--neon)}
 .timer.hurry{border-color:var(--red);color:var(--red)}
-.hand{--w:clamp(64px,10vw,104px);display:flex;justify-content:safe center;overflow-x:auto;padding:18px 4px 8px;min-height:calc(var(--w)*1.36 + 26px)}
-.hand-card{touch-action:pan-x;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;flex:0 0 auto;width:var(--w);padding:0;border:0;background:none;border-radius:9.5%/7%;margin-left:clamp(var(--w)*-.72,(100% - var(--count)*var(--w))/(var(--count) - 1),3px)}
+.hand{--w:clamp(72px,11vw,118px);display:flex;justify-content:safe center;overflow-x:auto;padding:18px 4px 8px;min-height:calc(var(--w)*1.36 + 26px)}
+.hand-card{touch-action:pan-x;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;flex:0 0 auto;width:var(--w);padding:0;border:0;background:none;border-radius:9.5%/7%;margin-left:clamp(var(--w)*-.52,(100% - var(--count)*var(--w))/(var(--count) - 1),4px)}
 .hand-card:first-child{margin-left:0}
 .hand-card .card{box-shadow:0 6px 16px #000b;transition:transform .14s}
 .hand-card.is-trump .card{box-shadow:0 0 14px rgba(0,255,102,.55)}
@@ -117,7 +118,7 @@ footer{display:flex;justify-content:space-between;align-items:center;min-height:
 .hand-card.selected .card{outline:3px solid var(--neon);box-shadow:0 0 24px rgba(0,255,102,.8)}
 @media(hover:hover){.hand-card:hover:not(.selected) .card{transform:translateY(-8px)}}
 .hand-card .card{pointer-events:none}
-.drag-card{position:fixed;z-index:4;width:clamp(64px,10vw,104px);transform:translate(-50%,-60%) rotate(4deg);pointer-events:none;filter:drop-shadow(0 0 16px var(--neon))}
+.drag-card{position:fixed;z-index:4;width:clamp(72px,11vw,118px);transform:translate(-50%,-60%) rotate(4deg);pointer-events:none;filter:drop-shadow(0 0 16px var(--neon))}
 .felt.drop{border-color:var(--neon);box-shadow:0 0 36px rgba(0,255,102,.55),inset 0 0 70px #000b}
 .actions{display:flex;justify-content:center;gap:10px;padding:6px 0 16px;min-height:68px}
 .actions .btn{min-width:120px}
@@ -142,8 +143,8 @@ footer{display:flex;justify-content:space-between;align-items:center;min-height:
   .felt{flex-direction:column;justify-content:center;gap:10px;padding:14px 8px;border-radius:20px}
   .deck-cards{margin:0;gap:6px}
   .trump-name{font-size:14px}
-  .pairs{flex:0 0 auto;gap:8px 10px;min-height:calc(var(--card)*1.62)}
-  .table-page{--card:54px}
+  .pairs{flex:0 0 auto;gap:8px 10px;min-height:calc(var(--card)*1.78)}
+  .table-page{--card:58px}
   .arena{gap:5px}
   .seat{min-width:0;width:66px;padding:5px 2px;font-size:11px}
   .seat b{display:block;line-height:1.25}
@@ -192,8 +193,8 @@ footer{display:flex;justify-content:space-between;align-items:center;min-height:
 .reveal .trump-name{font-size:20px}
 @keyframes flip{from{transform:perspective(700px) rotateY(180deg) scale(.4)}to{transform:perspective(700px) rotateY(0) scale(1)}}
 
-.pile{flex:1;min-width:0;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:14px 0;min-height:calc(var(--card)*1.62);position:relative;padding-left:calc(var(--card)*.35)}
-.pile>div{display:flex;flex-direction:column;align-items:center;gap:2px;width:var(--card);margin-left:calc(var(--card)*-.35);position:relative}
+.pile{flex:1;min-width:0;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:14px 0;min-height:calc(var(--card)*1.62);position:relative;padding-left:calc(var(--card)*.48)}
+.pile>div{display:flex;flex-direction:column;align-items:center;gap:2px;width:var(--card);margin-left:calc(var(--card)*-.48);position:relative}
 .pile>div .card{box-shadow:-4px 4px 14px #000b}
 .pile>div.top .card{outline:2px solid var(--neon);box-shadow:0 0 20px rgba(0,255,102,.65)}
 .pile>div small{position:absolute;top:100%;font-size:10px;color:var(--muted);white-space:nowrap}
@@ -222,7 +223,7 @@ footer{display:flex;justify-content:space-between;align-items:center;min-height:
 /* Телефон: стол, рука и кнопки всегда на одном экране, даже при шести парах.
    Соперники — рядом сверху, столу вся ширина; размер карт считается от высоты экрана. */
 @media(max-width:760px){
-  .table-page{--card:clamp(38px,7.6dvh,62px);height:100vh;height:100dvh;min-height:0;overflow:hidden}
+  .table-page{--card:clamp(44px,8.2dvh,68px);height:100vh;height:100dvh;min-height:0;overflow:hidden}
   .table-page .topbar{padding-block:6px;min-height:0}
   .table-page .brand img{width:30px;height:auto}
   .table-page .arena{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:5px;padding-top:6px}
@@ -235,13 +236,13 @@ footer{display:flex;justify-content:space-between;align-items:center;min-height:
   .table-page .trump-sign{font-size:calc(var(--card)*.6)}
   .table-page .deck-note{flex-basis:100%}
   .table-page .pairs,.table-page .pile{flex:1 1 0;min-height:0;width:100%;align-content:center;overflow-y:auto}
-  .table-page .pairs{display:grid;grid-template-columns:repeat(3,calc(var(--card)*1.3));justify-content:center;align-content:safe center;gap:6px 10px}
+  .table-page .pairs{display:grid;grid-template-columns:repeat(3,calc(var(--card)*1.52));justify-content:center;align-content:safe center;gap:6px 8px}
   .table-page .pairs .empty{grid-column:1/-1;text-align:center}
   .table-page .turn{min-height:44px;gap:10px}
   .table-page .turn strong{font-size:15px}
   .table-page .timer{width:36px;height:36px}
   .table-page .smile{min-height:38px}
-  .table-page .hand{--w:clamp(52px,9.6dvh,76px);flex:0 0 auto;padding:12px 4px 4px;min-height:calc(var(--w)*1.36 + 16px)}
+  .table-page .hand{--w:clamp(58px,10.4dvh,84px);flex:0 0 auto;padding:12px 4px 4px;min-height:calc(var(--w)*1.36 + 16px)}
   .table-page .my-packs{padding-top:2px}.table-page .my-packs button{width:26px}
   .table-page .actions{flex:0 0 auto;min-height:52px;padding:4px 0 max(6px,env(safe-area-inset-bottom))}
 }

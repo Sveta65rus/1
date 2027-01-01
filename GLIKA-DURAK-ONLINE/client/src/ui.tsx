@@ -7,15 +7,17 @@ export const SUIT_SIGN: Record<DurakSuit, string> = { spades: "♠", clubs: "♣
 export const SUIT_NAME: Record<DurakSuit, string> = { spades: "пики", clubs: "трефы", hearts: "червы", diamonds: "бубны" };
 const RANK: Record<number, string> = { 11: "валет", 12: "дама", 13: "король", 14: "туз" };
 
-export const cardImage = (card: DurakCard) => `/cards/${DECK_ROW[card.suit] * 9 + card.rank - 6}.webp?v=2`;
+export const cardImage = (card: DurakCard) => `/cards/revolutions/${DECK_ROW[card.suit] * 9 + card.rank - 6}.webp?v=5`;
 export const cardName = (card: DurakCard) => `${RANK[card.rank] ?? card.rank}, ${SUIT_NAME[card.suit]}`;
 
 export function Card({ card, className = "" }: { card: DurakCard; className?: string }) {
-  return <img className={`card ${card.suit === "hearts" || card.suit === "diamonds" ? "ruby" : "silver"} ${className}`} src={cardImage(card)} alt={cardName(card)} draggable={false} />;
+  return <span className={`card ${card.suit === "hearts" || card.suit === "diamonds" ? "ruby" : "silver"} ${className}`} role="img" aria-label={cardName(card)}>
+    <img src={cardImage(card)} alt="" draggable={false} />
+  </span>;
 }
 
 export function CardBack({ className = "" }: { className?: string }) {
-  return <img className={`card ${className}`} src="/cards/back.webp" alt="" draggable={false} />;
+  return <img className={`card ${className}`} src="/cards/revolutions/back.webp?v=5" alt="" draggable={false} />;
 }
 
 export function Lock() {

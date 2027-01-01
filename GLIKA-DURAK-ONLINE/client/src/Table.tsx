@@ -317,7 +317,7 @@ export function Table({ view, online, demo, notice, deadline, onAction, onExit, 
     <section className="hand" style={{ "--count": hand.length } as React.CSSProperties}>
       {hand.map((card) => <button type="button" key={card.id}
         className={`hand-card ${chosen === card.id || picked.includes(card.id) ? "selected" : ""} ${isTrump(card) ? "is-trump" : ""}`}
-        aria-pressed={chosen === card.id || picked.includes(card.id)} onClick={(event) => tap(card.id, event.timeStamp)} {...dragHandlers(card)}>
+        aria-label={cardName(card)} aria-pressed={chosen === card.id || picked.includes(card.id)} onClick={(event) => tap(card.id, event.timeStamp)} {...dragHandlers(card)}>
         <Card card={card} />
       </button>)}
     </section>
