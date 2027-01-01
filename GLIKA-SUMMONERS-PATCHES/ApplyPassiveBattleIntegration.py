@@ -221,6 +221,35 @@ runtime_code = r'''        [System.Serializable]
             private readonly BattlePrototype owner;
             public BattlePassiveExecutionContext(BattlePrototype battle) { owner = battle; }
 
+            public bool CanTrigger(PassiveDefinition passive, object ownerObject, PassiveEvent passiveEvent)
+            {
+                var actor = ownerObject as Combatant;
+                if (passive == null || actor == null || !actor.Alive || passiveEvent == null)
+                    return false;
+
+                switch (passiveEvent.Trigger)
+                {
+                    case PassiveTrigger.BattleStart:
+                        return true;
+                    case PassiveTrigger.TurnStart:
+                    case PassiveTrigger.TurnEnd:
+                    case PassiveTrigger.BeforeAttack:
+                    case PassiveTrigger.AfterAttack:
+                        return ReferenceEquals(actor, passiveEvent.Source);
+                    case PassiveTrigger.BeforeDamage:
+                    case PassiveTrigger.AfterDamage:
+                    case PassiveTrigger.AfterHeal:
+                        return ReferenceEquals(actor, passiveEvent.Source) ||
+                               ReferenceEquals(actor, passiveEvent.Target);
+                    case PassiveTrigger.AllyDeath:
+                        return passiveEvent.Target is Combatant allyDead && allyDead.IsAlly == actor.IsAlly;
+                    case PassiveTrigger.EnemyDeath:
+                        return passiveEvent.Target is Combatant enemyDead && enemyDead.IsAlly != actor.IsAlly;
+                    default:
+                        return false;
+                }
+            }
+
             public bool TryApply(PassiveDefinition passive, object ownerObject, object eventTarget, float magnitude)
             {
                 var caster = ownerObject as Combatant;
