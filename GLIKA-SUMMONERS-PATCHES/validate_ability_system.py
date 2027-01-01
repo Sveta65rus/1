@@ -44,13 +44,34 @@ try:
     for item in migrated_creatures:
         abilities = item.get("abilities", [])
         require(len(abilities) == 1, f"{item.get('id')}: legacy migration must create exactly one active ability")
-        require(item.get("passives") == [], f"{item.get('id')}: passives default must be an empty array")
+        source_item = next((x for x in creatures if x.get("id") == item.get("id")), None)
+        source_passives = (source_item or {}).get("passives", []) or []
+        require(item.get("passives") == source_passives,
+                f"{item.get('id')}: migration must preserve authored passive definitions")
         require(item.get("signatureSkill") == next((x.get("signatureSkill") for x in creatures if x.get("id") == item.get("id")), None),
                 f"{item.get('id')}: legacy signatureSkill must be preserved")
 except (ValueError, KeyError, TypeError) as exc:
     errors.append("Catalog migration failed: " + str(exc))
+# Exercise migration with an authored passive so the validator cannot regress to
+# requiring empty arrays for every creature.
+if creatures:
+    probe = dict(catalog)
+    probe["creatures"] = [dict(creatures[0], passives=[{
+        "id": "VALIDATOR-PROBE-PASSIVE", "displayName": "Проверка",
+        "trigger": "BattleStart", "effect": "Shield", "targetRule": "Self",
+        "power": 0.1, "durationTurns": 0, "internalCooldownTurns": 1,
+        "chance": 1.0, "maxActivationsPerBattle": 1
+    }])]
+    try:
+        probe_result = migrate_catalog(probe)
+        require(probe_result["creatures"][0].get("passives") == probe["creatures"][0]["passives"],
+                "Migration must preserve a non-empty authored passive array")
+    except (ValueError, KeyError, TypeError) as exc:
+        errors.append("Synthetic passive migration failed: " + str(exc))
+
 ids: set[str] = set()
 skill_ids: set[str] = set()
+passive_ids: set[str] = set()
 effect_map = {
     "Damage": ("Damage", "EnemySingle"),
     "Heal": ("Heal", "AllyLowestHpRatio"),
@@ -88,9 +109,48 @@ for creature in creatures:
         require(isinstance(passive, dict), f"{creature.get('id')}: passive entry must be an object")
         if not isinstance(passive, dict):
             continue
+        passive_id = passive.get("id")
+        require(isinstance(passive_id, str) and passive_id and passive_id not in passive_ids,
+                f"{creature.get('id')}: duplicate or empty passive ID {passive_id!r}")
+        if isinstance(passive_id, str):
+            passive_ids.add(passive_id)
         for field in ("id", "displayName", "trigger", "effect", "targetRule"):
             require(isinstance(passive.get(field), str) and passive.get(field),
                     f"{creature.get('id')}: passive is missing string field {field}")
+        trigger = passive.get("trigger")
+        effect = passive.get("effect")
+        target = passive.get("targetRule")
+        require(trigger in {"BattleStart", "TurnStart", "BeforeAttack", "AfterAttack",
+                            "BeforeDamage", "AfterDamage", "AfterHeal", "AllyDeath",
+                            "EnemyDeath", "TurnEnd"},
+                f"{creature.get('id')}/{passive_id}: unsupported trigger {trigger!r}")
+        allowed = {
+            "Damage": {"EnemySingle"}, "ApplyBurn": {"EnemySingle"},
+            "Freeze": {"EnemySingle"}, "Stun": {"EnemySingle"},
+            "Heal": {"Self", "AllySingle", "AllyLowestHpRatio", "SelfOrAlly"},
+            "Shield": {"Self", "AllySingle", "AllyLowestHpRatio", "SelfOrAlly"},
+            "BuffAttack": {"Self", "AllySingle", "AllyLowestHpRatio", "SelfOrAlly"},
+            "Cleanse": {"Self", "AllySingle", "AllyLowestHpRatio", "SelfOrAlly"},
+        }
+        require(effect in allowed and target in allowed.get(effect, set()),
+                f"{creature.get('id')}/{passive_id}: unsupported effect/target pair {effect!r}/{target!r}")
+        numeric_rules = {
+            "power": (int, float, 0, None),
+            "durationTurns": (int, 0, 0, None),
+            "internalCooldownTurns": (int, 0, 0, None),
+            "chance": (int, float, 0, 1),
+            "maxActivationsPerBattle": (int, 0, 0, None),
+        }
+        for field, (kind, _unused, minimum, maximum) in numeric_rules.items():
+            value = passive.get(field, {"power": 1.0, "durationTurns": 0,
+                "internalCooldownTurns": 0, "chance": 1.0,
+                "maxActivationsPerBattle": 0}[field])
+            valid_type = isinstance(value, kind) and not isinstance(value, bool)
+            require(valid_type and value >= minimum and (maximum is None or value <= maximum),
+                    f"{creature.get('id')}/{passive_id}: invalid {field}={value!r}")
+        if effect in {"ApplyBurn", "Freeze", "Stun", "BuffAttack"}:
+            require(passive.get("durationTurns", 0) >= 1,
+                    f"{creature.get('id')}/{passive_id}: timed effect requires durationTurns >= 1")
 
 for marker in (
     "AbilityKind", "AbilityTargetRule", "AbilityEffect", "AbilityResource",
