@@ -102,3 +102,13 @@
 - Static battle-flow trace: before-combat story is shown before combatants/turn queue are built; after-victory story is shown after battle completion, with pause/actions disabled and Continue hidden. The overlay's raycast-blocking dim layer prevents touches passing to underlying controls. This is a source-level trace, not a PlayMode/device test.
 - CI for the responsive correction is pending verification. No PlayMode/device rendering has been claimed. No APK requested or built; protected Unity source and baseline branch remain read-only.
 - Next: verify current GitHub Actions run, synchronize the same patch/validator and branch notes across all three GitLab workstreams, then continue with passive battle-event integration.
+
+
+## 2027-01-01 — responsive story overlay CI verified; passive runtime audit
+- GitHub working branch head at the audit checkpoint: `work/ui-responsive-increment13`, commit `8064385a26cf8b0d33b66fe7032daebedb865812`.
+- GitHub Actions run #1294 (`53104738621`) on that head: Static project validation SUCCESS; Unity C# compile-only SUCCESS; PlayMode SKIPPED; Android APK SKIPPED; Windows player SKIPPED. Runs #1290–#1293 were cancelled by later pushes and are not treated as validation.
+- Responsive story overlay patch/validator commits: `7f736dbba6ace7af8884cd62d552c1fdd8e78993` and `36233f02023448d58b7321ca9e8470385030d792`.
+- GitLab responsive patch sync: Battle `74d83a064424f2cbe1bd4dd7fdf41ab2af6b747c`, Progression `40dfa37732b982cf89be9b115f23dbf310fb0d99`, UI `f56405fa1095faf3d27831fe50055de1e0b8fce5`; pipelines `3270679930`, `3270680286`, `3270680414` all SUCCESS.
+- Responsive layout and battle-flow checks remain source-level only. No PlayMode/device rendering has been performed; no APK built.
+- Passive audit: `Battle/PASSIVE_RUNTIME_AUDIT_2027-01-01.md`. The event bus contract exists but has no battle publishers; current catalog has no authored passives; validator explicitly requires empty passive arrays; no runtime passive catalog loader/registration exists. Next code increment must address schema validation, runtime loading, one-time registration, lifecycle publication and a bounded effect adapter without changing active skills or campaign saves.
+- Protected Unity source, baseline branch, GitHub/GitLab main remain untouched.
