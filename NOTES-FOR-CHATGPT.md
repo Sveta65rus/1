@@ -220,3 +220,11 @@
 - Обнаружено несовпадение API PassiveEventBus: в нашей ветке используются CanTrigger и TryApply с полным PassiveEvent; PR заменяет это на IsRelevant и TryApply с target/magnitude. Новый генератор боя PR также отличается от нашей текущей реализации с deterministic RNG, owner policy и отложенной обработкой смертей.
 - Основание PR — claude/review-fixes, а не текущая рабочая ветка. Слепое слияние небезопасно. PR оставлен открытым, его изменения не переносились.
 - Следующее действие: дождаться статуса/границ работы Claude и затем выборочно согласовать совместимые изменения. Подробности добавлены в Battle/PR2_COORDINATION_AUDIT_2027-01-01.md.
+
+
+## 2027-01-01 — ATB / status lifecycle continuation
+- Рабочая ветка: `work/ui-responsive-increment13`, HEAD на момент аудита `9ffbf005f1accf922c43c19cd2dfce8d8b3277c0`; PR #3 уже был слит в main до этой работы. Main не изменялся.
+- Проверен путь ATB → AdvanceTurn → PlayerAction/EnemyTurn → EndTurn, cooldown владельца, Burn/Stun/Freeze, босс и автобой. Это трассировка исходников, не игровой PlayMode-тест.
+- Добавлен `Battle/ATB_TURN_LIFECYCLE_AUDIT_2027-01-01.md` с тест-матрицей: очередь, сброс шкалы, cooldown, эффекты, очистка, босс, пауза, ×2 и автобой.
+- CI #1358: статическая проверка PASS и Unity 6.3 C# compile-only PASS. PlayMode, APK и Windows player пропущены. APK не собирался.
+- Не менять Ability/Passive shared files до координации PR #2 с Claude. Следующий шаг — изолированные PlayMode тесты; пока продолжать независимый аудит. Защищённый Unity source и baseline не трогать.
