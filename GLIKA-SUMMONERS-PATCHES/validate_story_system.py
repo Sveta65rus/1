@@ -83,7 +83,7 @@ if turn_anchor >= 0 and save_anchor >= 0 and save_assignment >= 0 and victory_ga
             "Story save-success gate is not applied in lifecycle order")
     require("CampaignProgress.RecordVictory(" in patch[save_anchor:save_assignment],
             "Story eligibility must be derived from CampaignProgress.RecordVictory")
-    require('"bool storyEligible = false;"' in patch,
+    require("bool storyEligible = false;" in patch,
             "Story eligibility must default to false before the victory branch")
 
 orchestrator = ROOT / "ApplyCreatureArt.py"
