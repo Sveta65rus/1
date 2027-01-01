@@ -73,7 +73,7 @@ namespace Glika.Summoners
                 chainPowerRatio = legacyChainRatio,
                 resource = AbilityResource.None,
                 resourceCost = 0,
-                maxTargets = legacyChain ? 2 : 1
+                maxTargets = 1
             };
             switch ((legacyEffect ?? string.Empty).Trim())
             {
@@ -100,6 +100,10 @@ namespace Glika.Summoners
         public bool IsValid(out string error)
         {
             if (string.IsNullOrWhiteSpace(id)) { error = "Ability ID is empty."; return false; }
+            if (!Enum.IsDefined(typeof(AbilityKind), kind) || !Enum.IsDefined(typeof(AbilityEffect), effect) ||
+                !Enum.IsDefined(typeof(AbilityTargetRule), targetRule) || !Enum.IsDefined(typeof(AbilityResource), resource))
+            { error = id + ": unsupported enum value."; return false; }
+            if (effect == AbilityEffect.Summon) { error = id + ": Summon effect is not implemented by the current battle runtime."; return false; }
             if (string.IsNullOrWhiteSpace(displayName)) { error = id + ": display name is empty."; return false; }
             if (resourceCost < 0 || cooldownTurns < 0 || durationTurns < 0 || power < 0f || secondaryPower < 0f)
             { error = id + ": negative numeric value."; return false; }
@@ -109,10 +113,16 @@ namespace Glika.Summoners
             if (float.IsNaN(chainPowerRatio) || float.IsInfinity(chainPowerRatio) ||
                 chainPowerRatio < 0f || chainPowerRatio > 1f)
             { error = id + ": chainPowerRatio must be between 0 and 1."; return false; }
-            if (chainToNextTarget && (effect != AbilityEffect.Damage || chainPowerRatio <= 0f))
-            { error = id + ": chaining requires Damage and a positive ratio."; return false; }
+            if (chainToNextTarget &&
+                ((effect != AbilityEffect.Damage && effect != AbilityEffect.ApplyBurn && effect != AbilityEffect.Freeze && effect != AbilityEffect.Stun) ||
+                 chainPowerRatio <= 0f || maxTargets != 1 ||
+                 targetRule == AbilityTargetRule.EnemyAll || targetRule == AbilityTargetRule.AllEnemies ||
+                 targetRule == AbilityTargetRule.AllyAll || targetRule == AbilityTargetRule.AllAllies))
+            { error = id + ": chaining requires a supported hostile effect, one single-target rule and a positive ratio."; return false; }
             if (resource == AbilityResource.None && resourceCost != 0)
             { error = id + ": resource cost must be zero when resource is None."; return false; }
+            if (resource != AbilityResource.None)
+            { error = id + ": Mana/Energy pools are not implemented in the current battle runtime."; return false; }
             if ((effect == AbilityEffect.ApplyBurn || effect == AbilityEffect.Freeze || effect == AbilityEffect.Stun ||
                  effect == AbilityEffect.BuffAttack || effect == AbilityEffect.DebuffAttack) && durationTurns < 1)
             { error = id + ": this effect requires durationTurns >= 1."; return false; }
@@ -154,6 +164,10 @@ namespace Glika.Summoners
         {
             if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(displayName))
             { error = "Passive ID and display name are required."; return false; }
+            if (!Enum.IsDefined(typeof(PassiveTrigger), trigger) || !Enum.IsDefined(typeof(AbilityEffect), effect) ||
+                !Enum.IsDefined(typeof(AbilityTargetRule), targetRule))
+            { error = id + ": unsupported enum value."; return false; }
+            if (effect == AbilityEffect.Summon) { error = id + ": Summon effect is not implemented by the current battle runtime."; return false; }
             if (float.IsNaN(power) || float.IsInfinity(power) || power < 0f ||
                 float.IsNaN(chance) || float.IsInfinity(chance) || chance < 0f || chance > 1f ||
                 durationTurns < 0 || internalCooldownTurns < 0 || maxActivationsPerBattle < 0)

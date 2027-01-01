@@ -62,9 +62,13 @@ namespace Glika.Summoners
                 context.Log(ability.DisplayName + ": cooldown " + request.RuntimeState.CooldownRemaining + ".");
                 return false;
             }
+            int targetLimit = ability.TargetRule == AbilityTargetRule.EnemyAll ||
+                ability.TargetRule == AbilityTargetRule.AllEnemies ||
+                ability.TargetRule == AbilityTargetRule.AllyAll ||
+                ability.TargetRule == AbilityTargetRule.AllAllies ? 8 : ability.MaxTargets;
             if (!context.TryResolveTargets(ability.TargetRule, request.Caster, request.SelectedTarget,
-                    request.Allies, request.Enemies, ability.MaxTargets, out IList<object> targets) ||
-                targets == null || targets.Count == 0 || targets.Count > ability.MaxTargets)
+                    request.Allies, request.Enemies, targetLimit, out IList<object> targets) ||
+                targets == null || targets.Count == 0 || targets.Count > targetLimit)
             {
                 context.Log(ability.DisplayName + ": no valid target.");
                 return false;

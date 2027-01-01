@@ -15,6 +15,7 @@ namespace Glika.Summoners
 
     public interface IPassiveExecutionContext
     {
+        bool IsRelevant(PassiveTrigger trigger, object passiveOwner, object source, object target);
         bool TryApply(PassiveDefinition passive, object owner, object eventTarget, float magnitude);
         void Log(string message);
     }
@@ -94,9 +95,11 @@ namespace Glika.Summoners
             Registration[] snapshot = registrations.ToArray();
             foreach (Registration item in snapshot)
             {
-                if (item.Definition.Trigger != passiveEvent.Trigger || !item.State.CanActivate(item.Definition))
+                if (item.Definition.Trigger != passiveEvent.Trigger || !item.State.CanActivate(item.Definition) ||
+                    !context.IsRelevant(passiveEvent.Trigger, item.Owner, passiveEvent.Source, passiveEvent.Target))
                     continue;
-                if (UnityEngine.Random.value > item.Definition.Chance) continue;
+                if (item.Definition.Chance <= 0f ||
+                    (item.Definition.Chance < 1f && UnityEngine.Random.value > item.Definition.Chance)) continue;
                 if (!context.TryApply(item.Definition, item.Owner, passiveEvent.Target, passiveEvent.Magnitude))
                     continue;
                 item.State.MarkActivated(item.Definition);

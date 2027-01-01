@@ -1080,7 +1080,7 @@ battle = battle.replace(
     "string[] partyIds = allies.Select(x => string.IsNullOrEmpty(x.CreatureId) ? x.Name : x.CreatureId).ToArray();", 1)
 battle = battle.replace(
     "CampaignProgress.GetEquippedEquipment(spec.Name)",
-    "CampaignProgress.GetEquippedEquipment(spec.CreatureId ?? spec.Name)", 1)
+    "(!string.IsNullOrEmpty(spec.InstanceId) ? CampaignProgress.GetEquippedEquipmentForInstance(spec.InstanceId) : CampaignProgress.GetEquippedEquipment(spec.CreatureId ?? spec.Name))", 1)
 battle = battle.replace(
     "CampaignProgress.GetCreatureHealthPermille(spec.Name)",
     "(!string.IsNullOrEmpty(spec.InstanceId) ? CollectionRosterService.GetHealthPermille(spec.InstanceId) : CampaignProgress.GetCreatureHealthPermille(spec.CreatureId ?? spec.Name))", 1)
@@ -1123,6 +1123,11 @@ def replace_once(text, old, new, label):
     return text.replace(old, new, 1)
 
 campaign = replace_once(campaign,
+    "    public sealed class EquippedItemData { public string CreatureId; public string ItemId; }",
+    "    public sealed class EquippedItemData { public string CreatureId; public string InstanceId; public string ItemId; }",
+    "instance-bound equipment data model")
+
+campaign = replace_once(campaign,
     "                if (item != null && !string.IsNullOrEmpty(item.Id)) validItems.Add(item.Id);",
     "                if (item != null && !string.IsNullOrEmpty(item.Id)) validItems.Add(item.Id);\n            validItems.Add(\"BASIC_SUMMON_SCROLL\");\n            validItems.Add(\"RARE_SUMMON_SCROLL\");\n            validItems.Add(\"LEGENDARY_SUMMON_SCROLL\");",
     "basic summon scroll inventory normalization")
@@ -1131,14 +1136,14 @@ campaign = replace_once(campaign,
     "    [Serializable]\n    public sealed class InventoryItemData",
     "    [Serializable]\n    public sealed class OwnedCreatureData\n    {\n        public string CreatureId;\n        public string Rarity;\n        public long AcquiredUtcTicks;\n    }\n\n    [Serializable]\n    public sealed class InventoryItemData",
     "owned data model")
-campaign = replace_once(campaign, "public int SaveVersion = 3;", "public int SaveVersion = 4;", "save version")
+campaign = replace_once(campaign, "public int SaveVersion = 3;", "public int SaveVersion = 5;", "save version")
 campaign = replace_once(campaign,
     "        public CreatureHealthData[] CreatureHealth = Array.Empty<CreatureHealthData>();",
     "        public CreatureHealthData[] CreatureHealth = Array.Empty<CreatureHealthData>();\n        public OwnedCreatureData[] OwnedCreatures = Array.Empty<OwnedCreatureData>();\n        public bool StarterRareRewardClaimed;",
     "collection fields")
 campaign = replace_once(campaign,
     "            if (loaded.SaveVersion != 3) return;\n",
-    "            if (loaded.SaveVersion == 3)\n            {\n                loaded.OwnedCreatures = Array.Empty<OwnedCreatureData>();\n                loaded.StarterRareRewardClaimed = false;\n                loaded.SaveVersion = 4;\n            }\n            if (loaded.SaveVersion != 4) return;\n",
+    "            if (loaded.SaveVersion == 3)\n            {\n                loaded.OwnedCreatures = Array.Empty<OwnedCreatureData>();\n                loaded.StarterRareRewardClaimed = false;\n                loaded.SaveVersion = 4;\n            }\n            if (loaded.SaveVersion == 4) loaded.SaveVersion = 5;\n            if (loaded.SaveVersion != 5) return;\n",
     "save migration")
 campaign = replace_once(campaign,
     "            if (loaded.CreatureHealth == null) loaded.CreatureHealth = Array.Empty<CreatureHealthData>();",
@@ -1146,7 +1151,7 @@ campaign = replace_once(campaign,
     "collection null guard")
 campaign = replace_once(campaign,
     "(loaded.SaveVersion != 1 && loaded.SaveVersion != 2 && loaded.SaveVersion != 3)",
-    "(loaded.SaveVersion != 1 && loaded.SaveVersion != 2 && loaded.SaveVersion != 3 && loaded.SaveVersion != 4)",
+    "(loaded.SaveVersion != 1 && loaded.SaveVersion != 2 && loaded.SaveVersion != 3 && loaded.SaveVersion != 4 && loaded.SaveVersion != 5)",
     "save reader versions")
 campaign = replace_once(campaign,
     "            data.CreatureHealth = savedHealth.ToArray();\n        }",
@@ -1221,7 +1226,112 @@ campaign = replace_once(campaign,
     "        private static bool IsKnownCreature(string creatureId)\n        {\n            if (!string.IsNullOrEmpty(creatureId) && creatureId.StartsWith(\"GLK-\", StringComparison.Ordinal))\n                return SummonService.TryGetCreatureStats(creatureId, out int hp, out int attack, out int defense, out int speed, out string element);\n            switch (creatureId)",
     "catalog creature health IDs")
 
+
+collection_api += """
+        public static bool IsEquipmentEquippedByAnotherInstance(string itemId, string instanceId)
+        {
+            EnsureLoaded();
+            return Array.Exists(current.EquippedItems, x => x != null && x.ItemId == itemId &&
+                x.InstanceId != instanceId);
+        }
+
+        public static EquipmentDefinition GetEquippedEquipmentForInstance(string instanceId)
+        {
+            EnsureLoaded();
+            if (string.IsNullOrEmpty(instanceId)) return null;
+            var entry = Array.Find(current.EquippedItems, x => x != null && x.InstanceId == instanceId);
+            return entry == null ? null : EquipmentCatalog.Get(entry.ItemId);
+        }
+
+        public static bool EquipEquipmentForInstance(string instanceId, string creatureId, string itemId)
+        {
+            EnsureLoaded();
+            if (string.IsNullOrEmpty(instanceId) || instanceId.Length > 64 ||
+                !IsKnownCreature(creatureId) || EquipmentCatalog.Get(itemId) == null) return false;
+            var already = Array.Find(current.EquippedItems, x => x != null && x.InstanceId == instanceId);
+            if (already == null)
+                already = Array.Find(current.EquippedItems, x => x != null &&
+                    string.IsNullOrEmpty(x.InstanceId) && x.CreatureId == creatureId);
+            if (already != null && already.ItemId == itemId && already.InstanceId == instanceId) return true;
+            var otherOwner = Array.Find(current.EquippedItems, x => x != null && x.ItemId == itemId && x != already);
+            if (otherOwner != null || GetInventoryQuantity(itemId) <= 0) return false;
+
+            string previous = JsonUtility.ToJson(current);
+            if (already != null) ChangeInventoryQuantity(already.ItemId, 1);
+            ChangeInventoryQuantity(itemId, -1);
+            if (already == null)
+            {
+                var list = new System.Collections.Generic.List<EquippedItemData>(current.EquippedItems);
+                list.Add(new EquippedItemData { CreatureId = creatureId, InstanceId = instanceId, ItemId = itemId });
+                current.EquippedItems = list.ToArray();
+            }
+            else
+            {
+                already.CreatureId = creatureId;
+                already.InstanceId = instanceId;
+                already.ItemId = itemId;
+            }
+            if (Save()) return true;
+            current = JsonUtility.FromJson<CampaignSaveData>(previous) ?? new CampaignSaveData();
+            return false;
+        }
+
+        public static bool UnequipEquipmentForInstance(string instanceId)
+        {
+            EnsureLoaded();
+            if (string.IsNullOrEmpty(instanceId)) return false;
+            var equipped = Array.Find(current.EquippedItems, x => x != null && x.InstanceId == instanceId);
+            if (equipped == null) return false;
+            string previous = JsonUtility.ToJson(current);
+            ChangeInventoryQuantity(equipped.ItemId, 1);
+            current.EquippedItems = Array.FindAll(current.EquippedItems, x => x != equipped);
+            if (Save()) return true;
+            current = JsonUtility.FromJson<CampaignSaveData>(previous) ?? new CampaignSaveData();
+            return false;
+        }
+
+        public static bool MigrateLegacyEquipmentToInstances(string[] creatureIds, string[] instanceIds)
+        {
+            EnsureLoaded();
+            if (creatureIds == null || instanceIds == null || creatureIds.Length != instanceIds.Length) return false;
+            var firstInstanceByCreature = new System.Collections.Generic.Dictionary<string, string>(StringComparer.Ordinal);
+            for (int i = 0; i < creatureIds.Length; i++)
+                if (!string.IsNullOrEmpty(creatureIds[i]) && !string.IsNullOrEmpty(instanceIds[i]) &&
+                    !firstInstanceByCreature.ContainsKey(creatureIds[i]))
+                    firstInstanceByCreature.Add(creatureIds[i], instanceIds[i]);
+
+            string previous = JsonUtility.ToJson(current);
+            bool changed = false;
+            foreach (var entry in current.EquippedItems ?? Array.Empty<EquippedItemData>())
+            {
+                if (entry == null || !string.IsNullOrEmpty(entry.InstanceId) || string.IsNullOrEmpty(entry.CreatureId)) continue;
+                if (!firstInstanceByCreature.TryGetValue(entry.CreatureId, out string instanceId)) continue;
+                entry.InstanceId = instanceId;
+                changed = true;
+            }
+            if (!changed) return true;
+            if (Save()) return true;
+            current = JsonUtility.FromJson<CampaignSaveData>(previous) ?? new CampaignSaveData();
+            return false;
+        }
+
+"""
+
 campaign = replace_once(campaign, "        private static int SaturatingAdd(int currentValue, int increment)", collection_api + "        private static int SaturatingAdd(int currentValue, int increment)", "collection API")
+
+# Keep the old starter-roster equipment API isolated from instance-bound summon equipment.
+campaign = replace_once(campaign,
+    "var alreadyEquipped = Array.Find(current.EquippedItems, x => x != null && x.CreatureId == creatureId);",
+    "var alreadyEquipped = Array.Find(current.EquippedItems, x => x != null && string.IsNullOrEmpty(x.InstanceId) && x.CreatureId == creatureId);",
+    "legacy equipment owner lookup")
+campaign = replace_once(campaign,
+    "var otherOwner = Array.Find(current.EquippedItems, x => x != null && x.CreatureId != creatureId && x.ItemId == itemId);",
+    "var otherOwner = Array.Find(current.EquippedItems, x => x != null && x.ItemId == itemId && x != alreadyEquipped);",
+    "legacy equipment unique item guard")
+campaign = replace_once(campaign,
+    "var entry = Array.Find(current.EquippedItems, x => x != null && x.CreatureId == creatureId);",
+    "var entry = Array.Find(current.EquippedItems, x => x != null && string.IsNullOrEmpty(x.InstanceId) && x.CreatureId == creatureId);",
+    "legacy equipment lookup")
 
 # Keep dynamically catalogued GLK-* creatures when normalizing campaign save data.
 campaign = replace_once(campaign,
@@ -1235,6 +1345,40 @@ campaign = campaign.replace(creature_whitelist_check, "!IsKnownCreature(entry.Cr
 if creature_whitelist_check in campaign:
     raise SystemExit("CampaignProgress still contains starter-only creature filtering")
 
+campaign = replace_once(campaign,
+    "            var usedCreatures = new System.Collections.Generic.HashSet<string>();",
+    "            var usedOwners = new System.Collections.Generic.HashSet<string>();",
+    "equipment owner uniqueness set")
+campaign = replace_once(campaign,
+    "            foreach (var entry in data.EquippedItems ?? Array.Empty<EquippedItemData>())\n            {",
+    "            foreach (var entry in data.EquippedItems ?? Array.Empty<EquippedItemData>())\n            {\n                string ownerKey = string.IsNullOrEmpty(entry == null ? null : entry.InstanceId) ? \"CREATURE:\" + (entry == null ? string.Empty : entry.CreatureId) : \"INSTANCE:\" + entry.InstanceId;",
+    "equipment owner key")
+campaign = replace_once(campaign,
+    "usedCreatures.Contains(entry.CreatureId) || usedItems.Contains(entry.ItemId)",
+    "usedOwners.Contains(ownerKey) || usedItems.Contains(entry.ItemId)",
+    "equipment owner uniqueness check")
+campaign = replace_once(campaign,
+    "                usedCreatures.Add(entry.CreatureId);",
+    "                usedOwners.Add(ownerKey);",
+    "record equipment owner")
+
+# Refuse to overwrite an unreadable campaign save with a fresh empty state.
+campaign = replace_once(campaign,
+    "        private static CampaignSaveData current;",
+    "        private static CampaignSaveData current;\n        private static bool saveBlocked;",
+    "campaign save recovery guard state")
+campaign = replace_once(campaign,
+    "            EnsureLoaded();\n            try\n            {\n                string path = GetSavePath();",
+    "            EnsureLoaded();\n            if (saveBlocked) { Debug.LogError(\"GLIKA campaign save is unreadable; writes are blocked to protect existing data.\"); return false; }\n            try\n            {\n                string path = GetSavePath();",
+    "block campaign writes after failed recovery")
+campaign = replace_once(campaign,
+    "            if (loaded == null) return;",
+    "            if (loaded == null)\n            {\n                if (File.Exists(path) || File.Exists(backupPath))\n                {\n                    saveBlocked = true;\n                    Debug.LogError(\"GLIKA campaign save and backup are unreadable or unsupported. Existing files were preserved; no empty save will be written.\");\n                }\n                return;\n            }",
+    "detect unrecoverable campaign save")
+campaign = replace_once(campaign,
+    "                var loaded = JsonUtility.FromJson<CampaignSaveData>(File.ReadAllText(path));",
+    "                string json = File.ReadAllText(path);\n                string trimmed = json == null ? string.Empty : json.Trim();\n                if (string.IsNullOrEmpty(trimmed) || !trimmed.StartsWith(\"{\", StringComparison.Ordinal) || !trimmed.EndsWith(\"}\", StringComparison.Ordinal) || !trimmed.Contains(\"SaveVersion\")) return null;\n                var loaded = JsonUtility.FromJson<CampaignSaveData>(trimmed);",
+    "strict campaign save validation")
 campaign_path.write_text(campaign, encoding="utf-8")
 
 target = RUNTIME_DIR / "SummonService.cs"
@@ -1532,6 +1676,16 @@ for module in (collection_module, squad_module, ui_module):
 shutil.copyfile(collection_module, RUNTIME_DIR / "CollectionRosterService.cs")
 shutil.copyfile(squad_module, RUNTIME_DIR / "SquadRosterService.cs")
 shutil.copyfile(ui_module, RUNTIME_DIR / "CollectionRosterPanel.cs")
+
+# Focused EditMode tests are copied only into the disposable Unity project.
+editmode_source = PATCH_DIR / "Tests" / "EditMode"
+editmode_target = PROJECT / "Assets" / "Tests" / "EditMode"
+for test_name in ("GLIKA.Summoners.EditModeTests.asmdef", "EquipmentInstancePersistenceTests.cs"):
+    source_file = editmode_source / test_name
+    if not source_file.is_file():
+        raise SystemExit("Missing equipment EditMode test source: " + str(source_file))
+    editmode_target.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source_file, editmode_target / test_name)
 
 
 # Align generated legacy starter SkillDefinition assets with the live battle contract.

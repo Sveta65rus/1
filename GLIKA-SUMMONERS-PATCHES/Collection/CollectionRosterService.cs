@@ -50,6 +50,7 @@ namespace Glika.Summoners
         public const int SquadCapacity = 5;
         private const string SaveName = "glika_collection_roster.json";
         private static CollectionSaveData data;
+        private static bool saveBlocked;
 
         public static bool StarterRewardClaimed { get { EnsureLoaded(); return data.StarterRewardClaimed; } }
         public static int Shards { get { EnsureLoaded(); return data.Shards; } }
@@ -325,11 +326,37 @@ namespace Glika.Summoners
         private static void EnsureLoaded()
         {
             if (data != null) return;
-            data = new CollectionSaveData();
             string path = SavePath();
-            CollectionSaveData loaded = Read(path) ?? Read(path + ".bak");
-            if (loaded == null || (loaded.SaveVersion != 1 && loaded.SaveVersion != 2)) { EnsureSquadSize(); ImportLegacyCampaignCollection(); return; }
+            string backupPath = path + ".bak";
+            bool primaryExists = File.Exists(path);
+            bool backupExists = File.Exists(backupPath);
+            CollectionSaveData loaded = Read(path);
+            bool restoredFromBackup = false;
+            if (loaded == null || (loaded.SaveVersion != 1 && loaded.SaveVersion != 2))
+            {
+                loaded = backupExists ? Read(backupPath) : null;
+                if (loaded != null && loaded.SaveVersion != 1 && loaded.SaveVersion != 2) loaded = null;
+                restoredFromBackup = loaded != null;
+            }
+            if (loaded == null)
+            {
+                data = new CollectionSaveData();
+                EnsureSquadSize();
+                if (primaryExists || backupExists)
+                {
+                    saveBlocked = true;
+                    Debug.LogError("GLIKA collection save and backup are unreadable or unsupported. Existing files were preserved; no empty collection will be written.");
+                    return;
+                }
+                ImportLegacyCampaignCollection();
+                return;
+            }
             data = loaded;
+            if (restoredFromBackup)
+            {
+                try { File.Copy(backupPath, path, true); }
+                catch (Exception e) { Debug.LogWarning("GLIKA collection backup recovered in memory but primary save could not be restored: " + e.Message); }
+            }
             data.SaveVersion = 2; // v1 migration: Stars defaults to 1 in JsonUtility.
             if (data.Creatures == null) data.Creatures = Array.Empty<CollectionCreatureInstance>();
             if (data.ClaimedRewardIds == null) data.ClaimedRewardIds = Array.Empty<string>();
@@ -353,29 +380,53 @@ namespace Glika.Summoners
 
         private static void ImportLegacyCampaignCollection()
         {
-            if (data.LegacyCampaignImported) return;
-            data.LegacyCampaignImported = true;
-            try
+            if (!data.LegacyCampaignImported)
             {
-                data.StarterRewardClaimed = data.StarterRewardClaimed || CampaignProgress.Current.StarterRareRewardClaimed;
-                foreach (string creatureId in CampaignProgress.GetOwnedCreatureIds())
+                string previous = JsonUtility.ToJson(data);
+                data.LegacyCampaignImported = true;
+                try
                 {
-                    if (string.IsNullOrEmpty(creatureId) || data.Creatures.Any(x => x.CreatureId == creatureId)) continue;
-                    string rarity = SummonService.GetCreatureRarity(creatureId);
-                    if (!IsValidRarity(rarity)) continue;
-                    var list = new List<CollectionCreatureInstance>(data.Creatures);
-                    list.Add(new CollectionCreatureInstance { InstanceId = Guid.NewGuid().ToString("N"), CreatureId = creatureId,
-                        Rarity = rarity, AcquiredUtcTicks = DateTime.UtcNow.Ticks, IsNew = false });
-                    data.Creatures = list.ToArray();
+                    data.StarterRewardClaimed = data.StarterRewardClaimed || CampaignProgress.Current.StarterRareRewardClaimed;
+                    foreach (string creatureId in CampaignProgress.GetOwnedCreatureIds())
+                    {
+                        if (string.IsNullOrEmpty(creatureId) || data.Creatures.Any(x => x.CreatureId == creatureId)) continue;
+                        string rarity = SummonService.GetCreatureRarity(creatureId);
+                        if (!IsValidRarity(rarity)) continue;
+                        var list = new List<CollectionCreatureInstance>(data.Creatures);
+                        list.Add(new CollectionCreatureInstance { InstanceId = Guid.NewGuid().ToString("N"), CreatureId = creatureId,
+                            Rarity = rarity, AcquiredUtcTicks = DateTime.UtcNow.Ticks, IsNew = false });
+                        data.Creatures = list.ToArray();
+                    }
+                }
+                catch (Exception e) { Debug.LogWarning("GLIKA legacy collection import failed: " + e.Message); }
+                if (!Save())
+                {
+                    data = JsonUtility.FromJson<CollectionSaveData>(previous) ?? new CollectionSaveData();
+                    return;
                 }
             }
-            catch (Exception e) { Debug.LogWarning("GLIKA legacy collection import failed: " + e.Message); }
-            Save();
+
+            // Map old CreatureId-bound gear to one stable owned copy. Sorting by acquisition
+            // time makes the migration deterministic; duplicates retain independent empty slots.
+            var ordered = data.Creatures.Where(x => x != null)
+                .OrderBy(x => x.AcquiredUtcTicks).ThenBy(x => x.InstanceId, StringComparer.Ordinal).ToArray();
+            CampaignProgress.MigrateLegacyEquipmentToInstances(
+                ordered.Select(x => x.CreatureId).ToArray(),
+                ordered.Select(x => x.InstanceId).ToArray());
         }
 
         private static CollectionSaveData Read(string path)
         {
-            try { return File.Exists(path) ? JsonUtility.FromJson<CollectionSaveData>(File.ReadAllText(path)) : null; }
+            try
+            {
+                if (!File.Exists(path)) return null;
+                string json = File.ReadAllText(path);
+                string trimmed = json == null ? string.Empty : json.Trim();
+                if (string.IsNullOrEmpty(trimmed) || !trimmed.StartsWith("{", StringComparison.Ordinal) ||
+                    !trimmed.EndsWith("}", StringComparison.Ordinal) || !trimmed.Contains("\"SaveVersion\"")) return null;
+                var loaded = JsonUtility.FromJson<CollectionSaveData>(trimmed);
+                return loaded != null ? loaded : null;
+            }
             catch (Exception e) { Debug.LogWarning("GLIKA collection save read failed: " + e.Message); return null; }
         }
 
@@ -383,6 +434,11 @@ namespace Glika.Summoners
 
         private static bool Save()
         {
+            if (saveBlocked)
+            {
+                Debug.LogError("GLIKA collection save is unreadable; writes are blocked to protect existing data.");
+                return false;
+            }
             try
             {
                 string path = SavePath();

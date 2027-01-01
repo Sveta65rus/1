@@ -14,14 +14,16 @@ namespace Glika.Summoners
         private static readonly string[] Starters = { "IGNIS", "SHIP", "BRUM", "FROST", "VOLT" };
 
         private RectTransform root, grid;
-        private Text countText, heroName, heroKind, heroStats, heroSkill, squadTitle, message;
+        private Text countText, heroName, heroKind, heroStats, heroSkill, squadTitle, message, equipmentText;
         private RawImage heroPicture;
         private Button rarityButton, classButton, ownedButton, addButton, upgradeButton;
+        private Button equipmentNextButton, equipmentActionButton, equipmentRemoveButton;
+        private int selectedEquipmentIndex;
         private readonly Button[] summonButtons = new Button[3];
         private readonly Button[] squadSlots = new Button[5];
         private readonly RawImage[] squadPictures = new RawImage[5];
         private readonly List<GameObject> cards = new List<GameObject>();
-        private string selectedId, rarityFilter = "", classFilter = "";
+        private string selectedId, selectedInstanceId, rarityFilter = "", classFilter = "";
         private bool ownedOnly;
 
         public void Initialize(Transform parent, Action close)
@@ -65,8 +67,12 @@ namespace Glika.Summoners
             heroPicture = GlikaUi.Picture(root, null, 1320, 405, 380, 380);
             heroName = GlikaUi.Label(root, "", 1700, 240, 370, 60, 44, Color.white, TextAnchor.MiddleLeft);
             heroKind = GlikaUi.Label(root, "", 1700, 312, 370, 80, 26, GlikaUi.Mint, TextAnchor.MiddleLeft);
-            heroStats = GlikaUi.Label(root, "", 1700, 468, 370, 230, 27, GlikaUi.Mint, TextAnchor.UpperLeft);
-            heroSkill = GlikaUi.Label(root, "", 1508, 610, 730, 60, 25, GlikaUi.GoldText);
+            heroStats = GlikaUi.Label(root, "", 1700, 420, 370, 150, 24, GlikaUi.Mint, TextAnchor.UpperLeft);
+            heroSkill = GlikaUi.Label(root, "", 1508, 520, 730, 42, 21, GlikaUi.GoldText);
+            equipmentText = GlikaUi.Label(root, "", 1508, 565, 730, 32, 17, GlikaUi.Mint);
+            equipmentNextButton = GlikaUi.Button(root, "СЛЕДУЮЩИЙ ПРЕДМЕТ", 1300, 610, 190, 42, 17, GlikaUi.Green, GlikaUi.Dark, NextEquipment);
+            equipmentActionButton = GlikaUi.Button(root, "КУПИТЬ / НАДЕТЬ", 1508, 610, 190, 42, 17, GlikaUi.Green, GlikaUi.Dark, BuyOrEquipSelected);
+            equipmentRemoveButton = GlikaUi.Button(root, "СНЯТЬ", 1716, 610, 190, 42, 17, GlikaUi.Green, GlikaUi.Dark, UnequipSelected);
             addButton = GlikaUi.Button(root, "В ОТРЯД", 1300, 672, 320, 72, 30, GlikaUi.Green, GlikaUi.Bright, ToggleSquad);
             upgradeButton = GlikaUi.Button(root, "УЛУЧШИТЬ", 1660, 672, 320, 72, 28, GlikaUi.Green, GlikaUi.Dark, Upgrade);
 
@@ -118,6 +124,14 @@ namespace Glika.Summoners
         private static CollectionCreatureInstance Best(CollectionCreatureInstance[] owned, string id) =>
             owned.Where(x => x.CreatureId == id).OrderByDescending(x => x.Stars).ThenByDescending(x => x.AcquiredUtcTicks).FirstOrDefault();
 
+        private static CollectionCreatureInstance Selected(CollectionCreatureInstance[] owned, string id, string instanceId)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            if (!string.IsNullOrEmpty(instanceId))
+                return owned.FirstOrDefault(x => x.CreatureId == id && x.InstanceId == instanceId);
+            return Best(owned, id);
+        }
+
         public void Refresh()
         {
             if (root == null) return;
@@ -136,28 +150,45 @@ namespace Glika.Summoners
                 .OrderByDescending(id => mine.Contains(id))
                 .ThenByDescending(id => RarityOrder(SummonService.GetCreatureRarity(id)))
                 .ThenBy(id => SummonService.GetCreatureName(id)).ToList();
-            if (!shown.Contains(selectedId)) selectedId = shown.FirstOrDefault();
+            if (!shown.Contains(selectedId)) { selectedId = shown.FirstOrDefault(); selectedInstanceId = null; }
+            if (!string.IsNullOrEmpty(selectedInstanceId) && !owned.Any(x => x.InstanceId == selectedInstanceId))
+                selectedInstanceId = null;
+            if (string.IsNullOrEmpty(selectedInstanceId) && !string.IsNullOrEmpty(selectedId))
+                selectedInstanceId = Best(owned, selectedId)?.InstanceId;
 
             foreach (var card in cards) { card.SetActive(false); Destroy(card); }
             cards.Clear();
-            foreach (string id in shown) cards.Add(Card(id, mine.Contains(id)).gameObject);
+            foreach (string id in shown)
+            {
+                var copies = owned.Where(x => x.CreatureId == id)
+                    .OrderByDescending(x => x.AcquiredUtcTicks).ThenBy(x => x.InstanceId, StringComparer.Ordinal).ToArray();
+                if (copies.Length == 0) cards.Add(Card(id, null).gameObject);
+                else foreach (var copy in copies) cards.Add(Card(id, copy).gameObject);
+            }
             ShowHero(owned);
             ShowSquad(owned);
             ShowScrolls();
         }
 
-        private Button Card(string id, bool has)
+        private Button Card(string id, CollectionCreatureInstance instance)
         {
-            bool chosen = id == selectedId;
+            bool has = instance != null;
+            bool chosen = id == selectedId && has && instance.InstanceId == selectedInstanceId;
             var button = GlikaUi.Button(grid, "", 0, 0, 202, 246, 26, RarityColor(SummonService.GetCreatureRarity(id)),
-                chosen ? new Color32(20, 80, 52, 245) : GlikaUi.Glass, () => { selectedId = id; message.text = ""; Refresh(); });
+                chosen ? new Color32(20, 80, 52, 245) : GlikaUi.Glass, () =>
+                {
+                    selectedId = id;
+                    selectedInstanceId = instance == null ? null : instance.InstanceId;
+                    message.text = "";
+                    Refresh();
+                });
             if (chosen) ((Image)button.targetGraphic).sprite = GlikaUi.Box(new Color32(20, 80, 52, 245), Color.white, 6);
             string name = SummonService.GetCreatureName(id);
             var picture = GlikaUi.Picture(button.transform, "Creatures/" + name, 0, 0, 0, 0);
             Fix(picture.rectTransform, 100f, 8f, 180f, 180f);
             if (!has) picture.color = new Color(.10f, .28f, .20f, 1f);
             var label = button.transform.Find("Label").GetComponent<Text>();
-            label.text = has ? T(name) : "???";
+            label.text = !has ? "???" : T(name) + "\nКОПИЯ • " + instance.InstanceId.Substring(0, Math.Min(6, instance.InstanceId.Length));
             label.color = has ? Color.white : GlikaUi.Grey;
             label.alignment = TextAnchor.LowerCenter;
             label.rectTransform.offsetMin = new Vector2(0f, 14f);
@@ -184,7 +215,7 @@ namespace Glika.Summoners
         private void ShowHero(CollectionCreatureInstance[] owned)
         {
             bool any = !string.IsNullOrEmpty(selectedId);
-            var entry = any ? Best(owned, selectedId) : null;
+            var entry = any ? Selected(owned, selectedId, selectedInstanceId) : null;
             string name = any ? SummonService.GetCreatureName(selectedId) : "";
             string rarity = any ? SummonService.GetCreatureRarity(selectedId) : "";
             heroPicture.texture = any ? Resources.Load<Texture2D>("Creatures/" + name) : null;
@@ -197,9 +228,10 @@ namespace Glika.Summoners
             addButton.interactable = entry != null;
             upgradeButton.interactable = entry != null && CollectionRosterService.GetUpgradeCost(entry.InstanceId) > 0;
             Caption(upgradeButton, "УЛУЧШИТЬ");
+            RefreshEquipment(entry);
             Caption(addButton, "В ОТРЯД");
             if (!any) return;
-            if (entry == null) { heroStats.text = "Откройте героя\nпризывом."; return; }
+            if (entry == null) { heroStats.text = "Откройте героя\nпризывом."; RefreshEquipment(null); return; }
 
             CollectionRosterService.MarkViewed(entry.InstanceId);
             float stars = CollectionRosterService.GetStarStatMultiplier(entry.InstanceId);
@@ -207,6 +239,10 @@ namespace Glika.Summoners
                 heroStats.text = "Стихия: " + T(element).ToLower() + "\nЗдоровье " + Mathf.RoundToInt(hp * stars) +
                     "\nАтака " + Mathf.RoundToInt(attack * stars) + "\nЗащита " + Mathf.RoundToInt(defense * stars) +
                     "\nСкорость " + speed + "\nЗвёзды " + entry.Stars + " из " + CollectionRosterService.MaxStars;
+            var equippedItem = CampaignProgress.GetEquippedEquipmentForInstance(entry.InstanceId);
+            if (equippedItem != null)
+                heroStats.text += "\\nЭкипировка: +" + equippedItem.Health + " HP  +" + equippedItem.Attack +
+                    " ATK  +" + equippedItem.Defense + " DEF  +" + equippedItem.Speed + " SPD";
             if (SummonService.TryGetCreatureSkillData(selectedId, out string skill, out string effect, out float power, out int cooldown,
                     out string target, out int duration, out int secondary, out bool chain, out float ratio))
                 heroSkill.text = "Умение «" + T(skill) + "»: " + T(effect).ToLower() + ", " + T(target);
@@ -252,15 +288,88 @@ namespace Glika.Summoners
                 return;
             }
             selectedId = result.CreatureId;
+            selectedInstanceId = CollectionRosterService.GetAll()
+                .Where(x => x.CreatureId == result.CreatureId)
+                .OrderByDescending(x => x.AcquiredUtcTicks).Select(x => x.InstanceId).FirstOrDefault();
             rarityFilter = ""; classFilter = "";
             message.text = "Новый герой: " + T(result.DisplayName);
             Refresh();
             GlikaSummonCinematicOverlay.Play(root, result);
         }
 
+        private void RefreshEquipment(CollectionCreatureInstance entry)
+        {
+            bool selected = entry != null;
+            if (equipmentNextButton != null) equipmentNextButton.interactable = selected && EquipmentCatalog.Items.Count > 0;
+            if (equipmentActionButton != null) equipmentActionButton.interactable = selected;
+            var equipped = selected ? CampaignProgress.GetEquippedEquipmentForInstance(entry.InstanceId) : null;
+            if (equipmentRemoveButton != null) equipmentRemoveButton.interactable = equipped != null;
+            var item = EquipmentCatalog.Items.Count > 0
+                ? EquipmentCatalog.Items[Mathf.Clamp(selectedEquipmentIndex, 0, EquipmentCatalog.Items.Count - 1)] : null;
+            if (!selected)
+            {
+                equipmentText.text = "Экипировка: выберите конкретную копию героя.";
+                return;
+            }
+            equipmentText.text = "Надето: " + (equipped == null ? "нет" : T(equipped.Name)) +
+                "  •  Предмет: " + (item == null ? "нет" : T(item.Name)) +
+                "  •  В инвентаре: " + (item == null ? 0 : CampaignProgress.GetInventoryQuantity(item.Id)) +
+                "  •  Золото: " + CampaignProgress.Current.GoldBalance;
+        }
+
+        private void NextEquipment()
+        {
+            if (EquipmentCatalog.Items.Count == 0) return;
+            selectedEquipmentIndex = (selectedEquipmentIndex + 1) % EquipmentCatalog.Items.Count;
+            RefreshEquipment(Selected(CollectionRosterService.GetAll(), selectedId, selectedInstanceId));
+        }
+
+        private void BuyOrEquipSelected()
+        {
+            var entry = Selected(CollectionRosterService.GetAll(), selectedId, selectedInstanceId);
+            if (entry == null || EquipmentCatalog.Items.Count == 0) return;
+            var item = EquipmentCatalog.Items[Mathf.Clamp(selectedEquipmentIndex, 0, EquipmentCatalog.Items.Count - 1)];
+            var currentEquipment = CampaignProgress.GetEquippedEquipmentForInstance(entry.InstanceId);
+            if (currentEquipment != null && currentEquipment.Id == item.Id)
+            {
+                message.text = "Этот предмет уже надет на выбранную копию.";
+                RefreshEquipment(entry);
+                return;
+            }
+            if (CampaignProgress.IsEquipmentEquippedByAnotherInstance(item.Id, entry.InstanceId))
+            {
+                message.text = "Этот предмет уже надет на другую копию героя.";
+                return;
+            }
+            if (CampaignProgress.GetInventoryQuantity(item.Id) <= 0 && !CampaignProgress.PurchaseEquipment(item.Id))
+            {
+                message.text = "Не хватает золота для покупки " + T(item.Name) + ".";
+                RefreshEquipment(entry);
+                return;
+            }
+            if (!CampaignProgress.EquipEquipmentForInstance(entry.InstanceId, entry.CreatureId, item.Id))
+            {
+                message.text = "Не удалось надеть предмет. Проверьте сохранение.";
+                RefreshEquipment(entry);
+                return;
+            }
+            message.text = "Экипировка сохранена: " + T(item.Name);
+            Refresh();
+        }
+
+        private void UnequipSelected()
+        {
+            var entry = Selected(CollectionRosterService.GetAll(), selectedId, selectedInstanceId);
+            if (entry == null) return;
+            message.text = CampaignProgress.UnequipEquipmentForInstance(entry.InstanceId)
+                ? "Предмет снят и возвращён в инвентарь."
+                : "Не удалось снять предмет.";
+            Refresh();
+        }
+
         private void ToggleSquad()
         {
-            var entry = Best(CollectionRosterService.GetAll(), selectedId);
+            var entry = Selected(CollectionRosterService.GetAll(), selectedId, selectedInstanceId);
             if (entry == null) return;
             int slot = SlotOf(entry.InstanceId);
             if (slot >= 0) SquadRosterService.Remove(slot);
@@ -272,7 +381,7 @@ namespace Glika.Summoners
         // tap a place: put the chosen hero there, or free it
         private void Slot(int slot)
         {
-            var entry = Best(CollectionRosterService.GetAll(), selectedId);
+            var entry = Selected(CollectionRosterService.GetAll(), selectedId, selectedInstanceId);
             var member = SquadRosterService.GetMember(slot);
             if (entry != null && SlotOf(entry.InstanceId) < 0)
             {
@@ -284,7 +393,7 @@ namespace Glika.Summoners
 
         private void Upgrade()
         {
-            var entry = Best(CollectionRosterService.GetAll(), selectedId);
+            var entry = Selected(CollectionRosterService.GetAll(), selectedId, selectedInstanceId);
             if (entry == null) return;
             message.text = CollectionRosterService.TryUpgrade(entry.InstanceId, out string error) ? "Герой улучшен." : error;
             Refresh();

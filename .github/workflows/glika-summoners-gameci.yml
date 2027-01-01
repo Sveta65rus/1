@@ -19,6 +19,7 @@ concurrency:
 env:
   UNITY_PROJECT_PATH: GLIKA-SUMMONERS-UNITY
   UNITY_BUILDER_IMAGE: unityci/editor:ubuntu-6000.3.0f1-android-3
+  PYTHONDONTWRITEBYTECODE: '1'
 
 jobs:
   validate:
@@ -36,7 +37,10 @@ jobs:
           python-version: '3.12'
 
       - name: Validate runtime patch script syntax
-        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py GLIKA-SUMMONERS-PATCHES/ApplyAbilitySystem.py GLIKA-SUMMONERS-PATCHES/migrate_ability_catalog.py GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py GLIKA-SUMMONERS-PATCHES/validate_ability_system.py "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
+        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py GLIKA-SUMMONERS-PATCHES/ApplyCombatFxTextures.py GLIKA-SUMMONERS-PATCHES/ApplyAbilitySystem.py GLIKA-SUMMONERS-PATCHES/migrate_ability_catalog.py GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py GLIKA-SUMMONERS-PATCHES/validate_ability_system.py GLIKA-SUMMONERS-PATCHES/ApplyBattleAbilityPassiveIntegration.py GLIKA-SUMMONERS-PATCHES/validate_battle_ability_passives.py GLIKA-SUMMONERS-PATCHES/validate_instance_equipment.py GLIKA-SUMMONERS-PATCHES/validate_graphics_assets.py "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
+
+      - name: Validate graphics asset package
+        run: python GLIKA-SUMMONERS-PATCHES/validate_graphics_assets.py
 
       - name: Install C# syntax parser
         run: python -m pip install tree-sitter tree-sitter-c-sharp
@@ -58,6 +62,8 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
           python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyCombatFxTextures.py
+          python GLIKA-SUMMONERS-PATCHES/validate_instance_equipment.py --project "$DEST"
           python - <<'PY'
           from pathlib import Path
           from tree_sitter import Language, Parser
@@ -120,12 +126,13 @@ jobs:
         run: |
           python GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py
           python GLIKA-SUMMONERS-PATCHES/validate_ability_system.py
+          python GLIKA-SUMMONERS-PATCHES/validate_battle_ability_passives.py
 
       - name: Validate fighter-to-battle handoff
         run: python "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
 
   compile-unity:
-    if: ${{ github.ref == 'refs/heads/claude/review-fixes' }}
+    if: ${{ github.ref == 'refs/heads/claude/review-fixes' || github.ref == 'refs/heads/fix/battle-abilities-passives' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/battle-abilities-passives') }}
     name: Unity C# compile — no player build
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -224,10 +231,105 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  editmode-tests:
+    # EditMode tests use the same headless Editor entitlement gate as PlayMode.
+    if: ${{ (github.ref == 'refs/heads/claude/review-fixes' || github.ref == 'refs/heads/fix/battle-abilities-passives' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/battle-abilities-passives')) && vars.UNITY_HEADLESS_CI == 'true' }}
+    name: Unity EditMode — equipment persistence
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    needs: compile-unity
+    env:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Prepare disposable Unity project copy
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          SOURCE="НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY"
+          DEST="$GITHUB_WORKSPACE/GLIKA-SUMMONERS-UNITY"
+          test -d "$SOURCE"
+          test ! -e "$DEST"
+          printf '\n/GLIKA-SUMMONERS-UNITY\n' >> .git/info/exclude
+          mkdir -p "$DEST"
+          cp -a "$SOURCE/." "$DEST/"
+
+      - name: Apply runtime patches to disposable copy
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py
+          python GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py
+          python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
+          python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
+
+      - name: Verify Unity license secrets
+        shell: bash
+        run: |
+          if [[ ( -z "$UNITY_LICENSE" && -z "$UNITY_SERIAL" ) || -z "$UNITY_EMAIL" || -z "$UNITY_PASSWORD" ]]; then
+            echo "::error::Unity activation requires UNITY_EMAIL and UNITY_PASSWORD plus either UNITY_LICENSE or UNITY_SERIAL."
+            exit 1
+          fi
+
+      - name: Run Unity EditMode tests
+        shell: bash
+        timeout-minutes: 55
+        run: |
+          set -Eeuo pipefail
+          set +e
+          docker run --rm \
+            -e UNITY_LICENSE -e UNITY_SERIAL -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -v "$GITHUB_WORKSPACE/GLIKA-SUMMONERS-UNITY:/project" \
+            "$UNITY_BUILDER_IMAGE" \
+            bash -lc 'unity-editor -batchmode -nographics -projectPath /project -runTests -testPlatform EditMode -testResults /project/EditModeResults.xml -logFile /project/EditMode.log'
+          unity_exit=$?
+          set -e
+          if [[ -f GLIKA-SUMMONERS-UNITY/EditMode.log ]]; then
+            tail -n 180 GLIKA-SUMMONERS-UNITY/EditMode.log
+          fi
+          if [[ "$unity_exit" -ne 0 || ! -f GLIKA-SUMMONERS-UNITY/EditModeResults.xml ]]; then
+            echo "::error::Unity EditMode tests did not produce a successful result file."
+            exit 1
+          fi
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          root = ET.parse(Path("GLIKA-SUMMONERS-UNITY/EditModeResults.xml")).getroot()
+          result = root.attrib.get("result", "")
+          failed = int(root.attrib.get("failed", "0"))
+          passed = int(root.attrib.get("passed", "0"))
+          total = int(root.attrib.get("total", "0"))
+          print(f"EditMode result={result}; passed={passed}; failed={failed}; total={total}")
+          if result != "Passed" or failed != 0 or total == 0:
+              raise SystemExit("Unity EditMode tests failed or no tests were discovered.")
+          PY
+
+      - name: Upload EditMode test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-editmode-${{ github.run_id }}
+          path: |
+            GLIKA-SUMMONERS-UNITY/EditMode.log
+            GLIKA-SUMMONERS-UNITY/EditModeResults.xml
+          if-no-files-found: warn
+          retention-days: 7
+
   playmode-tests:
     # Unity Personal in the current Unity 6.3 Linux headless image does not grant com.unity.editor.headless.
     # Run PlayMode locally in the interactive Editor; set repository variable UNITY_HEADLESS_CI=true only when a CI-capable entitlement is available.
-    if: ${{ github.ref == 'refs/heads/claude/review-fixes' && vars.UNITY_HEADLESS_CI == 'true' }}
+    if: ${{ (github.ref == 'refs/heads/claude/review-fixes' || github.ref == 'refs/heads/fix/battle-abilities-passives' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/battle-abilities-passives')) && vars.UNITY_HEADLESS_CI == 'true' }}
     name: Unity PlayMode — Battle scene smoke test
     runs-on: ubuntu-latest
     timeout-minutes: 75
@@ -326,7 +428,7 @@ jobs:
 
   build-android:
     # The APK build does not depend on PlayMode: it needs only validation and the Unity compile check.
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-apk]') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/battle-abilities-passives') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/battle-abilities-passives') }}
     name: Android ARM64 APK — Unity 6.3
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -378,6 +480,13 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py
           python GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py
           python GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py
+          # Keep GameCI's semantic-version dirty-tree check clean after Python patch scripts.
+          rm -rf GLIKA-SUMMONERS-PATCHES/__pycache__
+          git status --short
+          if [[ -n "$(git status --porcelain)" ]]; then
+            echo "::error::Unexpected repository changes after applying disposable Unity patches."
+            exit 1
+          fi
           test -f "$UNITY_PROJECT_PATH/Assets/Editor/GlikaRuntimeShaderSetup.cs"
           test -f "$UNITY_PROJECT_PATH/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
           echo "Build-only fixes applied. Protected source folder remains unchanged."
