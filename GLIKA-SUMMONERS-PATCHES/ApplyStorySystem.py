@@ -315,7 +315,7 @@ save_anchor = """bool saved = currentStage != null && CampaignProgress.RecordVic
                         currentStage.StageNumber, currentStage.GoldReward, currentStage.ExperienceReward,
                         partyIds, partyHp, partyMaxHp);"""
 battle = replace_once(battle, save_anchor,
-    save_anchor + "\\n                    storyEligible = saved;",
+    save_anchor + "\n                    storyEligible = saved;",
     "gate story completion on successful campaign save")
 
 victory_anchors = (
