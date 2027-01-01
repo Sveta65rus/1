@@ -1087,7 +1087,7 @@ battle = battle.replace(
 
 battle = battle.replace(
     "bool saved = currentStage != null && CampaignProgress.RecordVictory(\n                        currentStage.StageNumber, currentStage.GoldReward, currentStage.ExperienceReward,\n                        partyIds, partyHp, partyMaxHp);",
-    "bool healthSaved = CollectionRosterService.SaveSquadHealth(\n                        allies.Select(x => x.InstanceId).ToArray(), allies.Select(x => x.Hp).ToArray(), allies.Select(x => x.MaxHp).ToArray());\n                    if (!healthSaved) Debug.LogWarning(\"[GLIKA] Could not persist per-instance squad health.\");\n                    bool saved = currentStage != null && CampaignProgress.RecordVictory(\n                        currentStage.StageNumber, currentStage.GoldReward, currentStage.ExperienceReward,\n                        partyIds, partyHp, partyMaxHp);\n                    if (saved && firstClear) { CollectionRosterService.GrantSquadExperience(currentStage.ExperienceReward); bool basicScrollSaved = CampaignProgress.GrantSummonScroll(\"BASIC\", 1); bool rareScrollSaved = !currentStage.IsBossStage || CampaignProgress.GrantSummonScroll(\"RARE\", 1); if (basicScrollSaved && rareScrollSaved) WriteLog(currentStage.IsBossStage ? \"BOSS FIRST CLEAR REWARD: +1 BASIC AND +1 RARE SUMMON SCROLL.\" : \"FIRST CLEAR REWARD: +1 BASIC SUMMON SCROLL.\"); else WriteLog(\"SUMMON SCROLL REWARD SAVE FAILED.\"); }", 1)
+    "bool healthSaved = CollectionRosterService.SaveSquadHealth(\n                        allies.Select(x => x.InstanceId).ToArray(), allies.Select(x => x.Hp).ToArray(), allies.Select(x => x.MaxHp).ToArray());\n                    if (!healthSaved) Debug.LogWarning(\"[GLIKA] Could not persist per-instance squad health.\");\n                    bool saved = currentStage != null && CampaignProgress.RecordVictory(\n                        currentStage.StageNumber, currentStage.GoldReward, currentStage.ExperienceReward,\n                        partyIds, partyHp, partyMaxHp);\n                    if (saved && firstClear) CollectionRosterService.GrantSquadExperience(currentStage.ExperienceReward);", 1)
 start_marker = '            WriteLog("CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING.");'
 starter_startup = """            string startupMessage = "CHOOSE A CAMPAIGN STAGE TO BEGIN THE SUMMONING.";
             if (!CollectionRosterService.StarterRewardClaimed)
@@ -1103,7 +1103,7 @@ if start_marker not in battle:
 battle = battle.replace(start_marker, starter_startup, 1)
 for required in ("CollectionRosterPanel", "rosterPanel.Initialize", "ApplyCatalogSignatureSkill",
                  "TryGetCreatureSkillData", "CollectionRosterService.GetAll()", "SquadRosterService.GetSlots",
-                 "GrantSquadExperience", "GrantSummonScroll", "basicScrollSaved", "rareScrollSaved", "BuffAttackBonus", "targetRule", "firstClear",
+                 "GrantSquadExperience", "BuffAttackBonus", "targetRule", "firstClear",
                  "definitionById.TryGetValue(instance.CreatureId, out var creatureDefinition)",
                  "instance.InstanceId, creatureDefinition)"):
     if battle.count("CollectionRosterService.GrantSquadExperience") != 1:

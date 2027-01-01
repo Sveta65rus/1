@@ -240,6 +240,12 @@ NEW_PHRASES = """            ["Ally selected: "]="Выбран союзник: "
             ["Flame Burst"]="Вспышка пламени",
             ["Absolute Zero"]="Абсолютный ноль",
             ["Overload"]="Перегрузка",
+            ["STARTER REWARD: "]="СТАРТОВАЯ НАГРАДА: ",
+            [" JOINED YOUR COLLECTION."] =" вступает в вашу коллекцию.",
+            ["ABILITY REJECTED: "]="УМЕНИЕ ОТКЛОНЕНО: ",
+            ["invalid legacy signature mapping"]="неверная привязка умения",
+            ["RUNE DROP: "]="ПОЛУЧЕНА РУНА: ",
+            ["SUMMON SCROLL REWARD SAVE FAILED."]="НЕ УДАЛОСЬ СОХРАНИТЬ НАГРАДУ СВИТКОМ.",
 """
 T = "GlikaRussianLocalization.Translate"
 

@@ -377,3 +377,23 @@ GitHub: `work/ui-responsive-increment13`
 - GitLab pipelines on the new commits all passed: Battle 3271193868 (SHA 513c2e0ec7b45efeba3612dd86df5098f3dada89), Progression 3271193941 (SHA f7af24dd7dea5e05e6078346f87805ca28cf6e6b), UI 3271195345 (SHA 48dc0d3282f1f87253d49d65eb33913a87d677e6).
 - GitHub Actions #1370 remains the compile evidence for the story-save gate: static validation and Unity 6.3 C# compile-only both SUCCESS; no PlayMode, player or APK.
 - PR #2 remains open Draft with no Claude ownership reply. No overlapping collection/ability/passive/workflow files were changed. No changes to main, baseline or protected Unity source.
+
+## 2027-01-02 — first-clear scroll duplicate and rune localization
+- Found a real reward bug: first clear granted summon scrolls twice. `ApplySummoningSystem.py` awarded BASIC, plus RARE on boss stages, then `ApplySummonAccess.py` awarded BASIC / RARE / LEGENDARY again.
+- Kept the later single-scroll rule: normal stage BASIC, boss RARE, final stage LEGENDARY. Squad experience on first clear is unchanged. CI now rejects the old duplicate `GrantSummonScroll("BASIC", 1)` / `GrantSummonScroll("RARE", 1)` path.
+- Localized rune presentation without renaming IDs: Russian rune names, set titles, ЗДР/АТК/ЗАЩ/СКР, and the battle drop log. Added leftover startup/ability-reject phrases to the localization table.
+- Static patch chain and validators passed locally. Unity 6.3.0f1 batch compile of the disposable copy succeeded with return code 0 and no `error CS` lines. PlayMode and device checks are still outstanding.
+- Local Android APK built successfully after a Gradle MAX_PATH retry: `Builds/Android/GLIKA-SUMMONERS.apk` (39,992,300 bytes), package `com.glika.summoners`, ARM64, minSdk 26. First Gradle attempt failed because the sandbox cache path exceeded 260 characters; rebuild used `GRADLE_USER_HOME=C:\g`.
+- Protected Unity source, baseline and `main` remain untouched.
+
+## 2027-01-02 — combat FX quality
+- Replaced the 256px combat effect textures with 512px art (`bolt` 2048x512): slash, burst, flame, lightning, spark, glow, ring, shard, shield and leaf.
+- Unity now imports these FX textures uncompressed, without mipmaps, and with alpha-as-transparency so Android does not smear the edges.
+- Creature portraits were not replaced.
+
+## 2027-01-02 — GLIKA MATRIX visual pass, first slice
+- Owner asked to rework the game to the latest GLIKA MATRIX plan and said old fantasy pictures do not fit.
+- Original art was archived, not deleted: `Art/OriginalFantasy/`, `MenuArt/OriginalFantasy/`.
+- Replaced five battle arenas with dark neon-green Matrix scenes.
+- Replaced first creature set: IGNIS, SHIP, BRUM, FROST, VOLT, CINDER, CINDER_ALPHA, Ketta, MOSS, BASALT, GLACIER.
+- Remaining catalog creatures, shop icons, five story chapters, three unique skills, passives and GLIKA signature effects are still unfinished.

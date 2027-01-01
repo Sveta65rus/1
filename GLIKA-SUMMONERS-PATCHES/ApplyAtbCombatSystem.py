@@ -153,7 +153,7 @@ ui = replace_once(
 ui = replace_once(
     ui,
     'turnOrderTitle = Add(battleParts, GlikaUi.Label(root, "ПОРЯДОК ХОДОВ", 1100, 10, 900, 28, 18, GlikaUi.Mint));',
-    'turnOrderTitle = Add(battleParts, GlikaUi.Label(root, "ШКАЛА ATB • ПОРЯДОК ХОДОВ", 1160, 10, 960, 28, 18, GlikaUi.Mint));',
+    'turnOrderTitle = Add(battleParts, GlikaUi.Label(root, "ШКАЛА ХОДОВ • ПОРЯДОК", 1160, 10, 960, 28, 18, GlikaUi.Mint));',
     "ATB title",
 )
 ui = replace_once(

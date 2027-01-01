@@ -97,8 +97,10 @@ jobs:
               raise SystemExit("Persistent auto-battle and x2 speed controls are missing")
           if 'Dress(pauseButton, "II", 1840, 160,' not in battle_ui:
               raise SystemExit("Pause button is not positioned in the upper-right turn-caption area")
-          if "GrantSummonScroll(" not in battle or '"BASIC", 1' not in battle or '"RARE", 1' not in battle:
-              raise SystemExit("First-clear basic and boss rare summon-scroll rewards are missing")
+          if "GrantSummonScroll(scroll, 1)" not in battle or "ПОЛУЧЕН СВИТОК ПРИЗЫВА" not in battle:
+              raise SystemExit("First-clear summon-scroll reward is missing")
+          if 'GrantSummonScroll("BASIC", 1)' in battle or 'GrantSummonScroll("RARE", 1)' in battle:
+              raise SystemExit("Duplicate first-clear summon-scroll grants are still present")
           rune_catalog = root / "Assets/_Project/Scripts/Campaign/RuneCatalog.cs"
           campaign = (root / "Assets/_Project/Scripts/Campaign/CampaignProgress.cs").read_text(encoding="utf-8")
           if not rune_catalog.is_file() or "public int SaveVersion = 6;" not in campaign:

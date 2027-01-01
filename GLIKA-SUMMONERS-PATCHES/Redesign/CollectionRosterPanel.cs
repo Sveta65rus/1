@@ -200,10 +200,10 @@ namespace Glika.Summoners
                 var current = equipped[slot];
                 float power = current == null ? 1f : CampaignProgress.GetRuneMultiplier(current.Id);
                 string caption = current == null ? "ПУСТО" :
-                    current.Name + " +" + CampaignProgress.GetRuneLevel(current.Id) + "\n" + current.SetId + "  •  +" +
-                    Mathf.RoundToInt(current.Health * power) + " HP / +" + Mathf.RoundToInt(current.Attack * power) +
-                    " ATK / +" + Mathf.RoundToInt(current.Defense * power) + " DEF / +" +
-                    Mathf.RoundToInt(current.Speed * power) + " SPD";
+                    current.Name + " +" + CampaignProgress.GetRuneLevel(current.Id) + "\n" + RuneCatalog.SetTitle(current.SetId) + "  •  +" +
+                    Mathf.RoundToInt(current.Health * power) + " ЗДР / +" + Mathf.RoundToInt(current.Attack * power) +
+                    " АТК / +" + Mathf.RoundToInt(current.Defense * power) + " ЗАЩ / +" +
+                    Mathf.RoundToInt(current.Speed * power) + " СКР";
                 bool maxed = current != null && CampaignProgress.GetRuneLevel(current.Id) >= CampaignProgress.MaxRuneLevel;
                 int price = current == null ? 0 : CampaignProgress.GetRuneUpgradeCost(current.Id);
                 Caption(runeUpgradeButtons[slot], current == null ? "УСИЛИТЬ" : maxed ? "МАКСИМУМ" : "УСИЛИТЬ " + price);
@@ -230,10 +230,8 @@ namespace Glika.Summoners
             foreach (var pair in setCounts.OrderBy(x => x.Key))
             {
                 float bonus = RuneCatalog.SetBonusPercent(pair.Key, pair.Value) * 100f;
-                string effect = pair.Key == "VIGOR" ? "HP" : pair.Key == "FURY" ? "ATK" :
-                    pair.Key == "BASTION" ? "DEF" : "SPD";
-                parts.Add(pair.Key + " " + pair.Value + "/6: " +
-                    (bonus > 0 ? "+" + bonus.ToString("0") + "% " + effect : "нужно 2+"));
+                parts.Add(RuneCatalog.SetTitle(pair.Key) + " " + pair.Value + "/6: " +
+                    (bonus > 0 ? "+" + bonus.ToString("0") + "% " + RuneCatalog.StatTitle(pair.Key) : "нужно 2+"));
             }
             runeHeader.text = "РУНЫ // " + SummonService.GetCreatureName(hero.CreatureId) +
                 "  •  " + hero.Stars + "★  •  ЗОЛОТО: " + CampaignProgress.Current.GoldBalance;
@@ -257,7 +255,7 @@ namespace Glika.Summoners
             var next = options[(currentIndex + 1) % options.Length];
             if (!CampaignProgress.EquipRune(runeOwnerInstanceId, slot, next.Id))
                 runeMessage.text = "Не удалось экипировать руну. Проверьте инвентарь и сохранение.";
-            else runeMessage.text = "Экипирована: " + next.Name + " [" + next.SetId + "].";
+            else runeMessage.text = "Экипирована: " + next.Name + " [" + RuneCatalog.SetTitle(next.SetId) + "].";
             RefreshRuneOverlay();
         }
 

@@ -129,4 +129,16 @@ require(costs == sorted(costs) and costs[0] == 100 and costs[-1] == 1500,
 require('displayName + "\\nСКР. " + unit.Speed' in ui and "SPD " not in ui,
         "Turn-order speed caption must be localized in Russian")
 
+rune_catalog = (root / "Assets/_Project/Scripts/Campaign/RuneCatalog.cs").read_text(encoding="utf-8")
+require("Ядро стойкости" in rune_catalog and "Vigor Core" not in rune_catalog,
+        "rune display names must be Russian")
+require("SetTitle(" in rune_catalog and "StatTitle(" in rune_catalog,
+        "rune set and stat titles must be localized")
+require("ПОЛУЧЕНА РУНА:" in battle and "RUNE DROP:" not in battle,
+        "rune drop battle log must be Russian")
+require("GrantSummonScroll(scroll, 1)" in battle and 'GrantSummonScroll("BASIC", 1)' not in battle,
+        "first-clear summon scrolls must be granted once")
+require("ЗДР / +" in collection and "HP / +" not in collection,
+        "rune loadout stats must be shown in Russian")
+
 print("PASS: ATB readiness/freeze/reset, boss cadence, Power Strike cooldown and rune +0..+15 progression.")

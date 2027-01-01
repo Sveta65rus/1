@@ -374,10 +374,17 @@ def validate_graphics_pipeline() -> None:
             "MenuArt must contain the 11 authored menu, arena and shop images")
     require(len(list((ROOT / "FxArt").glob("*.png"))) == 10,
             "FxArt must contain the 10 authored combat effect textures")
+    for asset in fx_assets:
+        data = (ROOT / "FxArt" / asset).read_bytes()
+        width = int.from_bytes(data[16:20], "big")
+        height = int.from_bytes(data[20:24], "big")
+        require(width >= 512 and height >= 512, f"Combat FX artwork is too small: {asset} {width}x{height}")
 
     creature_patch = (ROOT / "ApplyCreatureArt.py").read_text(encoding="utf-8")
     menu_patch = (ROOT / "ApplyMenuArt.py").read_text(encoding="utf-8")
     ui_patch = (ROOT / "ApplyUiRedesign.py").read_text(encoding="utf-8")
+    require("textureCompression: 0" in ui_patch and "alphaIsTransparency: 1" in ui_patch,
+            "Combat FX textures must stay uncompressed with proper alpha")
     for required in (
         'ART.glob("*.png")', 'Resources/Creatures',
         "Sprite.Create(", "renderer.flipX = enemy",
