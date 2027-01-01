@@ -232,3 +232,15 @@ GitHub: `claude/review-fixes`
 - Added `Battle/PASSIVE_RUNTIME_AUDIT_2027-01-01.md`. Confirmed PassiveEventBus is not connected to battle publishers; no passive definitions are authored in the current catalog; validator forces passive arrays to remain empty; no runtime loader/registration consumes passives.
 - No gameplay code, active skills, rewards, campaign saves or protected Unity source changed in this audit stage.
 - Next: implement passive catalog schema/loading, per-combatant registration and battle lifecycle event publication with tests. Keep effects/data explicit and preserve current active-skill compatibility.
+
+
+## 2027-01-01 — Increment: catalog-backed passive battle lifecycle
+- Added a safe named-enum factory to PassiveDefinition and a new patch script ApplyPassiveBattleIntegration.py.
+- Patch loads the migrated schema-v2 resource, registers configured passives per combatant, resets the bus for each battle/replay, and wires all ten triggers: BattleStart, TurnStart, BeforeAttack, AfterAttack, BeforeDamage, AfterDamage, AfterHeal, AllyDeath, EnemyDeath, TurnEnd.
+- Hooked central damage and burn tick paths; inserted AfterHeal notifications after the existing player, enemy and boss regeneration paths. Internal cooldowns decrement at the owner's TurnStart. Death triggers are once per combatant; nested event recursion is blocked while passive-caused deaths are drained after the dispatch.
+- Team-relative effect checks allow both player-side and enemy-side owners. Factory restricts runtime to single-target Damage/Heal/Shield/BuffAttack/ApplyBurn/Freeze/Stun/Cleanse. Unsupported DebuffAttack, Summon and area rules fail closed.
+- Updated ability validator, CI py_compile list and all four Unity patch sequences (integration runs after ApplyAutoBattle). Updated README and battle handoff.
+- Current 30 creature records still have empty passives arrays; this is runtime wiring, not a populated/balanced passive roster.
+- GitHub implementation commits: factory 1f6f65b7cd5550f54cd0b5ad01f6dc7e46f98c5f; patch 87d85cd8dba2054e9d0be846fc8688798a3c7fcc and fix 47b9645b22de9859b12ac3985f33b9ae48c78c5a; validator f6412acc219c055ea19f1066918b9f71a413fe35; workflow f51419d988f81d7a767fcd7d9700263a1718d12b; docs 9d2227228f65a49bd03511ae353cd200ac286aef and 5e93bb418b375de884bcc7cb1ce907b67d85fb76.
+- CI pending. No PlayMode/device verification and no APK/player build. Protected source, baseline and main untouched.
+- Next: run static validation and Unity C# compile, then synchronize all three GitLab branches.
