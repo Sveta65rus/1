@@ -179,3 +179,14 @@ GitHub: `claude/review-fixes`
 - Change committed on `work/ui-responsive-increment13`: `979c89535591a331e45750fc036d52bac50be1b2`.
 - Follow-up CI run for this commit was not yet visible when this entry was written. Do not claim the responsive correction has passed Unity compile until its CI run completes. No device visual test performed. Protected Unity source and `main` remain untouched.
 - Next: verify CI for the responsive-canvas commit; if successful, enable a PlayMode smoke test only where the repository has a CI-capable Unity headless entitlement, then continue auditing menu/shop/hero layout clipping and navigation.
+
+
+## 2027-01-01 — canonical baseline and six-workstream control
+- Revalidated GitHub repository `Sveta65rus/1` and active integration branch `work/ui-responsive-increment13`. Earlier note references to `claude/review-fixes` are historical; do not switch back without a new instruction.
+- The three GitHub project areas are `Battle/`, `GLIKA-SUMMONERS-PATCHES/`, and protected read-only `НЕ ТРОГАТЬ/GLIKA-SUMMONERS-UNITY/`. Runtime modifications remain patch-driven into a disposable CI copy; the protected Unity folder is a read-only reference.
+- Located the three GitLab workstreams in private project `glika-group/project-1`: `feature/summoners-battle`, `feature/summoners-progression`, and `feature/summoners-ui`. They are partial workstream mirrors, not a complete Unity checkout. Their `.gitlab-ci.yml` runs `validate_gitlab_mirror.py` for these branches.
+- Verified `glika-group/project-2` is empty (no branches/repository tree) and `glika-group/glikavpn1` is a GLIKAVPN Android workspace (app/family/kids folders), not the SUMMONERS project. Do not treat either as a SUMMONERS source or modify them.
+- Updated `NOTES-FOR-CHATGPT.md` with the current branch, three GitHub areas, three GitLab branches, protected areas, and cross-sync rules.
+- Added the technical audit and opening chapter scenario documents on the GitHub working branch: `GLIKA-SUMMONERS-PATCHES/PROJECT_AUDIT_2027-01-01.md` and `GLIKA-SUMMONERS-PATCHES/STORY_CHAPTER_01_AWAKENING.md`.
+- GitHub Actions run #1276 for the story specification commit: Static project validation **success**; Unity C# compile-only job was still in progress at last poll; Windows player skipped; no APK build requested or produced.
+- Next: wait for run #1276 compile result; then create a pinned baseline branch from the verified working HEAD. Add this control note to all three GitLab workstream branches without touching protected `main`. Resume code work with the battle/ability runtime integration and keep the story chapter spec as the next campaign milestone.
