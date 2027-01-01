@@ -232,7 +232,7 @@ for marker in (
     require(marker in policies, "Passive runtime policy missing " + marker)
 require("PassiveRuntimePolicies.cs" in installer and "GLIKA.Summoners.Abilities" in installer,
         "Ability installer must copy policy helpers and create the runtime assembly")
-require("new PassiveEventBus(Func<float> randomValue = null)" in passives and "randomValue()" in passives and "Chance <= 0f" in passives,
+require("public PassiveEventBus(Func<float> randomValue = null)" in passives and "randomValue()" in passives and "Chance <= 0f" in passives,
         "Passive event bus must expose an injectable deterministic chance source")
 for marker in (
     "PassiveEventPolicy.IsOwnerRelevant", "PassiveTargetResolver.Resolve",
