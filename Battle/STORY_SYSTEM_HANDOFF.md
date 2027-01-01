@@ -35,3 +35,10 @@ Implementation scope: data-driven Russian story overlay for the first five campa
 - GitHub Actions run #1288: static validation passed and Unity C# compile-only passed.
 - PlayMode and device rendering have not been tested; Android APK was not requested or built.
 - The same patch, catalog and validator passed all three GitLab workstream pipelines: 3270644660, 3270644744 and 3270644815.
+
+
+## 2027-01-01 — responsive layout correction
+- The story card no longer relies on a 1180 × 560 fixed viewport. It is sized from the parent Safe Area RectTransform, capped at 1180 × 560, with 20 UI-unit outer margins where space permits.
+- Dialogue text areas, best-fit font sizes, and the two action buttons are recalculated from the card size. The presenter watches the safe-area rect and relayouts after screen-size/orientation changes.
+- Static battle-flow review: pre-battle story runs before combatants and turn queue are built; after-victory story runs after pause/actions are disabled and temporarily hides Continue. The modal dim layer blocks taps reaching the battle UI.
+- CI must pass before compile success is claimed. Device rendering and PlayMode still require a runtime-capable test environment; no APK build is included.
