@@ -96,6 +96,27 @@ require(same_rune >= 0 and inventory_guard > same_rune,
         "EquipRune must recognize the already-equipped rune before checking inventory quantity")
 
 
+# Auto battle and battle speed must be persistent, respect battle/pause state,
+# select a living target, and route actions through the normal PlayerAction API.
+require("private void TickAutoBattle()" in battle and "TickAutoBattle();" in battle,
+        "auto battle must be connected to the runtime update path")
+require('PlayerPrefs.SetInt("GLIKA_auto_battle"' in battle and
+        'PlayerPrefs.GetInt("GLIKA_auto_battle"' in battle and
+        'PlayerPrefs.SetInt("GLIKA_battle_speed_x2"' in battle and
+        'PlayerPrefs.GetInt("GLIKA_battle_speed_x2"' in battle,
+        "auto battle and x2 settings must persist between launches")
+require("Time.timeScale = battleStarted && !battleOver && doubleSpeed ? 2f : 1f;" in battle,
+        "x2 speed must apply only during active battles")
+require("!autoBattle || !battleStarted || battleOver || paused || enemyTurnPending" in battle,
+        "auto battle must stop outside an active player turn")
+require("enemies.Where(x => x.Alive).OrderBy(x => x.Hp).FirstOrDefault()" in battle and
+        'PlayerAction(action);' in battle,
+        "auto battle must choose a living enemy and use standard combat actions")
+require("MakeButton(safeAreaRoot,\"АВТО\"" in battle and
+        "MakeButton(safeAreaRoot,\"×1\"" in battle and
+        "Dress(autoButton" in ui and "Dress(speedButton" in ui,
+        "auto battle and speed controls must be created and styled")
+
 # Validate the intended arithmetic independently of Unity's UI.
 levels = list(range(16))
 multipliers = [1.0 + level * 0.1 for level in levels]
