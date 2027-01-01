@@ -405,3 +405,10 @@ GitHub: `work/ui-responsive-increment13`
 - No catalog stats, passives, skills, elements or story text changed. Signature effects Hack/Rewrite/Glitch/Network/Erase are still unimplemented. Chapters 2–5 are still unfinished. No fifth element was added.
 - Patch chain applied to the disposable Unity copy: 43 creature pictures installed. Static validators passed: catalog, ability, story, combat mechanics, fighter-skill handoff, and `validate_unity_project.py` (171 checks). Local Unity 6.3.0f1 batch compile of the disposable copy exited 0 with no `error CS` lines.
 - PlayMode and device checks are still outstanding. APK was not rebuilt. Nothing committed or pushed. Protected Unity source, baseline and `main` remain untouched.
+
+## 2027-01-02 — local Android APK after remaining Matrix art
+- Rebuilt the local Android ARM64 APK from the disposable Unity copy after confirming `Assets/_Project/Resources/Creatures` matched the 43 current Matrix PNGs and `Assets/_Project/Resources/Menu` matched the 11 current menu JPGs, including `backdrop.jpg` and shop icons IGNIS_SIGIL, VOLT_TALISMAN, TITAN_PLATE, EMERALD_CLOAK.
+- Unity 6.3.0f1 batchmode `GlikaAndroidBuild.BuildAndroidApk` succeeded with `GRADLE_USER_HOME=C:\g`. Output: `Builds/Android/GLIKA-SUMMONERS.apk` (49,457,608 bytes), package `com.glika.summoners`, ARM64 (`arm64-v8a`), minSdk 26.
+- The player pack includes the new Matrix creature and menu pictures: Unity imported those Resources during this build, the size report lists them, and the APK contains all 43 creature resource GUIDs plus the new backdrop and shop icons. Previous APK was 39,992,300 bytes from 00:57.
+- `Build-Android.ps1` returned immediately because Unity.exe is a GUI process; the Editor continued and finished with return code 0. No MAX_PATH retry was needed on this run.
+- PlayMode and device install are still outstanding. This APK step did not commit or push. Protected Unity source, baseline and `main` remain untouched.
