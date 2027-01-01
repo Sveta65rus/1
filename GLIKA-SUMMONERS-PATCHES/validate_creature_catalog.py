@@ -481,6 +481,23 @@ def main() -> int:
         ):
             require(required in runtime_source, f"Runtime integration is missing {required}")
 
+        # The approved first 18 roster and element assignment from the game plan.
+        starter_elements = {
+            "Asha": "Fire", "Seli": "Fire", "Serah": "Fire", "Zerik": "Fire", "Ketta": "Fire",
+            "Lysette": "Water", "Orrin": "Water", "Pella": "Water", "Rusk": "Water",
+            "Dorn": "Earth", "Mira": "Earth", "Mosskin": "Earth", "Thornak": "Earth", "Toma": "Earth",
+            "Tarin": "Air", "Vey": "Air", "Nox": "Air", "Fenra": "Air",
+        }
+        by_name = {creature["name"]: creature for creature in catalog["creatures"]}
+        for name, element in starter_elements.items():
+            require(name in by_name, f"Approved starter roster creature is missing: {name}")
+            require(by_name[name]["element"] == element,
+                    f"{name}: expected starter element {element}, got {by_name[name]['element']}")
+        starter_counts = {element: sum(1 for value in starter_elements.values() if value == element)
+                          for element in ("Fire", "Water", "Earth", "Air")}
+        require(starter_counts == {"Fire": 5, "Water": 4, "Earth": 5, "Air": 4},
+                f"Starter element distribution is invalid: {starter_counts}")
+
         # Save migration and stable per-instance ownership contract.
         for required in (
             "SaveVersion = 2;",

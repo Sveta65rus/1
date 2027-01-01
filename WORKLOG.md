@@ -312,3 +312,11 @@ GitHub: `work/ui-responsive-increment13`
 - Fix in progress: align both ATB UI replacement strings with Russian `СКР.`; keep a validator that prevents English `SPD` from returning.
 - Added/updated the creature artwork crosswalk and checks for the menu/arena/Fx art pipeline. Visual review of all assets, bestiary archive extraction, and in-device layout are still outstanding.
 - APK remains intentionally deferred. No APK job was run; PlayMode was skipped.
+
+
+## 2027-01-01 — approved starter roster aligned with game plan
+- Used the uploaded canonical game plan (dated 2027-01-01) as the source of truth for the first 18 creatures and their proposed four-element distribution.
+- Corrected catalog assignments: Pella Air→Water, Nox Fire→Air, Fenra Earth→Air. Other 15 starter assignments already matched.
+- Added validator assertions for all 18 named starter creatures and exact distribution Fire 5 / Water 4 / Earth 5 / Air 4. This prevents accidental drift from the game plan.
+- No rarity, role, stats, skills, summon probabilities, or non-starter creature data changed. APK was not requested or built.
+- Next ordered task: audit combat mechanics and status-effect interactions against the plan (ATB, cooldowns, auto-battle ×2, Hack/Rewrite/Glitch/Network/Erase), then review summon/collection/runes and story chapter I. Keep all findings and fixes in the worklog.

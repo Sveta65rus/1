@@ -313,7 +313,7 @@
       "rarity": "Common",
       "faction": "Stoneforged",
       "class": "Warrior",
-      "element": "Air",
+      "element": "Water",
       "stats": {
         "hp": 136,
         "attack": 20,
@@ -394,7 +394,7 @@
       "rarity": "Common",
       "faction": "Umbral",
       "class": "Assassin",
-      "element": "Fire",
+      "element": "Air",
       "stats": {
         "hp": 96,
         "attack": 24,
@@ -502,7 +502,7 @@
       "rarity": "Uncommon",
       "faction": "Wildborn",
       "class": "Ranger",
-      "element": "Earth",
+      "element": "Air",
       "stats": {
         "hp": 124,
         "attack": 23,
