@@ -150,6 +150,50 @@ namespace Glika.Summoners
         public float Chance => chance;
         public int MaxActivationsPerBattle => maxActivationsPerBattle;
 
+        public static bool TryCreateFromCatalog(string id, string displayName, string description,
+            string triggerName, string effectName, string targetRuleName, float power,
+            int durationTurns, int internalCooldownTurns, float chance, int maxActivationsPerBattle,
+            out PassiveDefinition definition, out string error)
+        {
+            definition = null;
+            error = null;
+            if (!Enum.TryParse<PassiveTrigger>(triggerName, true, out PassiveTrigger parsedTrigger) ||
+                !Enum.IsDefined(typeof(PassiveTrigger), parsedTrigger))
+            { error = (id ?? "<passive>") + ": unsupported trigger " + triggerName + "."; return false; }
+            if (!Enum.TryParse<AbilityEffect>(effectName, true, out AbilityEffect parsedEffect) ||
+                !Enum.IsDefined(typeof(AbilityEffect), parsedEffect))
+            { error = (id ?? "<passive>") + ": unsupported effect " + effectName + "."; return false; }
+            if (!Enum.TryParse<AbilityTargetRule>(targetRuleName, true, out AbilityTargetRule parsedTarget) ||
+                !Enum.IsDefined(typeof(AbilityTargetRule), parsedTarget))
+            { error = (id ?? "<passive>") + ": unsupported target rule " + targetRuleName + "."; return false; }
+
+            bool offensive = parsedEffect == AbilityEffect.Damage || parsedEffect == AbilityEffect.ApplyBurn ||
+                parsedEffect == AbilityEffect.Freeze || parsedEffect == AbilityEffect.Stun;
+            bool allyEffect = parsedEffect == AbilityEffect.Heal || parsedEffect == AbilityEffect.Shield ||
+                parsedEffect == AbilityEffect.BuffAttack || parsedEffect == AbilityEffect.Cleanse;
+            if (!offensive && !allyEffect)
+            { error = id + ": passive effect is not implemented by the battle adapter: " + parsedEffect + "."; return false; }
+            if (offensive && parsedTarget != AbilityTargetRule.EnemySingle)
+            { error = id + ": offensive passives currently require EnemySingle."; return false; }
+            if (allyEffect && parsedTarget != AbilityTargetRule.Self &&
+                parsedTarget != AbilityTargetRule.AllySingle &&
+                parsedTarget != AbilityTargetRule.AllyLowestHpRatio &&
+                parsedTarget != AbilityTargetRule.SelfOrAlly)
+            { error = id + ": support passives currently require Self, AllySingle, AllyLowestHpRatio or SelfOrAlly."; return false; }
+
+            var result = new PassiveDefinition
+            {
+                id = id, displayName = displayName, description = description,
+                trigger = parsedTrigger, effect = parsedEffect, targetRule = parsedTarget,
+                power = power, durationTurns = durationTurns,
+                internalCooldownTurns = internalCooldownTurns, chance = chance,
+                maxActivationsPerBattle = maxActivationsPerBattle
+            };
+            if (!result.IsValid(out error)) return false;
+            definition = result;
+            return true;
+        }
+
         public bool IsValid(out string error)
         {
             if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(displayName))
