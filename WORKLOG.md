@@ -361,3 +361,11 @@ GitHub: `work/ui-responsive-increment13`
 - Rune review: 24 runes, four 6-piece sets, 2/4/6 thresholds +5/+10/+15%; upgrades +0..+15 with x1.0..x2.5 stat multiplier and 100..1500 gold cost. Upgrade level is keyed by RuneId, so copies of the same rune type share its level. Save v4→v5→v6 marks old completed stages as already claimed for rune drops.
 - Found a confirmed Russian-localization gap: rune names, set IDs, stat abbreviations and the rune-drop log are emitted directly in English. Documented exact paths and safe correction in Battle/SUMMON_COLLECTION_RUNE_AUDIT_2027-01-01.md. The collection UI/workflow overlap PR #2, so no shared file was edited while Claude ownership is unconfirmed.
 - This is a source/data audit only; no PlayMode, device save/reload, summon runtime or APK verification is claimed. Next: coordinate PR #2, then localize rune presentation with stable IDs and add save/equip/set/drop tests.
+
+
+## 2027-01-01 — Chapter 1 story save-gate correction
+- Source review found that the post-victory story hook was triggered on any battle victory, even when `CampaignProgress.RecordVictory` returned false. The presenter would then persist the scene as seen although campaign progress had not been saved.
+- Updated `ApplyStorySystem.py` to initialize a local `storyEligible` flag, set it from the actual `saved` result, and show AfterVictory/ChapterComplete only when the victory save succeeded.
+- Updated `validate_story_system.py` to require the save-success gate. The change is isolated to story installer/validator files; neither is in PR #2's changed-file list. No workflow or shared ability/collection files were changed.
+- CI #1361 static validation passed, but its Unity compile job was cancelled by subsequent pushes before completion. Fresh CI #1367 (run ID `53133198889`) is running on the story-gate correction; wait for its result before claiming validation.
+- No story text, scene IDs, campaign rewards or save schema changed. No PlayMode/device test or APK build. Protected Unity source, baseline and `main` remain untouched.
