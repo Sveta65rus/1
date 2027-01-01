@@ -105,3 +105,11 @@ GitHub Actions run #1274, commit `d14c4076`:
 - GitLab mirror validation: Battle 3270754335 SUCCESS; Progression 3270754410 SUCCESS; UI 3270754469 SUCCESS. Это проверки зеркал, не runtime tests.
 - Текущий каталог 30 существ сохраняет пустые passives[]. Не добавлять определения без отдельного design/balance review.
 - Результат подтверждает уровни 1 (static/patch validation) и 2 (Unity compile) по правилу готовности. Уровни 3 (automated runtime) и 4 (device) не достигнуты.
+
+
+## 9. Passive runtime regression coverage increment — 2027-01-01
+
+- Added authored PlayMode tests for two owners sharing one passive ID (independent state) and for failed effect application (no activation/cooldown consumption). These test sources are generated only into the disposable Unity copy.
+- GitLab mirror pipelines 3271000946, 3271001024 and 3271001084 passed Python syntax compilation and static validators on the three work branches. They do not execute Unity or C# tests.
+- GitHub run #1335 failed at Python syntax validation on the first attempt due to an unescaped C# string literal in the generator. The quoting was corrected in `fa4d3ff441183c0c86c29d284a6d87a61575a0ec`. The previous GitHub Unity compile success (#1333) predates these edits; fresh Unity compile is pending confirmation.
+- The two new tests remain authored but unexecuted because PlayMode is skipped. Do not mark runtime behavior verified. No APK/player build; main, baseline and protected Unity source remain untouched.
