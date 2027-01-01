@@ -369,3 +369,11 @@ GitHub: `work/ui-responsive-increment13`
 - Updated `validate_story_system.py` to require the save-success gate. The change is isolated to story installer/validator files; neither is in PR #2's changed-file list. No workflow or shared ability/collection files were changed.
 - CI #1361 static validation passed, but its Unity compile job was cancelled by subsequent pushes before completion. Fresh CI #1367 (run ID `53133198889`) is running on the story-gate correction; wait for its result before claiming validation.
 - No story text, scene IDs, campaign rewards or save schema changed. No PlayMode/device test or APK build. Protected Unity source, baseline and `main` remain untouched.
+
+
+## 2027-01-01 — GitLab workstream sync completed
+- Mirrored the successful Chapter 1 story save-gate correction and story validator to all three GitLab workstreams, preserving their independent branch histories.
+- Added the ATB/turn-lifecycle audit and summon/collection/rune audit to the Battle workstream; added the summon/rune audit to Progression; added the rune-localization handoff to UI. Updated the story runtime handoff and all three worklogs.
+- GitLab pipelines on the new commits all passed: Battle 3271193868 (SHA 513c2e0ec7b45efeba3612dd86df5098f3dada89), Progression 3271193941 (SHA f7af24dd7dea5e05e6078346f87805ca28cf6e6b), UI 3271195345 (SHA 48dc0d3282f1f87253d49d65eb33913a87d677e6).
+- GitHub Actions #1370 remains the compile evidence for the story-save gate: static validation and Unity 6.3 C# compile-only both SUCCESS; no PlayMode, player or APK.
+- PR #2 remains open Draft with no Claude ownership reply. No overlapping collection/ability/passive/workflow files were changed. No changes to main, baseline or protected Unity source.
