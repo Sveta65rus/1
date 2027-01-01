@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Wire catalog passives into the battle lifecycle in the disposable Unity copy."""
 from pathlib import Path
+import re
 
 ROOT = Path("GLIKA-SUMMONERS-UNITY/Assets/_Project/Scripts")
 BATTLE = ROOT / "Battle/BattlePrototype.cs"
@@ -56,15 +57,29 @@ battle = replace_method_once(
     "            BuildCombatants();\n            InitializePassiveRuntime();",
     "restarted battle passive registration"
 )
-battle = replace_method_once(
-    battle, "        private void AdvanceTurn()", "        private void EnemyTurn()",
-    "            if(active.Cooldown>0)active.Cooldown--;",
-    "            TickPassiveOwner(active);\n"
-    "            PublishPassiveEvent(PassiveTrigger.TurnStart, active, active, 1f);\n"
-    "            if (!active.Alive) { EndTurn(); return; }\n"
-    "            if(active.Cooldown>0)active.Cooldown--;",
-    "TurnStart lifecycle"
+advance_start = battle.find("        private void AdvanceTurn()")
+advance_end = battle.find("        private void EnemyTurn()", advance_start + 1)
+if advance_start < 0 or advance_end < 0:
+    raise SystemExit("Passive integration: AdvanceTurn method boundaries not found")
+advance_method = battle[advance_start:advance_end]
+turn_start_pattern = re.compile(
+    r"(?m)^(?P<indent>[ \\t]*)active[ \\t]*=[ \\t]*turnQueue[ \\t]*\\[[ \\t]*0[ \\t]*\\][ \\t]*;"
+    r"(?P<clear>(?:[ \\t]*ClearTargetSelection\\([ \\t]*\\)[ \\t]*;|[ \\t]*\\r?\\n[ \\t]*ClearTargetSelection\\([ \\t]*\\)[ \\t]*;)?)"
 )
+turn_matches = list(turn_start_pattern.finditer(advance_method))
+if len(turn_matches) != 1:
+    raise SystemExit("Passive integration: expected one ATB active-unit assignment in AdvanceTurn, found " + str(len(turn_matches)))
+turn_match = turn_matches[0]
+turn_indent = turn_match.group("indent")
+turn_replacement = (
+    turn_indent + "active = turnQueue[0];ClearTargetSelection();\\n" +
+    turn_indent + "TickPassiveOwner(active);\\n" +
+    turn_indent + "PublishPassiveEvent(PassiveTrigger.TurnStart, active, active, 1f);\\n" +
+    turn_indent + "if (!active.Alive) { EndTurn(); return; }"
+)
+advance_method = advance_method[:turn_match.start()] + turn_replacement + advance_method[turn_match.end():]
+battle = battle[:advance_start] + advance_method + battle[advance_end:]
+
 battle = replace_method_once(
     battle, "        private void EndTurn()", "        private void ClearTargetSelection()",
     "            ClearTargetSelection();",
