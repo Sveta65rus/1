@@ -31,7 +31,7 @@ if not BATTLE.is_file():
 battle = BATTLE.read_text(encoding="utf-8")
 for directive in ("using System;", "using System.Collections.Generic;", "using System.Linq;"):
     if directive not in battle:
-        battle = replace_once(battle, "using UnityEngine;", directive + "\\nusing UnityEngine;", "using directives")
+        battle = replace_once(battle, "using UnityEngine;", directive + "\nusing UnityEngine;", "using directives")
 
 fields = """        private readonly PassiveEventBus passiveEventBus = new PassiveEventBus();
         private readonly System.Collections.Generic.Dictionary<Combatant, System.Collections.Generic.List<PassiveRuntimeState>> passiveStatesByOwner =
@@ -42,39 +42,39 @@ fields = """        private readonly PassiveEventBus passiveEventBus = new Passi
         private bool passiveDispatchInProgress;
         private bool drainingPassiveDeaths;
 """
-battle = replace_once(battle, "private string squadBuildError;", "private string squadBuildError;\\n" + fields.rstrip(), "passive runtime fields")
+battle = replace_once(battle, "private string squadBuildError;", "private string squadBuildError;\n" + fields.rstrip(), "passive runtime fields")
 
 battle = replace_method_once(
     battle, "        private void BeginStageCombat()", "        private void RestartStage()",
     "            BuildCombatants();",
-    "            BuildCombatants();\\n            InitializePassiveRuntime();",
+    "            BuildCombatants();\n            InitializePassiveRuntime();",
     "initial battle passive registration"
 )
 battle = replace_method_once(
     battle, "        private void BeginRestartedStage()", "        private void EndTurn()",
     "            BuildCombatants();",
-    "            BuildCombatants();\\n            InitializePassiveRuntime();",
+    "            BuildCombatants();\n            InitializePassiveRuntime();",
     "restarted battle passive registration"
 )
 battle = replace_method_once(
     battle, "        private void AdvanceTurn()", "        private void EnemyTurn()",
     "            active=turnQueue[0];ClearTargetSelection();",
-    "            active=turnQueue[0];ClearTargetSelection();\\n"
-    "            TickPassiveOwner(active);\\n"
-    "            PublishPassiveEvent(PassiveTrigger.TurnStart, active, active, 1f);\\n"
+    "            active=turnQueue[0];ClearTargetSelection();\n"
+    "            TickPassiveOwner(active);\n"
+    "            PublishPassiveEvent(PassiveTrigger.TurnStart, active, active, 1f);\n"
     "            if (!active.Alive) { EndTurn(); return; }",
     "TurnStart lifecycle"
 )
 battle = replace_method_once(
     battle, "        private void EndTurn()", "        private void ClearTargetSelection()",
     "            ClearTargetSelection();",
-    "            if (active != null) PublishPassiveEvent(PassiveTrigger.TurnEnd, active, active, 1f);\\n"
+    "            if (active != null) PublishPassiveEvent(PassiveTrigger.TurnEnd, active, active, 1f);\n"
     "            ClearTargetSelection();",
     "TurnEnd lifecycle"
 )
 battle = replace_method_once(
     battle, "        private void DealDamage(Combatant source", "        private Color ElementColor",
-    "        {\\n            float multiplier = ElementMultiplier(source.Element, target.Element);",
+    "        {\n            float multiplier = ElementMultiplier(source.Element, target.Element);",
     """        {
             if (source == null || target == null || !source.Alive || !target.Alive) return;
             PublishPassiveEvent(PassiveTrigger.BeforeAttack, source, target, power);
@@ -89,9 +89,9 @@ battle = replace_method_once(
 battle = replace_method_once(
     battle, "        private void DealDamage(Combatant source", "        private Color ElementColor",
     '            WriteLog(source.Name+" "+action+" "+target.Name+" for "+hpDamage+" damage"+(absorbed>0?" ("+absorbed+" shield absorbed).":"." )+affinity);',
-    '            WriteLog(source.Name+" "+action+" "+target.Name+" for "+hpDamage+" damage"+(absorbed>0?" ("+absorbed+" shield absorbed).":"." )+affinity);\\n'
-    '            PublishPassiveEvent(PassiveTrigger.AfterDamage, source, target, previousHp - target.Hp);\\n'
-    '            DispatchPassiveDeathEvents(source);\\n'
+    '            WriteLog(source.Name+" "+action+" "+target.Name+" for "+hpDamage+" damage"+(absorbed>0?" ("+absorbed+" shield absorbed).":"." )+affinity);\n'
+    '            PublishPassiveEvent(PassiveTrigger.AfterDamage, source, target, previousHp - target.Hp);\n'
+    '            DispatchPassiveDeathEvents(source);\n'
     '            PublishPassiveEvent(PassiveTrigger.AfterAttack, source, target, previousHp - target.Hp);',
     "AfterDamage and AfterAttack hooks"
 )
@@ -123,43 +123,43 @@ battle = replace_method_once(
 # Publish AfterHeal only after a successful health increase.
 battle = replace_method_once(
     battle, "        private bool ApplyAbilityEffect(", "        private bool ApplyCatalogSignatureSkill(",
-    "                    target.Hp+=restored;\\n                    UpdateHealthBar(target);",
-    "                    target.Hp+=restored;\\n                    UpdateHealthBar(target);\\n"
+    "                    target.Hp+=restored;\n                    UpdateHealthBar(target);",
+    "                    target.Hp+=restored;\n                    UpdateHealthBar(target);\n"
     "                    PublishPassiveEvent(PassiveTrigger.AfterHeal, caster, target, restored);",
     "catalog ability heal event"
 )
 battle = replace_method_once(
     battle, "        private bool ApplyCatalogSignatureSkill(", "        private void ApplyPlayerControl(",
     "                wounded.Hp+=restored; UpdateHealthBar(wounded);",
-    "                wounded.Hp+=restored; UpdateHealthBar(wounded);\\n"
+    "                wounded.Hp+=restored; UpdateHealthBar(wounded);\n"
     "                PublishPassiveEvent(PassiveTrigger.AfterHeal, caster, wounded, restored);",
     "migrated signature heal event"
 )
 battle = replace_method_once(
     battle, "        private bool ExecuteSignatureSkill(", "        private void ApplyPlayerControl(",
     "                    wounded.Hp += restored; UpdateHealthBar(wounded);",
-    "                    wounded.Hp += restored; UpdateHealthBar(wounded);\\n"
+    "                    wounded.Hp += restored; UpdateHealthBar(wounded);\n"
     "                    PublishPassiveEvent(PassiveTrigger.AfterHeal, caster, wounded, restored);",
     "legacy signature heal event"
 )
 battle = replace_method_once(
     battle, "        private void PlayerAction(string action)", "        private bool ExecuteSignatureSkill(",
     "                    wounded.Hp+=restored;UpdateHealthBar(wounded);",
-    "                    wounded.Hp+=restored;UpdateHealthBar(wounded);\\n"
+    "                    wounded.Hp+=restored;UpdateHealthBar(wounded);\n"
     "                    PublishPassiveEvent(PassiveTrigger.AfterHeal, active, wounded, restored);",
     "starter heal event"
 )
 battle = replace_method_once(
     battle, "        private bool TryEnemySpecialAction(", "        private void CheckBossPhase(",
-    "                wounded.Hp += amount;\\n                UpdateHealthBar(wounded);",
-    "                wounded.Hp += amount;\\n                UpdateHealthBar(wounded);\\n"
+    "                wounded.Hp += amount;\n                UpdateHealthBar(wounded);",
+    "                wounded.Hp += amount;\n                UpdateHealthBar(wounded);\n"
     "                PublishPassiveEvent(PassiveTrigger.AfterHeal, enemy, wounded, amount);",
     "enemy special heal event"
 )
 battle = replace_method_once(
     battle, "        private void ExecuteBossAbility(", "        private void PlayerAction(string action)",
-    "                    target.Hp += restored;\\n                    UpdateHealthBar(target);",
-    "                    target.Hp += restored;\\n                    UpdateHealthBar(target);\\n"
+    "                    target.Hp += restored;\n                    UpdateHealthBar(target);",
+    "                    target.Hp += restored;\n                    UpdateHealthBar(target);\n"
     "                    PublishPassiveEvent(PassiveTrigger.AfterHeal, boss, target, restored);",
     "boss regeneration heal event"
 )
