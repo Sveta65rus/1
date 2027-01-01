@@ -112,30 +112,49 @@ battle = replace_method_once(
     "            PublishPassiveEvent(PassiveTrigger.AfterAttack, source, target, previousHp - target.Hp);",
     "AfterDamage and AfterAttack hooks"
 )
-battle = replace_method_once(
-    battle, "        private void AdvanceTurn()", "        private void EnemyTurn()",
-    """            if(active.BurnTurns>0)
-            {
-                active.Hp=Mathf.Max(0,active.Hp-active.BurnDamage);active.BurnTurns--;
-                UpdateHealthBar(active);WriteLog(active.Name+" suffers "+active.BurnDamage+" burn damage.");
-            }""",
-    """            if(active.BurnTurns>0 && active.Alive)
+advance_start = battle.find("        private void AdvanceTurn()")
+advance_end = battle.find("        private void EnemyTurn()", advance_start + 1)
+if advance_start < 0 or advance_end < 0:
+    raise SystemExit("Passive integration: AdvanceTurn method boundaries missing for burn hooks")
+advance_method = battle[advance_start:advance_end]
+burn_match = re.search(r"if\s*\(\s*active\.BurnTurns\s*>\s*0\s*\)", advance_method)
+if burn_match is None:
+    raise SystemExit("Passive integration: periodic burn block is missing from AdvanceTurn")
+burn_open = advance_method.find("{", burn_match.end())
+if burn_open < 0:
+    raise SystemExit("Passive integration: periodic burn block has no opening brace")
+depth = 0
+burn_close = -1
+for offset in range(burn_open, len(advance_method)):
+    if advance_method[offset] == "{":
+        depth += 1
+    elif advance_method[offset] == "}":
+        depth -= 1
+        if depth == 0:
+            burn_close = offset
+            break
+if burn_close < 0:
+    raise SystemExit("Passive integration: periodic burn block has no closing brace")
+line_start = advance_method.rfind("\n", 0, burn_match.start()) + 1
+burn_indent = re.match(r"[ \t]*", advance_method[line_start:burn_match.start()]).group(0)
+burn_replacement = """            if (active.BurnTurns > 0 && active.Alive)
             {
                 int burnBefore = active.Hp;
                 PublishPassiveEvent(PassiveTrigger.BeforeDamage, null, active, active.BurnDamage);
                 if (active.Alive)
                 {
-                    active.Hp=Mathf.Max(0,active.Hp-active.BurnDamage);
+                    active.Hp = Mathf.Max(0, active.Hp - active.BurnDamage);
                     int burnApplied = burnBefore - active.Hp;
                     active.BurnTurns--;
                     UpdateHealthBar(active);
-                    WriteLog(active.Name+" suffers "+active.BurnDamage+" burn damage.");
+                    WriteLog(active.Name + " suffers " + active.BurnDamage + " burn damage.");
                     PublishPassiveEvent(PassiveTrigger.AfterDamage, null, active, burnApplied);
                     DispatchPassiveDeathEvents(null);
                 }
-            }""",
-    "burn damage hooks"
-)
+            }"""
+burn_replacement = "\n".join(burn_indent + line if line else "" for line in burn_replacement.split("\n"))
+advance_method = advance_method[:line_start] + burn_replacement + advance_method[burn_close + 1:]
+battle = battle[:advance_start] + advance_method + battle[advance_end:]
 
 # Publish AfterHeal only after a successful health increase.
 battle = replace_method_once(
