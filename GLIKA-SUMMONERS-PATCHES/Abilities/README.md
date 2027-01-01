@@ -33,11 +33,17 @@ each battle/replay.
 
 The runtime publishes all ten declared events: `BattleStart`, `TurnStart`,
 `BeforeAttack`, `AfterAttack`, `BeforeDamage`, `AfterDamage`, `AfterHeal`,
-`AllyDeath`, `EnemyDeath`, and `TurnEnd`. Internal cooldowns tick once at the owner's
-TurnStart. Activation chance and per-battle activation limits remain enforced by
-`PassiveEventBus`. Death events are deduplicated per combatant. Passive-generated events
-are non-reentrant to prevent a passive from recursively triggering an unbounded chain;
-death events caused by passive effects are drained after the active dispatch completes.
+`AllyDeath`, `EnemyDeath`, and `TurnEnd`. Dispatch is scoped by participant:
+turn/attack events require the owner to be the event source; damage/heal events require
+the owner to be source or target; death events are delivered to living units on the
+appropriate team. This prevents every registered passive from firing on every unit's
+turn or every unrelated attack.
+
+Internal cooldowns tick once at the owner's `TurnStart`. Activation chance and per-battle
+activation limits remain enforced by `PassiveEventBus`. Death events are deduplicated
+per combatant. Passive-generated events are non-reentrant to prevent a passive from
+recursively triggering an unbounded chain; deaths caused by passive effects are drained
+after the active dispatch completes.
 
 The adapter currently supports single-target `Damage`, `Heal`, `Shield`,
 `BuffAttack`, `ApplyBurn`, `Freeze`, `Stun` and `Cleanse`. Offensive passives must
