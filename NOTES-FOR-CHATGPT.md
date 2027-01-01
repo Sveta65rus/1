@@ -134,3 +134,13 @@
 - Corrected `validate_ability_system.py` so it no longer requires all passive arrays to be empty. It now verifies migration preservation (including a synthetic non-empty passive probe), unique passive IDs, trigger/effect/target combinations and numeric constraints.
 - Validator fix commit: `5cc24e269b0e3bce2e6c99ff35b411c9136d884f`. CI status must be checked before treating this increment as validated.
 - Keep existing active signature skill migration and `signatureSkill` compatibility unchanged. No PlayMode/device validation and no APK build.
+
+
+## 2027-01-01 — passive battle runtime verification complete
+- GitHub Actions run #1318 (`53106815626`) completed successfully on the passive-integration commit. Static project validation SUCCESS; Unity C# compile in Unity 6.3 Editor on a disposable project copy SUCCESS.
+- Windows Player build SKIPPED, Unity PlayMode SKIPPED, Android ARM64 APK SKIPPED. No player or APK artifact was built. Phone/device rendering and runtime battle behaviour remain unverified.
+- Passive catalog loading, per-combatant registration, owner-scoped event dispatch and all ten lifecycle hooks are wired into the generated BattlePrototype. Current 30-creature catalog still has empty `passives[]`, so no actual creature passive is active or balanced.
+- GitLab mirror validation SUCCESS on all three workstreams: Battle pipeline 3270736277; Progression pipeline 3270736335; UI pipeline 3270736490. Code-bearing mirror commits at those pipeline SHAs: `3d28a0638d912b1b92105090b49ebcbcc2322172`, `189f2b201fc9bd7eb3c819a711518f1a6a56ae79`, `08cdecb94621dbe492fcb2946d82d2e875da2c4a`.
+- GitLab `validate_ability_system.py` and legacy `validate_gitlab_mirror.py` both pass. The latter was updated to check current semantic equivalents: per-instance star multiplier, invalid-assignment counter and complete-squad rejection.
+- No balance, campaign-save, reward or progression data changed. Protected Unity folder, baseline and `main` untouched.
+- Next: add focused PlayMode tests for owner filtering, cooldown/chance/activation caps, attacker/defender target resolution, all ten triggers and death de-duplication. Only after tests should actual passive entries be authored and balanced.

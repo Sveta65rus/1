@@ -254,3 +254,14 @@ GitHub: `work/ui-responsive-increment13`
 - No passive definitions were added to the 30 creature records; no balance choices were invented. Active signature skills and legacy compatibility remain unchanged.
 - This is validator coverage only. No Unity runtime/PlayMode/device test, no APK/player build. Protected Unity source, baseline branch and both main branches remain untouched.
 - Next: verify static + Unity compile CI for this validator change; then sync the corrected validator and updated audit/worklog to the three GitLab workstreams, preserving branch-specific files.
+
+
+## 2027-01-01 — Increment: passive battle event runtime verified
+- Added catalog-driven passive loading and per-combatant registration, with owner-scoped dispatch for BattleStart, TurnStart, BeforeAttack, AfterAttack, BeforeDamage, AfterDamage, AfterHeal, AllyDeath, EnemyDeath and TurnEnd.
+- `PassiveDefinition.TryCreateFromCatalog` validates named enum values and rejects unsupported effects/targets. Runtime supports bounded single-target Damage/Heal/Shield/BuffAttack/ApplyBurn/Freeze/Stun/Cleanse. Passive dispatch is non-reentrant; death events are drained and de-duplicated.
+- Current 30-creature catalog retains empty passive arrays. Runtime support is implemented, but no creature passives are currently active.
+- GitHub Actions #1318: static validation SUCCESS; Unity C# compile SUCCESS on disposable Unity 6.3 copy. Windows Player, PlayMode and Android APK all SKIPPED. No APK/player build; no on-device test claim.
+- GitLab pipelines SUCCESS: Battle 3270736277 (commit 3d28a063), Progression 3270736335 (commit 189f2b20), UI 3270736490 (commit 08cdecb9). Python syntax, story+creature JSON, ability/passive validator and mirror validator all passed.
+- GitLab generator mirror validator now tests the current exact behaviour for star scaling and invalid-squad rejection rather than requiring obsolete string spellings.
+- Protected Unity source remains read-only. No `main`, baseline, campaign save, reward or balance changes.
+- Next: author focused PlayMode coverage before adding any actual passive definitions; keep `passives[]` empty until the passive roster and balance rules are approved.

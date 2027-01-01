@@ -27,3 +27,12 @@ Scope: repository patch implementation and CI compile verification. No protected
 1. Run static validator and Unity C# compile on the passive integration.
 2. Add focused PlayMode tests for catalog parse, registration, chance/cooldown caps, team-relative targeting, all ten triggers and death deduplication.
 3. Only after tests, design a small authored passive set with explicit balance and migration tests.
+
+
+## Verification record — 2027-01-01
+
+- GitHub Actions #1318: static project validation PASS; Unity 6.3 C# compile PASS on the disposable project copy. Player/Android build and PlayMode were skipped; no APK/player generated.
+- GitLab mirror pipelines: Battle 3270736277 PASS; Progression 3270736335 PASS; UI 3270736490 PASS.
+- All ten passive lifecycle events are wired and filtered by participating owner. Damage/heal target resolution receives the complete event context; passive-generated event recursion is blocked and deaths are processed once.
+- This confirms patch application, source validation and compilation only. Runtime behaviour in PlayMode or on a physical device is not yet verified.
+- Current catalog remains 30 creatures with empty passive arrays; no actual passive has been enabled or balanced.
