@@ -265,3 +265,11 @@ GitHub: `work/ui-responsive-increment13`
 - GitLab generator mirror validator now tests the current exact behaviour for star scaling and invalid-squad rejection rather than requiring obsolete string spellings.
 - Protected Unity source remains read-only. No `main`, baseline, campaign save, reward or balance changes.
 - Next: author focused PlayMode coverage before adding any actual passive definitions; keep `passives[]` empty until the passive roster and balance rules are approved.
+
+
+## 2027-01-01 — passive chance boundary fix
+- Source audit found an edge case in `PassiveEventBus.Publish`: `UnityEngine.Random.value` can return zero, so a passive with `chance = 0` could activate once in an extreme boundary case.
+- Updated `Abilities/PassiveEventBus.cs` to explicitly reject `Chance <= 0` while retaining guaranteed activation at `Chance = 1`.
+- Updated `validate_ability_system.py` to require this boundary guard.
+- Commits: bus `8404318f75a839627d7ab72821292153d9695cc3`; validator `4b3727a4869f919bfe6f715932413b837e741d5b`.
+- CI for this increment is pending. No actual creature passive definitions added. No PlayMode/device tests; no APK/player build. Protected Unity source, baseline and main remain untouched.
