@@ -146,6 +146,9 @@ jobs:
               raise SystemExit("URP material setup script is missing")
           print(f"PASS: {len(cs_files)} C# files parsed; URP, health bars, preflight and localization checks passed.")
           PY
+      - name: Validate combat mechanics and rune progression
+        run: python GLIKA-SUMMONERS-PATCHES/validate_combat_mechanics.py --project GLIKA-SUMMONERS-UNITY
+
       - name: Validate Unity project
         working-directory: НЕ ТРОГАТЬ
         run: python GLIKA-SUMMONERS-UNITY/ci/validate_unity_project.py
