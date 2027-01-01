@@ -99,7 +99,8 @@ namespace Glika.Summoners
                     !context.CanTrigger(item.Definition, item.Owner, passiveEvent) ||
                     !item.State.CanActivate(item.Definition))
                     continue;
-                if (UnityEngine.Random.value > item.Definition.Chance) continue;
+                // Chance is inclusive at 100%, while zero must never activate (Random.value can be zero).
+                if (item.Definition.Chance <= 0f || UnityEngine.Random.value > item.Definition.Chance) continue;
                 if (!context.TryApply(item.Definition, item.Owner, passiveEvent))
                     continue;
                 item.State.MarkActivated(item.Definition);
