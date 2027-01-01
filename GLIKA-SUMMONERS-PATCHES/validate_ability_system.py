@@ -108,7 +108,9 @@ for marker in (
 for marker in (
     "PassiveTrigger", "PassiveEventBus", "Register", "Publish",
     "InternalCooldownTurns", "MaxActivationsPerBattle", "Chance",
-    "ReferenceEquals(owner, other.owner)", "state.PassiveId, definition.Id"
+    "ReferenceEquals(owner, other.owner)", "state.PassiveId, definition.Id",
+    "CanTrigger(PassiveDefinition passive, object owner, PassiveEvent passiveEvent)",
+    "context.CanTrigger(item.Definition, item.Owner, passiveEvent)"
 ):
     require(marker in contract + passives, "Passive event system missing " + marker)
 require("BattleAbilityContext" in read(ROOT / "ApplySummoningSystem.py"), "Battle adapter is not generated")
@@ -157,6 +159,9 @@ require("signatureSkill" in read(ROOT / "Abilities/README.md"), "Compatibility b
 for marker in (
     "GLIKA_AbilityCatalog.v2", "JsonUtility.FromJson<PassiveCatalogRoot>",
     "PassiveDefinition.TryCreateFromCatalog", "passiveEventBus.Register(unit, definition, state)",
+    "public bool CanTrigger(PassiveDefinition passive, object ownerObject, PassiveEvent passiveEvent)",
+    "ReferenceEquals(actor, passiveEvent.Source)", "ReferenceEquals(actor, passiveEvent.Target)",
+    "case PassiveTrigger.AllyDeath:", "case PassiveTrigger.EnemyDeath:",
     "PassiveTrigger.BattleStart", "PassiveTrigger.TurnStart", "PassiveTrigger.BeforeAttack",
     "PassiveTrigger.AfterAttack", "PassiveTrigger.BeforeDamage", "PassiveTrigger.AfterDamage",
     "PassiveTrigger.AfterHeal", "PassiveTrigger.AllyDeath", "PassiveTrigger.EnemyDeath",
