@@ -428,6 +428,45 @@ def main() -> int:
             "TryConsumeBasicSummonScroll", "GrantBasicSummonScroll", "BASIC_SUMMON_SCROLL"
         ):
             require(required in runtime_source, f"Runtime integration is missing {required}")
+
+        # Save migration and stable per-instance ownership contract.
+        for required in (
+            "SaveVersion = 2;",
+            'Read(path) ?? Read(path + ".bak")',
+            "(loaded.SaveVersion != 1 && loaded.SaveVersion != 2)",
+            "data.SaveVersion = 2;",
+            "seenInstances.Add(x.InstanceId)",
+            "used.Add(data.SquadSlots[i])",
+            "LegacyCampaignImported",
+            'Guid.NewGuid().ToString("N")',
+            "File.WriteAllText(temp,",
+            "File.Copy(path, backup, true)",
+            "File.Replace(temp, path, null)",
+            "CollectionRosterService.GetHealthPermille(spec.InstanceId)",
+            "CollectionRosterService.SaveSquadHealth(",
+            "CreatureId=spec.CreatureId,InstanceId=spec.InstanceId",
+            "allies.Select(x => x.InstanceId).ToArray()",
+        ):
+            require(required in collection_source + runtime_source,
+                    f"Collection save/instance ownership contract is missing {required!r}")
+
+        # Campaign save migrations must form a forward-only v3 -> v4 -> v5 -> v6 chain.
+        rune_generator = ROOT / "ApplyRuneSystem.py"
+        require(rune_generator.is_file(), "Rune save migration generator is missing")
+        rune_source = rune_generator.read_text(encoding="utf-8")
+        for required in (
+            "loaded.SaveVersion == 4", "loaded.SaveVersion = 5",
+            "loaded.SaveVersion == 5", "loaded.SaveVersion = 6",
+            "loaded.SaveVersion != 6",
+        ):
+            require(required in rune_source,
+                    f"Campaign v4-v6 migration contract is missing {required!r}")
+        for required in (
+            "loaded.SaveVersion == 3", "loaded.SaveVersion = 4",
+            "loaded.SaveVersion != 4",
+        ):
+            require(required in runtime_source,
+                    f"Campaign v3-v4 migration contract is missing {required!r}")
     except ValidationError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
