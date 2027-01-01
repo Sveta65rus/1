@@ -41,8 +41,10 @@ require("unit.AtbGauge = Mathf.Min(100f" in tick_body and "ready == null" in tic
         "ATB must advance all living gauges and select a ready combatant")
 require("active.AtbGauge = 0f;" in battle and "atbResumeTime = Time.time + .45f;" in battle,
         "actor gauge must reset and post-action pause must be applied")
-require("active.BossTurnCount % 3 == 2" in battle,
-        "boss ability cadence must count that boss's own turns")
+boss_turn = battle.find("if (bossTurn) active.BossTurnCount++;")
+boss_charge = battle.find("active.BossTurnCount % 3 == 2")
+require(boss_turn >= 0 and boss_charge >= 0 and boss_turn > boss_charge,
+        "boss cadence must test the previous count and increment after resolving the turn")
 
 # Reference simulation: faster units reach readiness first; a unit already near
 # readiness can act before a faster unit that has just reset.
