@@ -245,3 +245,11 @@
 - Изменены только story installer и validator; PR #2 эти файлы не затрагивает.
 - CI #1361: static PASS, Unity compile отменён последующими push. Новый CI #1367 запущен на исправлении; результат ещё не подтверждён.
 - Сюжетные тексты, ID, награды и save schema не менял. PlayMode/device/APK нет.
+
+
+## 2027-01-01 — синхронизация трёх GitLab workstream
+- Story save-gate fix и validator синхронизированы во все три GitLab-ветки без переписывания их истории.
+- В Battle добавлены аудиты ATB/ходов и призыва/рун; в Progression — аудит призыва/рун; в UI — handoff по русской локализации рун. Обновлены Story handoff и три WORKLOG.
+- Все три GitLab pipeline прошли: Battle 3271193868, Progression 3271193941, UI 3271195345.
+- GitHub Actions #1370: static PASS и Unity 6.3 C# compile-only PASS. PlayMode, player и APK не запускались.
+- PR #2 открыт Draft, ответа Claude нет. Пересекающиеся UI/ability/passive/workflow файлы не менялись. main, baseline и защищённый Unity source не трогать.
