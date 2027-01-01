@@ -223,3 +223,12 @@ GitHub: `claude/review-fixes`
 - Source-level battle-flow check: pre-battle dialogue runs before combatants are built; post-victory dialogue runs after pause/actions are disabled and hides Continue until the callback. Overlay raycast blocks underlying taps. No gameplay or campaign-save code was changed.
 - CI pending at log time. Unity PlayMode/device rendering remain unverified; APK was not built. Protected Unity folder, baseline and main untouched.
 - Next: verify GitHub CI, synchronize shared files into the three GitLab workstreams, then connect PassiveEventBus to real battle events.
+
+
+## 2027-01-01 — responsive story CI verified; passive runtime audit
+- Audited the story presenter, campaign battle-flow insertion points and current ability/passive templates.
+- GitHub run #1294 (`53104738621`) on commit `8064385a26cf8b0d33b66fe7032daebedb865812`: static validation SUCCESS; Unity C# compile-only SUCCESS; PlayMode, Android APK and Windows player SKIPPED. No APK was built.
+- GitLab responsive story patch sync passed on all three branches: Battle pipeline `3270679930`, Progression `3270680286`, UI `3270680414`.
+- Added `Battle/PASSIVE_RUNTIME_AUDIT_2027-01-01.md`. Confirmed PassiveEventBus is not connected to battle publishers; no passive definitions are authored in the current catalog; validator forces passive arrays to remain empty; no runtime loader/registration consumes passives.
+- No gameplay code, active skills, rewards, campaign saves or protected Unity source changed in this audit stage.
+- Next: implement passive catalog schema/loading, per-combatant registration and battle lifecycle event publication with tests. Keep effects/data explicit and preserve current active-skill compatibility.
