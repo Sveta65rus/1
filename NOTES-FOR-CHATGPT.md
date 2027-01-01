@@ -198,3 +198,11 @@
 - Added validator assertions for all 18 named starter creatures and exact distribution Fire 5 / Water 4 / Earth 5 / Air 4. This prevents accidental drift from the game plan.
 - No rarity, role, stats, skills, summon probabilities, or non-starter creature data changed. APK was not requested or built.
 - Next ordered task: audit combat mechanics and status-effect interactions against the plan (ATB, cooldowns, auto-battle ×2, Hack/Rewrite/Glitch/Network/Erase), then review summon/collection/runes and story chapter I. Keep all findings and fixes in the worklog.
+
+
+## 2027-01-01 — combat signature-effect audit
+- Compared the approved game-plan effects (Hack, Rewrite, Glitch, Network, Erase) with the current ability contract and runtime adapter.
+- Current adapter supports Damage, Heal, Shield, BuffAttack, ApplyBurn, Freeze, Stun and Cleanse. DebuffAttack, Summon and area-target rules currently fail closed. None of the five named GLIKA signature effects is implemented as a distinct runtime contract yet.
+- Added Battle/SPECIAL_EFFECTS_DESIGN.md with explicit semantics, target rules, duration/stacking requirements, deterministic testing and a safe implementation order. This is a design handoff, not a claim that the mechanics are implemented.
+- Avoided editing Abilities/AbilityContract.cs and Abilities/PassiveEventBus.cs because PR #2 overlaps those paths. No protected Unity source changed. No APK build.
+- Next: reconcile PR #2 ability-contract changes with current branch; then implement Hack/Rewrite without disturbing existing status effects. Glitch, Network and Erase follow in the documented order.
