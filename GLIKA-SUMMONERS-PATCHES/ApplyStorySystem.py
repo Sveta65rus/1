@@ -231,9 +231,15 @@ battle = BATTLE.read_text(encoding="utf-8")
 battle = replace_method(battle, "        private void BeginSelectedStage()", "        private void RestartStage()", begin_method, "begin stage")
 battle = replace_method(battle, "        private void RestartStage()", "        private void EndTurn()", restart_method, "restart stage")
 
-victory_anchor = 'turnText.text="BATTLE COMPLETE";'
-if battle.count(victory_anchor) != 1:
-    raise SystemExit("ApplyStorySystem: expected exactly one battle-complete anchor")
+victory_anchors = (
+    'turnText.text=GlikaRussianLocalization.Translate("BATTLE COMPLETE");',
+    'turnText.text="BATTLE COMPLETE";'
+)
+matches = [anchor for anchor in victory_anchors if battle.count(anchor) == 1]
+if len(matches) != 1:
+    candidates = [line.strip() for line in battle.splitlines() if "BATTLE COMPLETE" in line or "БОЙ ЗАВЕРШЁН" in line]
+    raise SystemExit("ApplyStorySystem: expected one battle-complete anchor; found " + repr(candidates))
+victory_anchor = matches[0]
 victory_hook = """if (!defeated && currentStage != null)
                 {
                     string storyTrigger = currentStage.StageNumber == 5 ? "ChapterComplete" : "AfterVictory";
