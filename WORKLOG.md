@@ -352,3 +352,12 @@ GitHub: `work/ui-responsive-increment13`
 - GitHub Actions #1358 (run ID `53131963390`) on this HEAD: static validation SUCCESS; Unity 6.3 C# compile-only SUCCESS on disposable project copy; Windows player, PlayMode and Android APK SKIPPED. No APK/player generated.
 - Identified unclosed runtime-test decisions: exact cooldown boundary, simultaneous Stun+Freeze consumption, pause/resume and ×2 timing, and boss telegraph cadence. No combat source or balance values changed.
 - Next: add isolated PlayMode tests when a supported runner is available; continue non-overlapping work while PR #2 ownership remains unconfirmed. Protected Unity source, baseline and `main` remain untouched.
+
+
+## 2027-01-01 — summon, collection and rune audit
+- Audited the 30-record summon catalog, all three scroll probability tables, the approved 18-name starter roster and the rune patch chain. No catalog, probability, balance, save or UI source was changed.
+- Confirmed BASIC 55/28/12/4.5/0.5%, RARE 70/25/5%, LEGENDARY 100%; each table totals 10,000 basis points and every positive-weight rarity has a non-empty current pool. All 18 approved starters are present with Fire 5 / Water 4 / Earth 5 / Air 4.
+- Traced the scroll consume/grant/refund transaction and the per-InstanceId six-slot rune loadout. The CI chain includes FixRuneEquipNoOp.py after ApplyRuneSystem.py; its guard is required because an equipped rune has zero inventory quantity.
+- Rune review: 24 runes, four 6-piece sets, 2/4/6 thresholds +5/+10/+15%; upgrades +0..+15 with x1.0..x2.5 stat multiplier and 100..1500 gold cost. Upgrade level is keyed by RuneId, so copies of the same rune type share its level. Save v4→v5→v6 marks old completed stages as already claimed for rune drops.
+- Found a confirmed Russian-localization gap: rune names, set IDs, stat abbreviations and the rune-drop log are emitted directly in English. Documented exact paths and safe correction in Battle/SUMMON_COLLECTION_RUNE_AUDIT_2027-01-01.md. The collection UI/workflow overlap PR #2, so no shared file was edited while Claude ownership is unconfirmed.
+- This is a source/data audit only; no PlayMode, device save/reload, summon runtime or APK verification is claimed. Next: coordinate PR #2, then localize rune presentation with stable IDs and add save/equip/set/drop tests.
