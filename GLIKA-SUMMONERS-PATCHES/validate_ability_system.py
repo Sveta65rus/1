@@ -171,7 +171,8 @@ for marker in (
     "ReferenceEquals(owner, other.owner)", "state.PassiveId, definition.Id",
     "CanTrigger(PassiveDefinition passive, object owner, PassiveEvent passiveEvent)",
     "context.CanTrigger(item.Definition, item.Owner, passiveEvent)",
-    "TryApply(PassiveDefinition passive, object owner, PassiveEvent passiveEvent)"
+    "TryApply(PassiveDefinition passive, object owner, PassiveEvent passiveEvent)",
+    "item.Definition.Chance <= 0f || UnityEngine.Random.value > item.Definition.Chance"
 ):
     require(marker in contract + passives, "Passive event system missing " + marker)
 require("BattleAbilityContext" in read(ROOT / "ApplySummoningSystem.py"), "Battle adapter is not generated")
