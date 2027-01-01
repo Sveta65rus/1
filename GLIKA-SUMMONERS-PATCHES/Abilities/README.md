@@ -1,4 +1,4 @@
-# GLIKA: SUMMONERS — ability system contract
+# GLIKA: SUMMONERS — ability and passive system contract
 
 This folder contains source templates copied only into the disposable Unity project by
 `ApplyAbilitySystem.py`. The protected project under `НЕ ТРОГАТЬ/` is never edited.
@@ -10,9 +10,9 @@ This folder contains source templates copied only into the disposable Unity proj
 - `PassiveDefinition`: stable ID, trigger, effect, target rule, chance, duration,
   internal cooldown and activation cap.
 - Legacy `signatureSkill` records are migrated to one active ability without changing
-  their IDs or the source catalog.
+  their IDs or the source catalog. The migration preserves each creature's `passives[]` array.
 
-## Stage 2 — executor
+## Stage 2 — active executor
 
 `AbilityExecutor.TryExecute` centralizes active ability validation, cooldown, resource
 checks, target resolution, effect dispatch and activation bookkeeping. Game-specific
@@ -21,44 +21,46 @@ effect application and target selection are supplied by `IAbilityExecutionContex
 The context owns resource accounting through `TryReserve`, `CommitReservation` and
 `CancelReservation`. It must not deduct a resource before reservation succeeds, must
 release a reservation when no target effect is applied, and must commit only after at
-least one target effect succeeds. The battle adapter must define whether partial
-multi-target success is allowed and test that policy.
+least one target effect succeeds.
 
-## Stage 3 — passives
+## Stage 3 — passive battle lifecycle
 
-`PassiveEventBus` dispatches explicit battle triggers. Registrations are de-duplicated by owner object identity plus passive ID (not by a
-potentially colliding object hash), runtime state IDs must match their definitions,
-iteration uses a snapshot, and per-passive cooldown/activation caps are tracked.
-The battle layer must publish events at the documented points; unregistered or
-unpublished triggers do not fire.
+`ApplyPassiveBattleIntegration.py` runs after combat, ATB and auto-battle patches in the
+disposable Unity copy. It loads `Resources/GLIKA_AbilityCatalog.v2.json`, parses named
+trigger/effect/target values through `PassiveDefinition.TryCreateFromCatalog`, registers
+each configured passive against its owning combatant, and creates a fresh event bus for
+each battle/replay.
 
-## Stage 4 — integration
+The runtime publishes all ten declared events: `BattleStart`, `TurnStart`,
+`BeforeAttack`, `AfterAttack`, `BeforeDamage`, `AfterDamage`, `AfterHeal`,
+`AllyDeath`, `EnemyDeath`, and `TurnEnd`. Internal cooldowns tick once at the owner's
+TurnStart. Activation chance and per-battle activation limits remain enforced by
+`PassiveEventBus`. Death events are deduplicated per combatant. Passive-generated events
+are non-reentrant to prevent a passive from recursively triggering an unbounded chain;
+death events caused by passive effects are drained after the active dispatch completes.
 
-The generated runtime is installed in the disposable Unity copy. Existing
-`signatureSkill` remains the compatibility source of truth for the current 30
-creatures. New multi-ability and passive catalog entries are not enabled until the
-battle adapter maps every effect and target rule and the corresponding tests pass.
+The adapter currently supports single-target `Damage`, `Heal`, `Shield`,
+`BuffAttack`, `ApplyBurn`, `Freeze`, `Stun` and `Cleanse`. Offensive passives must
+use `EnemySingle`; support passives must use `Self`, `AllySingle`,
+`AllyLowestHpRatio` or `SelfOrAlly`. Area targets, `DebuffAttack` and `Summon`
+are rejected during catalog construction rather than partially applied.
+
+The current 30-creature source catalog has empty `passives[]` arrays. Runtime hooks and
+catalog loading are wired, but **no creature passive is active until a validated passive
+entry is authored in the catalog**. This implementation must not be described as a
+finished or balanced passive roster.
+
+## Stage 4 — integration boundary
+
+The generated `BattlePrototype` routes catalog-backed legacy signature skills through
+`AbilityExecutor` using a battle-local adapter. Legacy `signatureSkill` remains the
+compatibility source of truth for the current 30 creatures. ScriptableObject-only starter
+skills retain their legacy fallback. Mana/Energy, multi-active selection and area targeting
+remain unavailable.
 
 ## Stage 5 — verification
 
-Run `python GLIKA-SUMMONERS-PATCHES/validate_ability_system.py`, then the
-existing static validation and Unity C# compile workflow. A successful compile is
-not a substitute for PlayMode or physical-device testing.
-
-## Integration boundary (current increment)
-
-The generated `BattlePrototype` now routes catalog-backed legacy signature skills
-through `AbilityExecutor` using a battle-local adapter. The adapter supports the
-existing single-target rules `EnemySingle`, `AllyLowestHpRatio` and `SelfOrAlly`,
-uses no resource cost (Mana/Energy remain unavailable), and dispatches the effect,
-power, secondary power, duration and chain parameters directly to the battle adapter.
-The adapter applies supported effects without calling the legacy catalog effect handler.
-`AbilityRuntimeState` is the sole cooldown counter for catalog abilities; the legacy
-integer cooldown remains only for the ScriptableObject fallback. ScriptableObject-only starter skills retain the
-legacy `ExecuteSignatureSkill` fallback.
-
-This is a compatibility bridge, not yet a full multi-ability battle system. Passive
-definitions are not yet registered or published by the battle loop; multi-active
-selection, Mana/Energy UI, area targeting and live passive effects remain disabled.
-Static checks and Unity C# compile must pass before this integration is considered
-verified; PlayMode and physical-device tests are still required.
+Run `python GLIKA-SUMMONERS-PATCHES/validate_ability_system.py`, followed by static
+validation and the Unity C# compile workflow. A successful compile is not a substitute
+for PlayMode or physical-device testing. Android APK/player builds are separate and are
+not part of this integration increment.
