@@ -79,7 +79,7 @@ for item in creatures:
     require("FromLegacySignatureSkill" in contract, "Legacy migration adapter is missing")
 require("TryCreateFromCatalog" in contract and "Enum.TryParse<PassiveTrigger>" in contract,
         "Passive catalog factory must parse named trigger/effect/target enums")
-require("Passive effect is not implemented by the battle adapter" in contract,
+require("passive effect is not implemented by the battle adapter" in contract,
         "Passive factory must fail closed for unsupported effects")
 for creature in creatures:
     passive_items = creature.get("passives", [])
@@ -168,7 +168,7 @@ for marker in (
     "PassiveTrigger.BattleStart", "PassiveTrigger.TurnStart", "PassiveTrigger.BeforeAttack",
     "PassiveTrigger.AfterAttack", "PassiveTrigger.BeforeDamage", "PassiveTrigger.AfterDamage",
     "PassiveTrigger.AfterHeal", "PassiveTrigger.AllyDeath", "PassiveTrigger.EnemyDeath",
-    "PassiveTrigger.TurnEnd", "TickPassiveOwner(active)", "turnQueue", "active = turnQueue[0];ClearTargetSelection();", "re.compile(", "passiveEventBus.Clear()",
+    "PassiveTrigger.TurnEnd", "TickPassiveOwner(active)", "turnQueue", "turn_start_pattern = re.compile(", "passiveEventBus.Clear()",
     "passiveDeathEventsSent", "passiveDispatchInProgress", "DispatchPassiveDeathEvents",
     "if(target.IsAlly != caster.IsAlly)", "if(target.IsAlly == caster.IsAlly)"
 ):

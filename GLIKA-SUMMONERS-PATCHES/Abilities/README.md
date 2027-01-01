@@ -19,7 +19,9 @@ checks, target resolution, effect dispatch and activation bookkeeping. Game-spec
 effect application and target selection are supplied by `IAbilityExecutionContext`.
 
 The context owns resource accounting through `TryReserve`, `CommitReservation` and
-`CancelReservation`. It must not deduct a resource before reservation succeeds, must
+`CancelReservation`.
+
+`AbilityRuntimeState.CooldownRemaining` is the sole cooldown counter for catalog abilities. The legacy `Combatant.Cooldown` field is retained only for the ScriptableObject starter-skill fallback; the catalog executor owns catalog ability cooldowns. It must not deduct a resource before reservation succeeds, must
 release a reservation when no target effect is applied, and must commit only after at
 least one target effect succeeds.
 
