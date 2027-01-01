@@ -10,7 +10,7 @@ namespace Glika.Summoners
     public sealed class CollectionRosterPanel : MonoBehaviour
     {
         private static readonly string[] Rarities = { "", "Common", "Uncommon", "Rare", "Epic", "Legendary" };
-        private static readonly string[] Classes = { "", "Defender", "Warrior", "Ranger", "Mage", "Healer", "Assassin", "Summoner", "Commander" };
+        private static readonly string[] Classes = { "", "Атака", "Защита", "Поддержка", "Контроль" };
         private static readonly string[] Starters = { "IGNIS", "SHIP", "BRUM", "FROST", "VOLT" };
 
         private RectTransform root, grid;
@@ -39,22 +39,31 @@ namespace Glika.Summoners
             root = panel.AddComponent<RectTransform>();   // take the transform only after this: it replaces the old one
             root.anchorMin = Vector2.zero; root.anchorMax = Vector2.one;
             root.offsetMin = Vector2.zero; root.offsetMax = Vector2.zero;
+            GlikaUi.Fill(root, new Color(.04f, .045f, .05f, .98f), true);
 
-            GlikaUi.Button(root, "‹ НАЗАД", 130, 60, 210, 76, 28, GlikaUi.Green, GlikaUi.Dark, () => close?.Invoke());
-            GlikaUi.Label(root, "ПРИЗЫВ И ГЕРОИ", 960, 58, 800, 70, 44, GlikaUi.Mint);
-            GlikaUi.Panel(root, 1648, 61, 500, 72, GlikaUi.Glass, GlikaUi.Gold);
-            countText = GlikaUi.Label(root, "", 1648, 61, 480, 60, 26, GlikaUi.GoldText);
+            GlikaUi.Button(root, "‹ НАЗАД", 130, 50, 220, 76, 28, GlikaUi.Line, GlikaUi.Dark, () => close?.Invoke());
+            GlikaUi.Label(root, "ПРИЗЫВ И ЭХО", 960, 50, 800, 64, 46, Color.white);
+            countText = GlikaUi.Label(root, "", 1648, 50, 480, 56, 26, GlikaUi.GoldText);
 
-            rarityButton = GlikaUi.Button(root, "", 170, 155, 290, 70, 26, GlikaUi.Green, GlikaUi.Dark,
+            string[] scrolls = { "BASIC", "RARE", "LEGENDARY" };
+            Color[] lines = { GlikaUi.Line, GlikaUi.Blue, GlikaUi.Gold };
+            Color[] fills = { GlikaUi.Bright, new Color32(14, 34, 58, 245), new Color32(60, 45, 8, 245) };
+            for (int i = 0; i < 3; i++)
+            {
+                string id = scrolls[i];
+                summonButtons[i] = GlikaUi.Button(root, "", 430 + i * 530, 148, 500, 112, 34, lines[i], fills[i], () => Summon(id));
+            }
+
+            rarityButton = GlikaUi.Button(root, "", 170, 248, 290, 64, 24, GlikaUi.Line, GlikaUi.Dark,
                 () => { rarityFilter = Next(Rarities, rarityFilter); Refresh(); });
-            classButton = GlikaUi.Button(root, "", 480, 155, 290, 70, 26, GlikaUi.Green, GlikaUi.Dark,
+            classButton = GlikaUi.Button(root, "", 480, 248, 290, 64, 24, GlikaUi.Line, GlikaUi.Dark,
                 () => { classFilter = Next(Classes, classFilter); Refresh(); });
-            ownedButton = GlikaUi.Button(root, "ТОЛЬКО МОИ", 790, 155, 290, 70, 26, GlikaUi.Green, GlikaUi.Dark,
+            ownedButton = GlikaUi.Button(root, "ТОЛЬКО МОИ", 790, 248, 290, 64, 24, GlikaUi.Line, GlikaUi.Dark,
                 () => { ownedOnly = !ownedOnly; Refresh(); });
 
             // hero cards, scrollable
             var view = GlikaUi.New(root, "Heroes");
-            GlikaUi.Place(view, 562, 452, 1076, 504);
+            GlikaUi.Place(view, 562, 500, 1076, 420);
             var hit = view.gameObject.AddComponent<Image>();
             hit.color = new Color(0f, 0f, 0f, .01f);
             view.gameObject.AddComponent<RectMask2D>();
@@ -69,33 +78,24 @@ namespace Glika.Summoners
             scroll.content = grid; scroll.viewport = view; scroll.horizontal = false;
 
             // the chosen hero
-            GlikaUi.Panel(root, 1508, 460, 776, 520, GlikaUi.Glass, GlikaUi.Green);
-            heroPicture = GlikaUi.Picture(root, null, 1320, 405, 380, 380);
-            heroName = GlikaUi.Label(root, "", 1700, 240, 370, 60, 44, Color.white, TextAnchor.MiddleLeft);
-            heroKind = GlikaUi.Label(root, "", 1700, 312, 370, 80, 26, GlikaUi.Mint, TextAnchor.MiddleLeft);
-            heroStats = GlikaUi.Label(root, "", 1700, 468, 370, 230, 27, GlikaUi.Mint, TextAnchor.UpperLeft);
-            heroSkill = GlikaUi.Label(root, "", 1508, 610, 730, 60, 25, GlikaUi.GoldText);
-            addButton = GlikaUi.Button(root, "В ОТРЯД", 1260, 672, 230, 72, 27, GlikaUi.Green, GlikaUi.Bright, ToggleSquad);
-            upgradeButton = GlikaUi.Button(root, "УЛУЧШИТЬ", 1515, 672, 230, 72, 25, GlikaUi.Green, GlikaUi.Dark, Upgrade);
-            GlikaUi.Button(root, "РУНЫ", 1770, 672, 230, 72, 27, GlikaUi.Gold, GlikaUi.Dark, OpenRunes);
+            heroPicture = GlikaUi.Picture(root, null, 1288, 470, 300, 300);
+            heroName = GlikaUi.Label(root, "", 1688, 330, 390, 52, 40, Color.white, TextAnchor.MiddleLeft);
+            heroKind = GlikaUi.Label(root, "", 1688, 388, 390, 48, 24, Color.white, TextAnchor.MiddleLeft);
+            heroStats = GlikaUi.Label(root, "", 1688, 530, 390, 210, 24, Color.white, TextAnchor.UpperLeft);
+            heroSkill = GlikaUi.Label(root, "", 1508, 640, 730, 48, 22, GlikaUi.GoldText);
+            addButton = GlikaUi.Button(root, "В ОТРЯД", 1260, 688, 230, 64, 26, GlikaUi.Gold, GlikaUi.Bright, ToggleSquad);
+            upgradeButton = GlikaUi.Button(root, "УЛУЧШИТЬ", 1515, 688, 230, 64, 24, GlikaUi.Line, GlikaUi.Dark, Upgrade);
+            GlikaUi.Button(root, "РУНЫ", 1770, 688, 230, 64, 26, GlikaUi.Gold, GlikaUi.Dark, OpenRunes);
             BuildRuneOverlay();
 
             // squad and summoning
-            squadTitle = GlikaUi.Label(root, "", 344, 744, 660, 44, 24, GlikaUi.Mint, TextAnchor.MiddleLeft);
-            message = GlikaUi.Label(root, "", 1300, 740, 1200, 44, 24, GlikaUi.GoldText);
+            squadTitle = GlikaUi.Label(root, "", 360, 748, 680, 36, 24, GlikaUi.Mint, TextAnchor.MiddleLeft);
+            message = GlikaUi.Label(root, "", 1300, 748, 1100, 36, 22, GlikaUi.GoldText);
             for (int i = 0; i < 5; i++)
             {
                 int slot = i;
-                squadSlots[i] = GlikaUi.Button(root, "", 82 + i * 128, 820, 116, 108, 44, GlikaUi.Green, GlikaUi.Dark, () => Slot(slot));
-                squadPictures[i] = GlikaUi.Picture(root, null, 82 + i * 128, 820, 100, 100);
-            }
-            string[] scrolls = { "BASIC", "RARE", "LEGENDARY" };
-            Color[] lines = { GlikaUi.Green, GlikaUi.Blue, GlikaUi.Gold };
-            Color[] fills = { GlikaUi.Bright, new Color32(14, 34, 58, 245), new Color32(60, 45, 8, 245) };
-            for (int i = 0; i < 3; i++)
-            {
-                string id = scrolls[i];
-                summonButtons[i] = GlikaUi.Button(root, "", 887 + i * 406, 820, 394, 108, 36, lines[i], fills[i], () => Summon(id));
+                squadSlots[i] = GlikaUi.Button(root, "", 92 + i * 136, 828, 124, 112, 40, GlikaUi.Line, GlikaUi.Dark, () => Slot(slot));
+                squadPictures[i] = GlikaUi.Picture(root, null, 92 + i * 136, 828, 108, 100);
             }
             runeOverlay.gameObject.SetActive(false);
             panel.SetActive(false);
@@ -111,6 +111,21 @@ namespace Glika.Summoners
         private static string Next(string[] values, string current) => values[(Array.IndexOf(values, current) + 1) % values.Length];
         private static string T(string value) => GlikaRussianLocalization.Translate(value);
         private static void Caption(Button button, string value) => button.GetComponentInChildren<Text>(true).text = value;
+
+        private static string RoleName(string classId)
+        {
+            switch (classId)
+            {
+                case "Defender": return "Защита";
+                case "Healer": return "Поддержка";
+                case "Commander": return "Контроль";
+                case "Атака":
+                case "Защита":
+                case "Поддержка":
+                case "Контроль": return classId;
+                default: return "Атака";
+            }
+        }
 
         private static Color RarityColor(string rarity)
         {
@@ -133,11 +148,10 @@ namespace Glika.Summoners
             var shade = runeOverlay.gameObject.AddComponent<Image>();
             shade.color = new Color(.004f,.018f,.014f,.99f);
             shade.raycastTarget = true;
-            GlikaUi.Panel(runeOverlay, 960, 443, 1800, 820, GlikaUi.Glass, GlikaUi.Gold);
             runeHeader = GlikaUi.Label(runeOverlay, "РУНЫ // КУЗНИЦА", 850, 65, 1300, 64, 34, GlikaUi.GoldText);
-            runeSummary = GlikaUi.Label(runeOverlay, "", 960, 800, 1680, 105, 18, GlikaUi.Mint, TextAnchor.MiddleLeft);
+            runeSummary = GlikaUi.Label(runeOverlay, "", 960, 800, 1680, 105, 18, Color.white, TextAnchor.MiddleLeft);
             runeMessage = GlikaUi.Label(runeOverlay, "Выберите слот, чтобы экипировать руну.", 960, 735, 1600, 48, 20, GlikaUi.GoldText);
-            GlikaUi.Button(runeOverlay, "ЗАКРЫТЬ", 1760, 70, 220, 60, 25, GlikaUi.Green, GlikaUi.Dark, CloseRunes);
+            GlikaUi.Button(runeOverlay, "ЗАКРЫТЬ", 1760, 70, 220, 60, 25, GlikaUi.Line, GlikaUi.Dark, CloseRunes);
 
             float[] centres = { 330f, 960f, 1590f };
             for (int i = 0; i < 6; i++)
@@ -147,10 +161,9 @@ namespace Glika.Summoners
                 int row = i / 3;
                 float x = centres[col];
                 float y = row == 0 ? 300f : 585f;
-                GlikaUi.Panel(runeOverlay, x, y + 32f, 560, 235, GlikaUi.Dark, GlikaUi.Green);
                 GlikaUi.Label(runeOverlay, "СЛОТ " + (i + 1), x, y - 70f, 400, 48, 22, GlikaUi.GoldText);
                 runeEquipButtons[i] = GlikaUi.Button(runeOverlay, "ЭКИПИРОВАТЬ", x, y, 500, 58, 20,
-                    GlikaUi.Green, GlikaUi.Dark, () => EquipNextRune(slot));
+                    GlikaUi.Line, GlikaUi.Dark, () => EquipNextRune(slot));
                 runeBuyButtons[i] = GlikaUi.Button(runeOverlay, "КУПИТЬ", x - 172f, y + 75f, 164, 52, 16,
                     GlikaUi.Blue, GlikaUi.Dark, () => BuyRuneForSlot(slot));
                 runeUpgradeButtons[i] = GlikaUi.Button(runeOverlay, "УСИЛИТЬ", x, y + 75f, 164, 52, 16,
@@ -304,14 +317,14 @@ namespace Glika.Summoners
             var owned = CollectionRosterService.GetAll();
             var all = SummonService.GetCatalogCreatureIds();
             var mine = new HashSet<string>(owned.Select(x => x.CreatureId));
-            countText.text = "Героев: " + all.Count(mine.Contains) + " из " + all.Length + "   •   Осколки: " + CollectionRosterService.Shards;
+            countText.text = "Эхо: " + all.Count(mine.Contains) + " из " + all.Length + "   •   Осколки: " + CollectionRosterService.Shards;
             Caption(rarityButton, "РЕДКОСТЬ: " + (rarityFilter == "" ? "ВСЕ" : T(rarityFilter).ToUpper()));
-            Caption(classButton, "КЛАСС: " + (classFilter == "" ? "ВСЕ" : T(classFilter).ToUpper()));
-            GlikaUi.Style(ownedButton, GlikaUi.Green, ownedOnly ? GlikaUi.Bright : GlikaUi.Dark, 26);
+            Caption(classButton, "РОЛЬ: " + (classFilter == "" ? "ВСЕ" : RoleName(classFilter).ToUpper()));
+            GlikaUi.Style(ownedButton, ownedOnly ? GlikaUi.Gold : GlikaUi.Line, ownedOnly ? GlikaUi.Bright : GlikaUi.Dark, 26);
 
             var shown = all.Where(id =>
                     (rarityFilter == "" || SummonService.GetCreatureRarity(id) == rarityFilter) &&
-                    (classFilter == "" || SummonService.GetCreatureClass(id) == classFilter) &&
+                    (classFilter == "" || RoleName(SummonService.GetCreatureClass(id)) == classFilter) &&
                     (!ownedOnly || mine.Contains(id)))
                 .OrderByDescending(id => mine.Contains(id))
                 .ThenByDescending(id => RarityOrder(SummonService.GetCreatureRarity(id)))
@@ -330,13 +343,13 @@ namespace Glika.Summoners
         private Button Card(string id, bool has)
         {
             bool chosen = id == selectedId;
-            var button = GlikaUi.Button(grid, "", 0, 0, 202, 246, 26, RarityColor(SummonService.GetCreatureRarity(id)),
-                chosen ? new Color32(20, 80, 52, 245) : GlikaUi.Glass, () => { selectedId = id; message.text = ""; Refresh(); });
-            if (chosen) ((Image)button.targetGraphic).sprite = GlikaUi.Box(new Color32(20, 80, 52, 245), Color.white, 6);
+            var button = GlikaUi.Button(grid, "", 0, 0, 202, 246, 26, chosen ? GlikaUi.Gold : RarityColor(SummonService.GetCreatureRarity(id)),
+                chosen ? GlikaUi.Bright : GlikaUi.Glass, () => { selectedId = id; message.text = ""; Refresh(); });
+            if (chosen) ((Image)button.targetGraphic).sprite = GlikaUi.Box(GlikaUi.Bright, GlikaUi.Gold, 6);
             string name = SummonService.GetCreatureName(id);
             var picture = GlikaUi.Picture(button.transform, "Creatures/" + name, 0, 0, 0, 0);
             Fix(picture.rectTransform, 100f, 8f, 180f, 180f);
-            if (!has) picture.color = new Color(.10f, .28f, .20f, 1f);
+            if (!has) picture.color = new Color(.18f, .18f, .20f, 1f);
             var label = button.transform.Find("Label").GetComponent<Text>();
             label.text = has ? T(name) : "???";
             label.color = has ? Color.white : GlikaUi.Grey;
@@ -370,9 +383,9 @@ namespace Glika.Summoners
             string rarity = any ? SummonService.GetCreatureRarity(selectedId) : "";
             heroPicture.texture = any ? Resources.Load<Texture2D>("Creatures/" + name) : null;
             heroPicture.enabled = heroPicture.texture != null;
-            heroPicture.color = entry == null ? new Color(.10f, .28f, .20f, 1f) : Color.white;
+            heroPicture.color = entry == null ? new Color(.18f, .18f, .20f, 1f) : Color.white;
             heroName.text = !any ? "Пусто" : entry == null ? "Не открыт" : T(name);
-            heroKind.text = any ? T(rarity) + "  •  " + T(SummonService.GetCreatureClass(selectedId)) : "Измените фильтры";
+            heroKind.text = any ? T(rarity) + "  •  " + RoleName(SummonService.GetCreatureClass(selectedId)) : "Измените фильтры";
             heroKind.color = any ? RarityColor(rarity) : GlikaUi.Mint;
             heroStats.text = ""; heroSkill.text = "";
             addButton.interactable = entry != null;
@@ -380,7 +393,7 @@ namespace Glika.Summoners
             Caption(upgradeButton, "УЛУЧШИТЬ");
             Caption(addButton, "В ОТРЯД");
             if (!any) return;
-            if (entry == null) { heroStats.text = "Откройте героя\nпризывом."; return; }
+            if (entry == null) { heroStats.text = "Откройте Эхо\nпризывом."; return; }
 
             CollectionRosterService.MarkViewed(entry.InstanceId);
             float stars = CollectionRosterService.GetStarStatMultiplier(entry.InstanceId);
@@ -390,7 +403,9 @@ namespace Glika.Summoners
                     "\nСкорость " + speed + "\nЗвёзды " + entry.Stars + " из " + CollectionRosterService.MaxStars;
             if (SummonService.TryGetCreatureSkillData(selectedId, out string skill, out string effect, out float power, out int cooldown,
                     out string target, out int duration, out int secondary, out bool chain, out float ratio))
-                heroSkill.text = "Умение «" + T(skill) + "»: " + T(effect).ToLower() + ", " + T(target);
+                heroSkill.text = "Умения: удар; «" + T(skill) + "» (" + T(effect).ToLower() + "); мощный удар";
+            else
+                heroSkill.text = "Умения: удар; умение; мощный удар";
             if (SlotOf(entry.InstanceId) >= 0) Caption(addButton, "УБРАТЬ");
             int cost = CollectionRosterService.GetUpgradeCost(entry.InstanceId);
             if (cost > 0) Caption(upgradeButton, "УЛУЧШИТЬ • " + cost);
@@ -401,7 +416,7 @@ namespace Glika.Summoners
             var members = new CollectionCreatureInstance[5];
             for (int i = 0; i < 5; i++) members[i] = SquadRosterService.GetMember(i);
             bool empty = members.All(x => x == null);
-            squadTitle.text = empty ? "Отряд пуст: в бой идут стартовые герои" : "Ваш отряд";
+            squadTitle.text = empty ? "Отряд пуст: в бой идут стартовые Эхо" : "Ваш отряд";
             for (int i = 0; i < 5; i++)
             {
                 string name = members[i] != null ? SummonService.GetCreatureName(members[i].CreatureId) : empty ? Starters[i] : null;
@@ -434,7 +449,7 @@ namespace Glika.Summoners
             }
             selectedId = result.CreatureId;
             rarityFilter = ""; classFilter = "";
-            message.text = "Новый герой: " + T(result.DisplayName);
+            message.text = "Новое Эхо: " + T(result.DisplayName);
             Refresh();
             GlikaSummonCinematicOverlay.Play(root, result);
         }
@@ -457,7 +472,7 @@ namespace Glika.Summoners
             var member = SquadRosterService.GetMember(slot);
             if (entry != null && SlotOf(entry.InstanceId) < 0)
             {
-                if (!SquadRosterService.Assign(entry.InstanceId, slot)) message.text = "Не удалось поставить героя.";
+                if (!SquadRosterService.Assign(entry.InstanceId, slot)) message.text = "Не удалось поставить Эхо.";
             }
             else if (member != null) SquadRosterService.Remove(slot);
             Refresh();

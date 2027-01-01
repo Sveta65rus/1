@@ -6,7 +6,7 @@
       "eventId": "ch1_intro",
       "stageNumber": 1,
       "trigger": "BeforeFirstBattle",
-      "sceneTitleRu": "ПРОБУЖДЕНИЕ",
+      "sceneTitleRu": "ПЕРВЫЙ ВЗМАХ",
       "oncePerStage": true,
       "lines": [
         {

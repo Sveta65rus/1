@@ -8,6 +8,9 @@ namespace Glika.Summoners
     public sealed partial class BattlePrototype
     {
         private static Sprite markerGlowSprite;
+        private static readonly Color FxWhite = new Color(1f, 1f, 1f, .95f);
+        private static readonly Color FxGrey = new Color(.78f, .78f, .78f, .82f);
+        private static readonly Color FxSoft = new Color(.62f, .62f, .62f, .7f);
 
         // the middle of a fighter's picture, pulled towards the camera so that the effect is drawn over it
         private static Vector3 Front(Vector3 position, float height = 1.3f)
@@ -29,17 +32,34 @@ namespace Glika.Summoners
 
         private static void Burst(Vector3 centre, Color color, float size, float delay)
         {
-            var white = Color.Lerp(color, Color.white, .75f);
-            GlikaFx.Play("glow", centre, centre, color, size * .4f, size * 1.5f, .45f, delay, order: 48);
-            GlikaFx.Play("burst", centre, centre, color, size * .5f, size * 1.25f, .3f, delay, Random.Range(0f, 360f), 90f);
-            GlikaFx.Play("burst", centre, centre, white, size * .25f, size * .6f, .2f, delay, Random.Range(0f, 360f), order: 52);
-            GlikaFx.Play("ring", centre, centre, new Color(white.r, white.g, white.b, .7f), size * .2f, size * 1.6f, .38f, delay);
-            for (int i = 0; i < 12; i++)
+            var white = FxWhite;
+            var grey = color.a > 0f ? FxGrey : FxSoft;
+            GlikaFx.Play("glow", centre, centre, white, size * .55f, size * 2.1f, .5f, delay, order: 48);
+            GlikaFx.Play("burst", centre, centre, grey, size * .7f, size * 1.7f, .34f, delay, Random.Range(0f, 360f), 90f);
+            GlikaFx.Play("burst", centre, centre, white, size * .35f, size * .9f, .22f, delay, Random.Range(0f, 360f), order: 52);
+            GlikaFx.Play("ring", centre, centre, new Color(1f, 1f, 1f, .85f), size * .25f, size * 2.2f, .42f, delay);
+            for (int i = 0; i < 18; i++)
             {
-                var way = Around(Random.Range(.6f, 1f) * size * .8f);
-                GlikaFx.Play("spark", centre, centre + way + Vector3.down * .3f, i % 3 == 0 ? Color.white : color,
-                    Random.Range(.4f, .75f), .1f, Random.Range(.35f, .6f), delay, order: 53);
+                var way = Around(Random.Range(.7f, 1.15f) * size);
+                GlikaFx.Play("spark", centre, centre + way + Vector3.down * .3f, i % 2 == 0 ? white : grey,
+                    Random.Range(.5f, .95f), .12f, Random.Range(.4f, .7f), delay, order: 53);
             }
+        }
+
+        private IEnumerator ShakeCamera(float duration, float strength)
+        {
+            var camera = Camera.main;
+            if (camera == null) yield break;
+            Vector3 origin = camera.transform.position;
+            float elapsed = 0f;
+            while (elapsed < duration && camera != null)
+            {
+                elapsed += Time.deltaTime;
+                float fade = 1f - Mathf.Clamp01(elapsed / duration);
+                camera.transform.position = origin + (Vector3)(Random.insideUnitCircle * strength * fade);
+                yield return null;
+            }
+            if (camera != null) camera.transform.position = origin;
         }
 
         // a soft ring lying on the floor under the chosen fighter
@@ -55,12 +75,12 @@ namespace Glika.Summoners
             var go = new GameObject("Glow");
             go.transform.SetParent(marker, false);
             go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            go.transform.localScale = new Vector3(1.6f, 1.6f, 1f);
+            go.transform.localScale = new Vector3(1.9f, 1.9f, 1f);
             var view = go.AddComponent<SpriteRenderer>();
             view.sprite = markerGlowSprite;
             var material = Resources.Load<Material>("GLIKA_Sprite");
             if (material != null) view.sharedMaterial = material;
-            view.color = ally ? new Color(.35f, .75f, 1f) : new Color(.3f, 1f, .7f);
+            view.color = ally ? new Color(1f, 1f, 1f, .85f) : new Color(.75f, .75f, .75f, .9f);
             view.sortingOrder = -10;
         }
 
@@ -68,9 +88,12 @@ namespace Glika.Summoners
         {
             var centre = Front(position, .5f);   // SpawnImpact already lifts the position by 0.8
             float angle = Random.Range(-60f, 60f);
-            GlikaFx.Play("slash", centre, centre, color, 1.8f, 2.9f, .26f, 0f, angle, -160f, 54);
-            GlikaFx.Play("slash", centre, centre, Color.white, 1.4f, 2.4f, .2f, 0f, angle, -160f, 55);
-            Burst(centre, color, 2.3f, .06f);
+            GlikaFx.Play("glow", centre, centre, FxWhite, 1.4f, 3.6f, .28f, order: 56);
+            GlikaFx.Play("slash", centre, centre, FxWhite, 2.4f, 3.8f, .28f, 0f, angle, -180f, 54);
+            GlikaFx.Play("slash", centre, centre, FxGrey, 1.8f, 3.1f, .22f, 0f, angle + 18f, -160f, 55);
+            GlikaFx.Play("slash", centre + Around(.25f), centre + Around(.55f), FxSoft, 1.2f, 2.2f, .2f, .02f, angle - 24f, 90f, 53);
+            Burst(centre, color, 3.1f, .05f);
+            StartCoroutine(ShakeCamera(.2f, .16f));
             yield break;
         }
 
@@ -79,19 +102,19 @@ namespace Glika.Summoners
             if (attacker == null || target == null) yield break;
             var start = Front(attacker.position);
             var end = Front(target.position);
-            var orange = new Color(1f, .45f, .08f);
+            for (int i = 0; i < 18; i++)
+            {
+                float delay = i * .02f;
+                var jitter = Around(Random.Range(0f, .4f));
+                GlikaFx.Play("flame", start + jitter, end + jitter * .4f, i % 3 == 0 ? FxWhite : FxGrey,
+                    .65f, 1.7f, .36f, delay, Random.Range(-20f, 20f));
+            }
+            Burst(end, FxGrey, 3.2f, .4f);
+            StartCoroutine(ShakeCamera(.22f, .14f));
             for (int i = 0; i < 14; i++)
             {
-                float delay = i * .022f;
-                var jitter = Around(Random.Range(0f, .35f));
-                GlikaFx.Play("flame", start + jitter, end + jitter * .4f, i % 3 == 0 ? new Color(1f, .85f, .25f) : orange,
-                    .5f, 1.4f, .34f, delay, Random.Range(-20f, 20f));
-            }
-            Burst(end, orange, 2.6f, .42f);
-            for (int i = 0; i < 12; i++)
-            {
                 var low = end + new Vector3(Random.Range(-.9f, .9f), Random.Range(-1f, -.3f), 0f);
-                GlikaFx.Play("flame", low, low + Vector3.up * Random.Range(1.2f, 2f), orange, 1.1f, .4f, .65f, .45f + i * .02f);
+                GlikaFx.Play("flame", low, low + Vector3.up * Random.Range(1.2f, 2.2f), FxGrey, 1.2f, .45f, .7f, .44f + i * .02f);
             }
         }
 
@@ -99,37 +122,35 @@ namespace Glika.Summoners
         {
             if (attacker == null || target == null) yield break;
             var end = Front(target.position);
-            var ice = new Color(.5f, .85f, 1f);
-            GlikaFx.Play("glow", end, end, ice, 1f, 3.4f, 1.1f, .1f, order: 47);
-            for (int i = 0; i < 12; i++)
+            GlikaFx.Play("glow", end, end, FxWhite, 1.2f, 4f, 1.1f, .1f, order: 47);
+            for (int i = 0; i < 14; i++)
             {
-                float turn = i * 30f;
+                float turn = i * 26f;
                 var away = Quaternion.Euler(0f, 0f, turn) * Vector3.up;
                 var camera = Camera.main;
                 if (camera != null) away = camera.transform.TransformDirection(away);
-                // each shard points at the target while flying in
-                GlikaFx.Play("shard", end + away * 2.6f, end + away * .55f, i % 2 == 0 ? Color.white : ice,
-                    1.1f, .95f, .42f, i * .015f, turn);
+                GlikaFx.Play("shard", end + away * 2.8f, end + away * .55f, i % 2 == 0 ? FxWhite : FxGrey,
+                    1.25f, 1.05f, .44f, i * .014f, turn);
             }
-            Burst(end, ice, 2.2f, .45f);
-            for (int i = 0; i < 7; i++)
+            Burst(end, FxGrey, 2.8f, .44f);
+            StartCoroutine(ShakeCamera(.2f, .12f));
+            for (int i = 0; i < 8; i++)
             {
-                var foot = end + new Vector3((i - 3) * .32f, -1.1f, 0f);
-                GlikaFx.Play("shard", foot + Vector3.down * .5f, foot, ice, .5f, 1.2f, .8f, .5f, (3 - i) * 9f);
+                var foot = end + new Vector3((i - 3.5f) * .32f, -1.1f, 0f);
+                GlikaFx.Play("shard", foot + Vector3.down * .5f, foot, FxGrey, .55f, 1.3f, .85f, .5f, (3 - i) * 9f);
             }
         }
 
         private IEnumerator AnimateVoltChain(Transform attacker, Transform firstTarget)
         {
             if (attacker == null || firstTarget == null) yield break;
-            var violet = new Color(.72f, .45f, 1f);
             var visited = new List<Transform> { firstTarget };
             var enemySide = (firstTarget.position - attacker.position).normalized;
             Transform from = attacker, to = firstTarget;
             for (int hop = 0; hop < 3 && to != null; hop++)
             {
-                Bolt(Front(from.position), Front(to.position), violet, hop * .14f);
-                Burst(Front(to.position), violet, 1.8f, hop * .14f + .05f);
+                Bolt(Front(from.position), Front(to.position), FxWhite, hop * .14f);
+                Burst(Front(to.position), FxGrey, 2.3f, hop * .14f + .05f);
                 from = to; to = null;
                 float nearest = float.MaxValue;
                 foreach (var entry in visuals)
@@ -143,6 +164,7 @@ namespace Glika.Summoners
                 }
                 if (to != null) visited.Add(to);
             }
+            StartCoroutine(ShakeCamera(.18f, .13f));
         }
 
         private static void Bolt(Vector3 a, Vector3 b, Color color, float delay)
@@ -156,27 +178,25 @@ namespace Glika.Summoners
             }
             var middle = (a + b) * .5f;
             float length = Vector3.Distance(a, b);
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 4; i++)
             {
-                // flicker: three short strikes, mirrored every other time
-                GlikaFx.Play("bolt", middle, middle, i == 1 ? Color.white : color, .42f, .2f, .14f,
-                    delay + i * .08f, i % 2 == 0 ? angle : angle + 180f, order: 55, width: length);
-                GlikaFx.Play("bolt", middle, middle, color, .7f, .35f, .16f, delay + i * .08f, angle + 180f, width: length);
+                GlikaFx.Play("bolt", middle, middle, i % 2 == 0 ? FxWhite : FxGrey, .55f, .28f, .15f,
+                    delay + i * .07f, i % 2 == 0 ? angle : angle + 180f, order: 55, width: length);
+                GlikaFx.Play("bolt", middle, middle, FxSoft, .85f, .4f, .17f, delay + i * .07f, angle + 180f, width: length);
             }
         }
 
         private IEnumerator AnimateShipRenewal(Transform caster)
         {
             if (caster == null) yield break;
-            var green = new Color(.35f, 1f, .45f);
             var centre = Front(caster.position);
-            GlikaFx.Play("glow", centre, centre, green, 1.2f, 3.6f, 1.2f, order: 47);
-            GlikaFx.Play("ring", centre, centre, green, .5f, 4f, .7f);
-            for (int i = 0; i < 16; i++)
+            GlikaFx.Play("glow", centre, centre, FxWhite, 1.4f, 4.2f, 1.2f, order: 47);
+            GlikaFx.Play("ring", centre, centre, FxGrey, .6f, 4.6f, .75f);
+            for (int i = 0; i < 20; i++)
             {
                 var low = centre + new Vector3(Random.Range(-1.2f, 1.2f), Random.Range(-1.2f, .2f), 0f);
-                GlikaFx.Play(i % 3 == 0 ? "spark" : "leaf", low, low + Vector3.up * Random.Range(1.4f, 2.4f),
-                    i % 3 == 0 ? Color.white : green, .55f, .2f, Random.Range(.7f, 1.1f), i * .03f,
+                GlikaFx.Play(i % 3 == 0 ? "spark" : "leaf", low, low + Vector3.up * Random.Range(1.4f, 2.6f),
+                    i % 3 == 0 ? FxWhite : FxGrey, .65f, .22f, Random.Range(.75f, 1.15f), i * .028f,
                     Random.Range(0f, 360f), Random.Range(-220f, 220f));
             }
         }
@@ -184,15 +204,14 @@ namespace Glika.Summoners
         private IEnumerator AnimateBrumAegis(Transform caster)
         {
             if (caster == null) yield break;
-            var gold = new Color(1f, .78f, .25f);
             var centre = Front(caster.position);
-            GlikaFx.Play("shield", centre, centre, new Color(gold.r, gold.g, gold.b, .9f), 1.2f, 3.1f, 1.2f);
-            GlikaFx.Play("shield", centre, centre, Color.white, 2.2f, 3.4f, .4f, .1f);
-            GlikaFx.Play("glow", centre, centre, gold, 1.5f, 3.6f, 1.1f, order: 47);
-            for (int i = 0; i < 9; i++)
+            GlikaFx.Play("shield", centre, centre, new Color(1f, 1f, 1f, .92f), 1.4f, 3.6f, 1.25f);
+            GlikaFx.Play("shield", centre, centre, FxWhite, 2.4f, 3.9f, .45f, .1f);
+            GlikaFx.Play("glow", centre, centre, FxGrey, 1.7f, 4.1f, 1.15f, order: 47);
+            for (int i = 0; i < 12; i++)
             {
                 var low = centre + new Vector3(Random.Range(-1.3f, 1.3f), Random.Range(-1.4f, -.9f), 0f);
-                GlikaFx.Play("shard", low, low + Vector3.up * Random.Range(.6f, 1.4f), gold, .6f, .25f, .8f, i * .03f);
+                GlikaFx.Play("shard", low, low + Vector3.up * Random.Range(.6f, 1.5f), FxGrey, .7f, .28f, .85f, i * .028f);
             }
         }
     }

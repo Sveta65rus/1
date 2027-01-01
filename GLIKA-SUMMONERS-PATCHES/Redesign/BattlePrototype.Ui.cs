@@ -18,71 +18,101 @@ namespace Glika.Summoners
         private readonly Text[] itemPrices = new Text[5];
         private readonly Image[] itemPricePills = new Image[5];
         private Text stageChapterText, stageNameText, stageRewardText, progressText, shopGoldText;
+        private RawImage stageArt;
         private int shownStage = -1, shownGold = -1, shownDone = -1;
         private readonly List<GameObject> turnOrderParts = new List<GameObject>();
         private readonly Image[] turnOrderFrames = new Image[7];
         private readonly RawImage[] turnOrderPictures = new RawImage[7];
         private readonly Text[] turnOrderCaptions = new Text[7];
-        private Text turnOrderTitle;
+        private Text turnOrderTitle, mapHintText, effectHintText;
+        private readonly Button[] chapterButtons = new Button[5];
+        private readonly Image[] allyFrames = new Image[5];
+        private readonly RawImage[] allyPictures = new RawImage[5];
+        private readonly Image[] allyHpFills = new Image[5];
+        private readonly Text[] allyHpTexts = new Text[5];
 
         private void LayoutUi()
         {
             var root = safeAreaRoot;
 
             // ---- main menu ----
-            Add(menuParts, GlikaUi.Label(root, "GLIKA  ПРИЗЫВАТЕЛИ", 960, 70, 800, 90, 58, GlikaUi.Mint));
-            Add(menuParts, GlikaUi.Panel(root, 1610, 61, 560, 70, GlikaUi.Glass, GlikaUi.Green));
-            progressText = Add(menuParts, GlikaUi.Label(root, "", 1610, 61, 540, 60, 26, Color.white));
-            var stageBox = Add(menuParts, GlikaUi.Panel(root, 960, 285, 800, 230, GlikaUi.Glass, GlikaUi.Green));
-            stageBox.transform.SetAsFirstSibling();
-            stageChapterText = Add(menuParts, GlikaUi.Label(root, "", 960, 222, 540, 50, 30, GlikaUi.Mint));
-            stageNameText = Add(menuParts, GlikaUi.Label(root, "", 960, 285, 540, 70, 46, Color.white));
-            stageRewardText = Add(menuParts, GlikaUi.Label(root, "", 960, 352, 540, 50, 26, GlikaUi.GoldText));
-            Dress(previousStageButton, "‹", 640, 285, 100, 150, 70, GlikaUi.Green, GlikaUi.Dark);
-            Dress(nextStageButton, "›", 1280, 285, 100, 150, 70, GlikaUi.Green, GlikaUi.Dark);
-            Dress(startStageButton, "НАЧАТЬ БОЙ", 960, 500, 640, 120, 50, GlikaUi.Green, GlikaUi.Bright);
-            Dress(collectionButton, "ПРИЗЫВ И ГЕРОИ", 650, 780, 520, 104, 34, GlikaUi.Green, GlikaUi.Dark);
-            Dress(shopButton, "МАГАЗИН", 1270, 780, 520, 104, 34, GlikaUi.Green, GlikaUi.Dark);
+            Add(menuParts, GlikaUi.Label(root, "GLIKA  ПРИЗЫВАТЕЛИ", 960, 42, 860, 56, 48, Color.white));
+            progressText = Add(menuParts, GlikaUi.Label(root, "", 1610, 42, 540, 48, 24, Color.white));
+
+            Add(menuParts, GlikaUi.Label(root, "КАРТА МИРА", 960, 78, 400, 28, 18, Color.white));
+            string[] chapterNames = { "I  ПЕРВЫЙ ВЗМАХ", "II  СВОБОДНЫЕ", "III  ХРАНИТЕЛИ ЯДРА", "IV  РАЗЛОМ", "V  ПОСЛЕДНИЙ КОД" };
+            for (int i = 0; i < 5; i++)
+            {
+                int chapter = i + 1;
+                chapterButtons[i] = Add(menuParts, GlikaUi.Button(root, chapterNames[i], 220 + i * 370, 108, 350, 52, 20,
+                    GlikaUi.Line, GlikaUi.Dark, () => SelectChapter(chapter)));
+            }
+            mapHintText = Add(menuParts, GlikaUi.Label(root, "", 960, 154, 1700, 36, 20, GlikaUi.GoldText));
+            effectHintText = Add(menuParts, GlikaUi.Label(root,
+                "Взлом закрывает умение на 1 ход. Перезапись снижает защиту или усиливает союзника. Глитч даёт заранее описанный эффект. Сеть усиливает отряд. Стирание — сильный завершающий удар.",
+                960, 848, 1800, 40, 16, GlikaUi.Grey));
+
+            stageArt = Add(menuParts, GlikaUi.Picture(root, "Menu/backdrop", 960, 330, 980, 250));
+            var stageShade = Add(menuParts, GlikaUi.Panel(root, 960, 330, 980, 250, new Color32(0, 0, 0, 140), new Color32(0, 0, 0, 0), 0));
+            stageShade.transform.SetAsFirstSibling();
+            if (stageArt != null) stageArt.transform.SetAsFirstSibling();
+            stageChapterText = Add(menuParts, GlikaUi.Label(root, "", 960, 248, 900, 44, 30, Color.white));
+            stageNameText = Add(menuParts, GlikaUi.Label(root, "", 960, 322, 900, 72, 52, Color.white));
+            stageRewardText = Add(menuParts, GlikaUi.Label(root, "", 960, 396, 900, 48, 28, GlikaUi.GoldText));
+            Dress(previousStageButton, "‹", 430, 330, 110, 148, 72, GlikaUi.Line, GlikaUi.Dark);
+            Dress(nextStageButton, "›", 1490, 330, 110, 148, 72, GlikaUi.Line, GlikaUi.Dark);
+            Dress(startStageButton, "НАЧАТЬ БОЙ", 960, 500, 680, 100, 44, GlikaUi.Gold, GlikaUi.Bright);
+            Dress(collectionButton, "ПРИЗЫВ И ЭХО", 620, 790, 540, 96, 34, GlikaUi.Line, GlikaUi.Dark);
+            Dress(shopButton, "МАГАЗИН", 1300, 790, 540, 96, 34, GlikaUi.Line, GlikaUi.Dark);
 
             // ---- battle ----
-            var bar = Add(battleParts, GlikaUi.Panel(root, 960, 822, 1630, 104, GlikaUi.Glass, GlikaUi.Green));
-            // Summoners-style turn queue: the actual speed-sorted queue, not a decorative estimate.
-            var orderPanel = Add(battleParts, GlikaUi.Panel(root, 1100, 62, 900, 104, GlikaUi.Glass, GlikaUi.Green));
-            orderPanel.transform.SetAsFirstSibling();
-            turnOrderTitle = Add(battleParts, GlikaUi.Label(root, "ПОРЯДОК ХОДОВ", 1100, 10, 900, 28, 18, GlikaUi.Mint));
+            turnOrderTitle = Add(battleParts, GlikaUi.Label(root, "ПОРЯДОК ХОДОВ", 1100, 10, 900, 28, 18, Color.white));
             for (int i = 0; i < turnOrderFrames.Length; i++)
             {
                 float x = 670 + i * 124;
-                turnOrderFrames[i] = Add(battleParts, GlikaUi.Panel(root, x, 76, 116, 72, GlikaUi.Glass, GlikaUi.Green, 3));
+                turnOrderFrames[i] = Add(battleParts, GlikaUi.Panel(root, x, 76, 116, 72, GlikaUi.Glass, GlikaUi.Line, 2));
                 turnOrderFrames[i].gameObject.SetActive(false);
                 turnOrderPictures[i] = Add(battleParts, GlikaUi.Picture(root, null, x, 65, 48, 48));
                 turnOrderCaptions[i] = Add(battleParts, GlikaUi.Label(root, "", x + 24, 112, 108, 24, 15, Color.white));
             }
-            var log = Add(battleParts, GlikaUi.Panel(root, 332, 117, 620, 190, GlikaUi.Glass, GlikaUi.Green));
-            var turn = Add(battleParts, GlikaUi.Panel(root, 1550, 62, 700, 82, GlikaUi.Glass, GlikaUi.Green));
-            turn.transform.SetAsFirstSibling(); log.transform.SetAsFirstSibling(); bar.transform.SetAsFirstSibling();
-            Dress(attackButton, "АТАКА", 320, 822, 300, 80, 30, GlikaUi.Red, GlikaUi.Dark);
-            Dress(skillButton, null, 640, 822, 300, 80, 22, GlikaUi.Gold, GlikaUi.Dark);
-            Dress(ultimateButton, null, 960, 822, 300, 80, 22, GlikaUi.Violet, GlikaUi.Dark);
-            Dress(defendButton, "ЗАЩИТА", 1280, 822, 300, 80, 30, GlikaUi.Blue, GlikaUi.Dark);
-            Dress(targetButton, null, 1600, 822, 300, 80, 22, GlikaUi.Green, GlikaUi.Dark);
-            Dress(returnAfterBattleButton, null, 760, 822, 440, 84, 32, GlikaUi.Green, GlikaUi.Dark);
-            Dress(continueButton, null, 1220, 822, 440, 84, 32, GlikaUi.Green, GlikaUi.Bright);
-            Dress(pauseButton, "II", 960, 58, 96, 76, 34, GlikaUi.Green, GlikaUi.Dark);
-            GlikaUi.Style(resumeButton, GlikaUi.Green, GlikaUi.Bright, 30);
-            GlikaUi.Style(returnToCampaignButton, GlikaUi.Green, GlikaUi.Dark, 30);
+
+            Add(battleParts, GlikaUi.Label(root, "ОТРЯД", 430, 732, 200, 28, 18, Color.white));
+            for (int i = 0; i < 5; i++)
+            {
+                float x = 118 + i * 148;
+                allyFrames[i] = Add(battleParts, GlikaUi.Panel(root, x, 800, 136, 128, GlikaUi.Dark, GlikaUi.Line, 2));
+                allyPictures[i] = Add(battleParts, GlikaUi.Picture(root, null, x, 786, 108, 92));
+                allyHpFills[i] = Add(battleParts, GlikaUi.Panel(root, x, 852, 118, 12, GlikaUi.Red, GlikaUi.Line, 1));
+                allyHpFills[i].type = Image.Type.Filled;
+                allyHpFills[i].fillMethod = Image.FillMethod.Horizontal;
+                allyHpFills[i].fillOrigin = (int)Image.OriginHorizontal.Left;
+                allyHpTexts[i] = Add(battleParts, GlikaUi.Label(root, "", x, 852, 120, 22, 14, Color.white));
+            }
+
+            Dress(attackButton, "АТАКА", 980, 748, 148, 148, 28, GlikaUi.Red, GlikaUi.Dark);
+            Dress(skillButton, null, 1140, 748, 148, 148, 20, GlikaUi.Gold, GlikaUi.Dark);
+            Dress(ultimateButton, null, 1300, 748, 148, 148, 18, GlikaUi.Violet, GlikaUi.Dark);
+            Dress(defendButton, "ЗАЩИТА", 1460, 748, 148, 148, 26, GlikaUi.Blue, GlikaUi.Dark);
+            Dress(targetButton, null, 1680, 748, 148, 148, 20, GlikaUi.Line, GlikaUi.Dark);
+            Dress(returnAfterBattleButton, null, 760, 822, 440, 84, 32, GlikaUi.Line, GlikaUi.Dark);
+            Dress(continueButton, null, 1220, 822, 440, 84, 32, GlikaUi.Gold, GlikaUi.Bright);
+            Dress(pauseButton, "II", 960, 58, 96, 76, 34, GlikaUi.Line, GlikaUi.Dark);
+            GlikaUi.Style(resumeButton, GlikaUi.Gold, GlikaUi.Bright, 30);
+            GlikaUi.Style(returnToCampaignButton, GlikaUi.Line, GlikaUi.Dark, 30);
             GlikaUi.Write(logText, 20, Color.white, TextAnchor.UpperLeft);
             logText.verticalOverflow = VerticalWrapMode.Truncate;
             GlikaUi.Write(combatActionHint, 28, GlikaUi.Mint, TextAnchor.MiddleCenter);
-            GlikaUi.Place(combatActionHint.rectTransform, 960, 145, 1100, 50);
+            GlikaUi.Place(combatActionHint.rectTransform, 960, 168, 1100, 46);
 
             // ---- shop ----
-            Add(shopParts, GlikaUi.Label(root, "МАГАЗИН СНАРЯЖЕНИЯ", 960, 58, 900, 70, 44, GlikaUi.Mint));
-            Add(shopParts, GlikaUi.Panel(root, 1752, 60, 284, 72, GlikaUi.Glass, GlikaUi.Gold));
-            shopGoldText = Add(shopParts, GlikaUi.Label(root, "", 1752, 60, 270, 60, 32, GlikaUi.GoldText));
-            Add(shopParts, GlikaUi.Label(root, "Кому надеть:", 260, 155, 300, 60, 30, Color.white));
+            var shopShade = Add(shopParts, GlikaUi.Fill(root, new Color(.04f, .045f, .05f, .97f), true));
+            shopShade.transform.SetAsFirstSibling();
+            Add(shopParts, GlikaUi.Label(root, "МАГАЗИН СНАРЯЖЕНИЯ", 960, 52, 980, 64, 46, GlikaUi.Mint));
+            Add(shopParts, GlikaUi.Panel(root, 1752, 54, 284, 68, GlikaUi.Glass, GlikaUi.Gold));
+            shopGoldText = Add(shopParts, GlikaUi.Label(root, "", 1752, 54, 270, 56, 30, GlikaUi.GoldText));
+            Add(shopParts, GlikaUi.Label(root, "Кому надеть:", 250, 128, 280, 48, 28, Color.white));
             var view = GlikaUi.New(root, "Guardians");
-            GlikaUi.Place(view, 1158, 155, 1476, 88);
+            GlikaUi.Place(view, 1168, 132, 1500, 96);
             view.gameObject.AddComponent<Image>().color = new Color(0f, 0f, 0f, .01f);
             view.gameObject.AddComponent<RectMask2D>();
             guardianStrip = GlikaUi.New(view, "Strip");
@@ -95,24 +125,24 @@ namespace Glika.Summoners
             var slide = view.gameObject.AddComponent<ScrollRect>();
             slide.content = guardianStrip; slide.viewport = view; slide.vertical = false;
             Add(shopParts, view);
-            Dress(shopCloseButton, "‹ НАЗАД", 130, 60, 210, 76, 28, GlikaUi.Green, GlikaUi.Dark);
+            Dress(shopCloseButton, "‹ НАЗАД", 130, 54, 220, 76, 28, GlikaUi.Line, GlikaUi.Dark);
 
             for (int i = 0; i < shopItemButtons.Count && i < itemNames.Length; i++)
             {
                 var card = shopItemButtons[i];
-                GlikaUi.Style(card, GlikaUi.Green, GlikaUi.Glass, 26);
-                GlikaUi.Place((RectTransform)card.transform, 205 + i * 377, 543, 362, 646);
+                GlikaUi.Style(card, GlikaUi.Line, GlikaUi.Glass, 26);
+                GlikaUi.Place((RectTransform)card.transform, 205 + i * 377, 530, 362, 660);
                 var stats = card.transform.Find("Label").GetComponent<Text>();
-                GlikaUi.Write(stats, 27, GlikaUi.Mint, TextAnchor.UpperCenter);
-                Inside(stats.rectTransform, 415, 340, 135);
+                GlikaUi.Write(stats, 26, GlikaUi.Mint, TextAnchor.UpperCenter);
+                Inside(stats.rectTransform, 430, 340, 130);
                 var icon = card.transform.Find("Icon") as RectTransform;
-                if (icon != null) Inside(icon, 20, 322, 322);
+                if (icon != null) Inside(icon, 18, 330, 330);
                 itemNames[i] = GlikaUi.Label(card.transform, "", 0, 0, 0, 0, 30, Color.white);
-                Inside(itemNames[i].rectTransform, 355, 350, 50);
+                Inside(itemNames[i].rectTransform, 360, 350, 52);
                 itemPricePills[i] = GlikaUi.Panel(card.transform, 0, 0, 0, 0, new Color32(60, 45, 8, 245), GlikaUi.Gold, 4);
-                Inside(itemPricePills[i].rectTransform, 548, 322, 82);
+                Inside(itemPricePills[i].rectTransform, 562, 322, 82);
                 itemPrices[i] = GlikaUi.Label(card.transform, "", 0, 0, 0, 0, 28, Color.white);
-                Inside(itemPrices[i].rectTransform, 548, 318, 82);
+                Inside(itemPrices[i].rectTransform, 562, 318, 82);
             }
         }
 
@@ -151,6 +181,20 @@ namespace Glika.Summoners
             if (part != null && part.gameObject.activeSelf != visible) part.gameObject.SetActive(visible);
         }
 
+        private static string MissionArt(CampaignStageDefinition stage)
+        {
+            if (stage == null) return "Menu/backdrop";
+            switch (stage.StageNumber)
+            {
+                case 1: return "Menu/backdrop";
+                case 2: return "Menu/arena_deepwood";
+                case 3: return "Menu/arena_frozen";
+                case 4: return "Menu/arena_fire";
+                case 5: return "Menu/arena_void";
+                default: return stage.Chapter == 2 ? "Menu/arena_emerald" : "Menu/arena_void";
+            }
+        }
+
         private void UpdateUi()
         {
             if (stageNameText == null) return;
@@ -171,27 +215,65 @@ namespace Glika.Summoners
             if (menu && currentStage != null && (shownStage != currentStage.StageNumber || shownGold != gold || shownDone != done))
             {
                 shownStage = currentStage.StageNumber; shownGold = gold; shownDone = done;
-                stageChapterText.text = "ГЛАВА " + currentStage.Chapter + "  •  ЭТАП " + currentStage.StageNumber;
+                stageChapterText.text = "ГЛАВА " + currentStage.Chapter + "  •  " + ChapterTitle(currentStage.Chapter) +
+                    "  •  ЭТАП " + currentStage.StageNumber;
+                if (mapHintText != null) mapHintText.text = ChapterHint(currentStage.Chapter);
+                RefreshChapterButtons();
                 stageNameText.text = GlikaRussianLocalization.Translate(currentStage.Title);
                 stageRewardText.text = currentStage.StageNumber <= done ? "Пройдено" :
                     "Награда: " + currentStage.GoldReward + " золота, " + currentStage.ExperienceReward + " опыта";
                 progressText.text = "Уровень " + CampaignProgress.PlayerLevel + "   •   Золото " + gold + "   •   " +
                     done + " / " + CampaignCatalog.StageCount;
+                if (stageArt != null)
+                {
+                    stageArt.texture = Resources.Load<Texture2D>(MissionArt(currentStage));
+                    stageArt.enabled = stageArt.texture != null;
+                    stageArt.color = Color.white;
+                }
             }
 
-            if (menu) Put(logText.rectTransform, 960, 630, 1200, 110, logText, TextAnchor.MiddleCenter);
+            if (menu) Put(logText.rectTransform, 960, 630, 1200, 90, logText, TextAnchor.MiddleCenter);
             if (battleStarted)
             {
-                Put(logText.rectTransform, 332, 117, 584, 168, logText, TextAnchor.UpperLeft);
-                Put(turnText.rectTransform, 1740, 62, 360, 66, turnText, TextAnchor.MiddleCenter);
-                turnText.fontSize = 20;
+                Put(logText.rectTransform, 300, 168, 500, 128, logText, TextAnchor.UpperLeft);
+                Put(turnText.rectTransform, 118, 58, 184, 60, turnText, TextAnchor.MiddleCenter);
+                turnText.fontSize = 16;
                 UpdateTurnOrderUi();
+                UpdateAllyStrip();
                 turnText.text = battleOver ? "Бой завершён" :
                     "Раунд " + round + (active == null ? "" : "  •  ходит " + GlikaRussianLocalization.Translate(active.Name));
                 if (battleOver) Put(statusText.rectTransform, 960, 200, 1400, 90, statusText, TextAnchor.MiddleCenter);
                 statusText.fontSize = 52;
             }
             if (shop) shopGoldText.text = "Золото: " + gold;
+        }
+
+        private void UpdateAllyStrip()
+        {
+            if (allyFrames[0] == null) return;
+            for (int i = 0; i < 5; i++)
+            {
+                Combatant unit = i < allies.Count ? allies[i] : null;
+                bool visible = unit != null;
+                allyFrames[i].gameObject.SetActive(visible);
+                allyPictures[i].enabled = false;
+                allyHpFills[i].gameObject.SetActive(visible);
+                allyHpTexts[i].text = "";
+                if (!visible) continue;
+
+                string resourceName = unit.Name != null && unit.Name.StartsWith("GLK-", StringComparison.Ordinal)
+                    ? SummonService.GetCreatureName(unit.Name) : unit.Name;
+                Texture2D portrait = Resources.Load<Texture2D>("Creatures/" + resourceName);
+                allyPictures[i].texture = portrait;
+                allyPictures[i].enabled = portrait != null;
+                allyPictures[i].color = unit.Alive ? Color.white : new Color(.35f, .35f, .35f, .7f);
+                float ratio = unit.MaxHp <= 0 ? 0f : Mathf.Clamp01(unit.Hp / (float)unit.MaxHp);
+                allyHpFills[i].fillAmount = ratio;
+                allyHpTexts[i].text = unit.Alive ? unit.Hp.ToString() : "0";
+                bool acting = unit == active;
+                allyFrames[i].sprite = GlikaUi.Box(acting ? new Color32(72, 54, 12, 250) : GlikaUi.Dark,
+                    acting ? GlikaUi.Gold : unit.Alive ? GlikaUi.Line : GlikaUi.Grey, acting ? 5 : 3);
+            }
         }
 
         private void UpdateTurnOrderUi()
@@ -216,9 +298,9 @@ namespace Glika.Summoners
                 turnOrderPictures[i].enabled = portrait != null;
 
                 bool isActive = unit == active;
-                Color edge = isActive ? GlikaUi.Gold : unit.IsAlly ? GlikaUi.Green : GlikaUi.Red;
+                Color edge = isActive ? GlikaUi.Gold : unit.IsAlly ? GlikaUi.Line : GlikaUi.Red;
                 Color fill = isActive ? new Color32(72, 54, 12, 250) :
-                    unit.IsAlly ? new Color32(8, 48, 28, 238) : new Color32(58, 18, 22, 238);
+                    unit.IsAlly ? new Color32(16, 18, 22, 238) : new Color32(58, 18, 22, 238);
                 turnOrderFrames[i].sprite = GlikaUi.Box(fill, edge, isActive ? 5 : 3);
                 turnOrderFrames[i].color = Color.white;
                 turnOrderCaptions[i].text = displayName + "\nСКР. " + unit.Speed;
@@ -249,11 +331,11 @@ namespace Glika.Summoners
                 itemNames[i].text = GlikaRussianLocalization.Translate(item.Name);
                 shopItemButtons[i].transform.Find("Label").GetComponent<Text>().text =
                     Line("Здоровье", item.Health) + Line("Атака", item.Attack) + Line("Защита", item.Defense) + Line("Скорость", item.Speed);
-                itemPrices[i].text = isEquipped ? "НАДЕТО" : other != null ? "У ГЕРОЯ " + GlikaRussianLocalization.Translate(GuardianName(other.CreatureId)) :
+                itemPrices[i].text = isEquipped ? "НАДЕТО" : other != null ? "У ЭХА " + GlikaRussianLocalization.Translate(GuardianName(other.CreatureId)) :
                     owned ? "НАДЕТЬ" : (poor ? "МАЛО ЗОЛОТА • " : "КУПИТЬ • ") + item.Cost;
-                itemPrices[i].fontSize = poor ? 24 : 28;
+                itemPrices[i].fontSize = poor ? 22 : 28;
                 itemPricePills[i].sprite = owned || isEquipped
-                    ? GlikaUi.Box(GlikaUi.Bright, GlikaUi.Green, 4)
+                    ? GlikaUi.Box(GlikaUi.Bright, GlikaUi.Gold, 4)
                     : GlikaUi.Box(new Color32(60, 45, 8, 245), poor ? GlikaUi.Grey : GlikaUi.Gold, 4);
                 shopItemButtons[i].interactable = !isEquipped && other == null;
             }
@@ -292,15 +374,15 @@ namespace Glika.Summoners
             {
                 string hero = id;
                 string name = GuardianName(hero);
-                var tab = GlikaUi.Button(guardianStrip, GlikaRussianLocalization.Translate(name), 0, 0, 250, 86, 28, GlikaUi.Green,
+                var tab = GlikaUi.Button(guardianStrip, GlikaRussianLocalization.Translate(name), 0, 0, 268, 90, 26, GlikaUi.Line,
                     hero == chosen ? GlikaUi.Bright : GlikaUi.Dark, () => { shopGuardian = hero; RefreshShopButtons(); });
                 var label = tab.transform.Find("Label").GetComponent<Text>();
-                label.rectTransform.offsetMin = new Vector2(78f, 0f);
+                label.rectTransform.offsetMin = new Vector2(86f, 0f);
                 var face = GlikaUi.Picture(tab.transform, "Creatures/" + name, 0, 0, 0, 0).rectTransform;
                 face.anchorMin = face.anchorMax = new Vector2(0f, .5f);
                 face.pivot = new Vector2(0f, .5f);
-                face.anchoredPosition = new Vector2(6f, 0f);
-                face.sizeDelta = new Vector2(76f, 76f);
+                face.anchoredPosition = new Vector2(8f, 0f);
+                face.sizeDelta = new Vector2(78f, 78f);
                 guardianTabs.Add(tab.gameObject);
             }
         }
@@ -309,6 +391,69 @@ namespace Glika.Summoners
         {
             if (value == 0) return "";
             return value > 0 ? name + " +" + value + "\n" : "<color=#ff968c>" + name + " −" + (-value) + "</color>\n";
+        }
+
+        private static string ChapterTitle(int chapter)
+        {
+            switch (chapter)
+            {
+                case 1: return "ПЕРВЫЙ ВЗМАХ";
+                case 2: return "СВОБОДНЫЕ";
+                case 3: return "ХРАНИТЕЛИ ЯДРА";
+                case 4: return "РАЗЛОМ";
+                default: return "ПОСЛЕДНИЙ КОД";
+            }
+        }
+
+        private static string ChapterHint(int chapter)
+        {
+            switch (chapter)
+            {
+                case 1: return "Игрок замечает сбой и получает первое Эхо";
+                case 2: return "Собирает отряд и разрушает узлы контроля";
+                case 3: return "Узнаёт о правителях областей цифрового мира";
+                case 4: return "Реальность распадается, появляются новые правила боя";
+                default: return "Встреча с Ядром и финальный выбор";
+            }
+        }
+
+        private void RefreshChapterButtons()
+        {
+            int unlocked = CampaignProgress.HighestUnlockedStage;
+            for (int i = 0; i < chapterButtons.Length; i++)
+            {
+                if (chapterButtons[i] == null) continue;
+                int chapter = i + 1;
+                bool open = chapter == 1 || (chapter == 2 && unlocked >= 6) || (chapter == 3 && unlocked >= 11);
+                bool current = currentStage != null && currentStage.Chapter == chapter;
+                GlikaUi.Style(chapterButtons[i], current ? GlikaUi.Gold : GlikaUi.Line, current ? GlikaUi.Bright : GlikaUi.Dark, 20);
+                chapterButtons[i].interactable = open || chapter >= 4;
+            }
+        }
+
+        private void SelectChapter(int chapter)
+        {
+            if (battleStarted) return;
+            if (chapter >= 4)
+            {
+                WriteLog(ChapterTitle(chapter) + ". " + ChapterHint(chapter) + ". Этапы этой главы ещё не открыты.");
+                if (mapHintText != null) mapHintText.text = ChapterHint(chapter);
+                return;
+            }
+            int start = chapter == 1 ? 1 : chapter == 2 ? 6 : 11;
+            int unlocked = CampaignProgress.HighestUnlockedStage;
+            if (start > unlocked)
+            {
+                WriteLog("Сначала пройдите предыдущую главу.");
+                return;
+            }
+            selectedStageNumber = start;
+            currentStage = CampaignCatalog.GetStage(selectedStageNumber);
+            shownStage = -1;
+            BuildArena();
+            BuildCamera();
+            RefreshHud();
+            UpdateStageSelectionButtons();
         }
     }
 }

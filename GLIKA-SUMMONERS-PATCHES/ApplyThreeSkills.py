@@ -51,20 +51,22 @@ replace(battle_path,
     "            if (skillButton != null && skillButton.gameObject.activeSelf != inBattle)\n                skillButton.gameObject.SetActive(inBattle);\n            if (ultimateButton != null && ultimateButton.gameObject.activeSelf != inBattle)\n                ultimateButton.gameObject.SetActive(inBattle);",
     "persistent button visibility")
 
-replace(ui_path,
-    'Dress(attackButton, "АТАКА", 320, 822, 300, 80, 30,',
-    'Dress(attackButton, "АТАКА", 256, 822, 250, 80, 26,',
-    "attack layout")
-replace(ui_path,
-    "Dress(skillButton, null, 640, 822, 300, 80, 22,",
-    "Dress(skillButton, null, 512, 822, 250, 80, 20,",
-    "skill layout")
-replace(ui_path,
-    'Dress(ultimateButton, null, 960, 822, 300, 80, 22, GlikaUi.Violet, GlikaUi.Dark);\n            Dress(defendButton, "ЗАЩИТА", 1280, 822, 300, 80, 30, GlikaUi.Blue, GlikaUi.Dark);',
-    'Dress(ultimateButton, null, 768, 822, 250, 80, 20, GlikaUi.Violet, GlikaUi.Dark);\n            Dress(defendButton, "ЗАЩИТА", 1024, 822, 250, 80, 26, GlikaUi.Blue, GlikaUi.Dark);',
-    "ultimate and defend layout")
-replace(ui_path,
-    "Dress(targetButton, null, 1600, 822, 300, 80, 22,",
-    "Dress(targetButton, null, 1536, 822, 250, 80, 20,",
-    "target layout")
+ui_text = ui_path.read_text(encoding="utf-8")
+if 'Dress(ultimateButton, null, 1300, 748, 148, 148, 18,' not in ui_text:
+    replace(ui_path,
+        'Dress(attackButton, "АТАКА", 320, 822, 300, 80, 30,',
+        'Dress(attackButton, "АТАКА", 256, 822, 250, 80, 26,',
+        "attack layout")
+    replace(ui_path,
+        "Dress(skillButton, null, 640, 822, 300, 80, 22,",
+        "Dress(skillButton, null, 512, 822, 250, 80, 20,",
+        "skill layout")
+    replace(ui_path,
+        'Dress(ultimateButton, null, 960, 822, 300, 80, 22, GlikaUi.Violet, GlikaUi.Dark);\n            Dress(defendButton, "ЗАЩИТА", 1280, 822, 300, 80, 30, GlikaUi.Blue, GlikaUi.Dark);',
+        'Dress(ultimateButton, null, 768, 822, 250, 80, 20, GlikaUi.Violet, GlikaUi.Dark);\n            Dress(defendButton, "ЗАЩИТА", 1024, 822, 250, 80, 26, GlikaUi.Blue, GlikaUi.Dark);',
+        "ultimate and defend layout")
+    replace(ui_path,
+        "Dress(targetButton, null, 1600, 822, 300, 80, 22,",
+        "Dress(targetButton, null, 1536, 822, 250, 80, 20,",
+        "target layout")
 print("Installed third active skill.")

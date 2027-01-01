@@ -30,7 +30,9 @@ def between(text, start, end, new, label):
     return text[:a] + new + text[b:]
 
 
-pictures = sorted(ART.glob("*.png"))
+pictures = sorted(path for path in ART.glob("*.png") if path.is_file() and "OriginalFantasy" not in path.parts)
+if (ART / "OriginalFantasy").exists():
+    raise SystemExit("CreatureArt: OriginalFantasy archive must not stay in the playable Art folder")
 if not pictures:
     raise SystemExit("CreatureArt: no pictures found")
 target = ROOT / "Assets/_Project/Resources/Creatures"
@@ -164,3 +166,4 @@ runpy.run_path(str(Path(__file__).resolve().parent / "ApplySummonAccess.py"), ru
 runpy.run_path(str(Path(__file__).resolve().parent / "ApplyMenuArt.py"), run_name="__main__")
 runpy.run_path(str(Path(__file__).resolve().parent / "ApplyAbilitySystem.py"), run_name="__main__")
 runpy.run_path(str(Path(__file__).resolve().parent / "ApplyStorySystem.py"), run_name="__main__")
+runpy.run_path(str(Path(__file__).resolve().parent / "ApplyMatrixPresentation.py"), run_name="__main__")

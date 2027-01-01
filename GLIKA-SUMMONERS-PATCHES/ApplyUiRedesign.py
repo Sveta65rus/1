@@ -51,6 +51,21 @@ text = text[:start] + text[end:]
 replace("Destroy(marker.GetComponent<Collider>());marker.SetActive(false);",
         "Destroy(marker.GetComponent<Collider>());marker.GetComponent<MeshRenderer>().enabled=false;MarkerGlow(marker.transform,ally);marker.SetActive(false);",
         "target marker")
+replace("float light = battleStarted ? .82f : shopOpen || collectionOpen ? .35f : .75f;",
+        "float light = battleStarted ? .94f : shopOpen || collectionOpen ? .18f : .96f;",
+        "brighter Matrix backdrop")
+replace("text.fontSize = 44;\n            text.characterSize = .075f;",
+        "text.fontSize = 64;\n            text.characterSize = .11f;",
+        "recovery number size")
+replace("text.fontSize = 48;\n            text.characterSize = .075f;",
+        "text.fontSize = 72;\n            text.characterSize = .12f;",
+        "damage number size")
+replace("text.color = absorbed > 0 ? new Color(1f,.78f,.28f) : new Color(1f,.34f,.28f);",
+        "text.color = absorbed > 0 ? new Color(.82f,.82f,.82f) : Color.white;",
+        "white damage numbers")
+replace("const float duration = .72f;",
+        "const float duration = .95f;",
+        "damage number life")
 shutil.copyfile(SOURCE / "GlikaFx.cs", ROOT / "Battle/GlikaFx.cs")
 shutil.copyfile(SOURCE / "BattlePrototype.Fx.cs", ROOT / "Battle/BattlePrototype.Fx.cs")
 art = ROOT.parent / "Resources/Fx"

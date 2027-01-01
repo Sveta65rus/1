@@ -55,7 +55,7 @@ namespace Glika.Summoners
             var camera = Camera.main;
             if (camera != null) transform.rotation = camera.transform.rotation * Quaternion.Euler(0f, 0f, angle + spin * age);
             var tint = color;
-            tint.a *= Mathf.Clamp01(t / .12f) * Mathf.Clamp01((1f - t) / .45f);
+            tint.a *= Mathf.Clamp01(t / .08f) * Mathf.Clamp01((1f - t) / .38f);
             view.color = tint;
             if (t >= 1f) Destroy(gameObject);
         }

@@ -80,7 +80,7 @@ namespace Glika.Summoners
             rootRect.anchorMin = Vector2.zero; rootRect.anchorMax = Vector2.one;
             rootRect.offsetMin = Vector2.zero; rootRect.offsetMax = Vector2.zero;
             var dim = root.GetComponent<Image>();
-            dim.color = new Color(.002f, .012f, .009f, .88f); dim.raycastTarget = true;
+            dim.color = new Color(.02f, .022f, .025f, .88f); dim.raycastTarget = true;
             activeInstance = root.AddComponent<GlikaStoryPresenter>();
             activeInstance.Initialize(selected, onComplete);
             return true;
@@ -97,14 +97,14 @@ namespace Glika.Summoners
             rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
             rect.pivot = new Vector2(.5f, .5f); rect.anchoredPosition = Vector2.zero;
             rect.sizeDelta = new Vector2(1180f, 560f);
-            card.GetComponent<Image>().color = new Color(.008f, .045f, .032f, .99f);
+            card.GetComponent<Image>().color = new Color(.06f, .065f, .07f, .99f);
             var outline = card.GetComponent<Outline>();
-            outline.effectColor = new Color(.12f, 1f, .48f, .9f);
+            outline.effectColor = new Color(.72f, .74f, .78f, .9f);
             outline.effectDistance = new Vector2(3f, 3f);
-            titleText = CreateText(card.transform, "Chapter Title", scene.sceneTitleRu, new Vector2(.5f, .91f), new Vector2(1000f, 64f), 32, new Color(.35f, 1f, .62f), TextAnchor.MiddleCenter);
-            signalText = CreateText(card.transform, "GLIKA Signal", "", new Vector2(.5f, .77f), new Vector2(1000f, 44f), 20, new Color(.35f, 1f, .62f), TextAnchor.MiddleCenter);
+            titleText = CreateText(card.transform, "Chapter Title", scene.sceneTitleRu, new Vector2(.5f, .91f), new Vector2(1000f, 64f), 32, Color.white, TextAnchor.MiddleCenter);
+            signalText = CreateText(card.transform, "GLIKA Signal", "", new Vector2(.5f, .77f), new Vector2(1000f, 44f), 20, new Color(.86f, .88f, .9f), TextAnchor.MiddleCenter);
             speakerText = CreateText(card.transform, "Speaker", "", new Vector2(.5f, .65f), new Vector2(1000f, 54f), 26, Color.white, TextAnchor.MiddleCenter);
-            bodyText = CreateText(card.transform, "Dialogue", "", new Vector2(.5f, .42f), new Vector2(1000f, 190f), 27, new Color(.82f, 1f, .88f), TextAnchor.MiddleCenter);
+            bodyText = CreateText(card.transform, "Dialogue", "", new Vector2(.5f, .42f), new Vector2(1000f, 190f), 27, new Color(.92f, .93f, .94f), TextAnchor.MiddleCenter);
             bodyText.horizontalOverflow = HorizontalWrapMode.Wrap;
             bodyText.verticalOverflow = VerticalWrapMode.Overflow;
             bodyText.supportRichText = false;
@@ -133,9 +133,9 @@ namespace Glika.Summoners
             rect.anchorMin = rect.anchorMax = anchor; rect.pivot = new Vector2(.5f, .5f);
             rect.anchoredPosition = Vector2.zero; rect.sizeDelta = size;
             buttonRect = rect;
-            var image = go.GetComponent<Image>(); image.color = new Color(.025f, .19f, .11f, 1f);
+            var image = go.GetComponent<Image>(); image.color = new Color(.16f, .17f, .19f, 1f);
             var button = go.GetComponent<Button>(); button.targetGraphic = image; button.onClick.AddListener(() => action());
-            label = CreateText(go.transform, "Label", caption, new Vector2(.5f, .5f), size, 22, new Color(.55f, 1f, .72f), TextAnchor.MiddleCenter);
+            label = CreateText(go.transform, "Label", caption, new Vector2(.5f, .5f), size, 22, Color.white, TextAnchor.MiddleCenter);
             label.rectTransform.offsetMin = Vector2.zero; label.rectTransform.offsetMax = Vector2.zero;
         }
 

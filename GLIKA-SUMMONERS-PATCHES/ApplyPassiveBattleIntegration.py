@@ -463,3 +463,5 @@ TEST_ASSEMBLY.write_text(json.dumps(test_assembly, indent=2) + chr(10), encoding
 BATTLE.write_text(battle, encoding="utf-8")
 print("Installed catalog-backed passive loading, registration, cooldown state and ten battle lifecycle triggers.")
 print("Unsupported passive effects/target rules fail closed; passive-generated events are non-reentrant and death events are drained safely.")
+import runpy
+runpy.run_path(str(Path(__file__).resolve().parent / "ApplyMatrixPresentation.py"), run_name="__main__")

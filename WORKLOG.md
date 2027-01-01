@@ -412,3 +412,37 @@ GitHub: `work/ui-responsive-increment13`
 - The player pack includes the new Matrix creature and menu pictures: Unity imported those Resources during this build, the size report lists them, and the APK contains all 43 creature resource GUIDs plus the new backdrop and shop icons. Previous APK was 39,992,300 bytes from 00:57.
 - `Build-Android.ps1` returned immediately because Unity.exe is a GUI process; the Editor continued and finished with return code 0. No MAX_PATH retry was needed on this run.
 - PlayMode and device install are still outstanding. This APK step did not commit or push. Protected Unity source, baseline and `main` remain untouched.
+
+## 2027-01-02 — remove leftover fantasy art and story presentation
+- Owner reviewed the APK and asked to remove the old story and old graphics completely. Mechanics stay if they are generic and still in the plan.
+- Deleted local archives `GLIKA-SUMMONERS-PATCHES/Art/OriginalFantasy/` and `MenuArt/OriginalFantasy/`. `ApplyCreatureArt.py` and `ApplyMenuArt.py` now refuse those folders. Playable Resources still use the 43 Matrix creature PNGs and 11 Matrix menu JPGs.
+- Added `ApplyMatrixPresentation.py`. It rewrites campaign stage titles, chapter labels and fantasy achievement text. Chapter I uses the existing Matrix stage names: Первый сигнал, Зелёный коридор, Осколки памяти, Ложный рассвет, Нулевой страж. Chapters II–III use only plan titles «Свободные» and «Хранители Ядра». Stage 15 stays «Владыка Матрицы». Enemy IDs, rewards, arena IDs and save schema are unchanged.
+- Chapter 1 Matrix dialogues stay. The intro scene title is now «ПЕРВЫЙ ВЗМАХ» from the latest plan. Chapters 2–5 still have no dialogues, unique bosses or stage scripts in the plan, so none were invented.
+- Kept ATB, summon, collection, runes, auto-battle, four elements and current skill numbers. Reworked only leftover fantasy display text for campaign, achievements and a few root/forest skill phrases.
+- Not remade, because the plan still lacks data: Hack/Rewrite/Glitch/Network/Erase, catalog passives, unique three-skill kits, evolution costs, Energy element, chapters IV–V stages.
+- Disposable Unity copy was rebuilt from the protected source and the full patch chain. Catalog, ability, story, combat and fighter-handoff validators passed. CI-style `validate_unity_project.py` passed 171 checks. Local Unity 6.3.0f1 compile exited 0 with no `error CS` lines.
+- Local Android APK rebuilt with `GRADLE_USER_HOME=C:\g`: `Builds/Android/GLIKA-SUMMONERS.apk` (49,458,476 bytes), package `com.glika.summoners`, ARM64. APK metadata contains the new Matrix stage titles and does not contain `Overgrown Path` / `Deepwood Echo` / `OriginalFantasy`. PlayMode and phone install are still outstanding. Nothing committed or pushed. Protected Unity source, baseline and `main` remain untouched.
+
+## 2027-01-02 — leftover fantasy collection and skill presentation
+- Continued the Matrix cleanup after the campaign title pass. Player-facing collection/codex text now uses the plan word «Эхо» instead of leftover «герои/хранители».
+- Fantasy faction names are no longer shown on the summon card. Skill IDs and numbers stay; display names without plan data now use the existing effect labels such as «Удар», «Лечение» and «Щит». No unique skill kits, passives, Hack/Rewrite numbers or chapter 2–5 scripts were invented.
+- Disposable Unity copy was rebuilt from the protected source and the full patch chain. Catalog, ability, story, combat and fighter-handoff validators passed. CI-style `validate_unity_project.py` passed 171 checks. Local Unity 6.3.0f1 compile exited 0 with no `error CS` lines.
+- Local Android APK rebuilt with `GRADLE_USER_HOME=C:\g`: `Builds/Android/GLIKA-SUMMONERS.apk` (49,457,672 bytes), package `com.glika.summoners`, ARM64. APK metadata contains «ПРИЗЫВ И ЭХО» and «КОДЕКС ЭХА», and does not contain «Песнь корней», «Дети леса» or «ПРИЗЫВ И ГЕРОИ». PlayMode and phone install are still outstanding. Nothing committed or pushed.
+
+## 2027-01-02 — owner remarks: SW-like layout, mission art, shop/summon, hits
+- Owner reviewed the APK: icon layout was not like Summoners War, graphics barely changed, hits were weak, mission text was hard to read, shop and summon still looked old. Follow-up: mission text must sit on themed background art.
+- Battle HUD now has a bottom squad portrait strip, large skill buttons, separate target/auto/speed/pause icons and a readable turn queue. Shop and summon are fullscreen Matrix panels. Functions stayed: buy/equip, scrolls, collection, squad, runes.
+- Mission card uses large chapter/title/reward text over existing Matrix art: stage 1 `backdrop`, 2 `arena_deepwood`, 3 `arena_frozen`, 4 `arena_fire`, 5 `arena_void`, chapter II `arena_emerald`, chapter III `arena_void`. No new story text or OriginalFantasy art.
+- Hit FX are stronger white/grey flashes, trails, shake and larger damage numbers. No new combat mechanics and no Hack/Rewrite numbers.
+- Disposable Unity copy was rebuilt from the protected source and the full patch chain. Catalog, ability, story, combat and fighter-handoff validators passed. CI-style `validate_unity_project.py` from `НЕ ТРОГАТЬ` passed 171 checks. Local Unity 6.3.0f1 compile exited 0 with no `error CS` lines.
+- Local Android APK rebuilt with `GRADLE_USER_HOME=C:\g`: `Builds/Android/GLIKA-SUMMONERS.apk` (49,459,540 bytes). APK metadata contains `MissionArt`, Matrix arena paths, «ШКАЛА ХОДОВ», «ОТРЯД» and «ПРИЗЫВ И ЭХО», and does not contain OriginalFantasy / Overgrown Path / «ПРИЗЫВ И ГЕРОИ». PlayMode and phone install are still outstanding. Nothing committed or pushed. Protected Unity source, baseline and `main` remain untouched.
+
+## 2027-01-02 — TZ rework, green plaques, APK update, mismatch pass
+- Re-read `GLIKA SUMMONERS — план игры.docx`. Implemented only TZ names/meanings that exist. Did not invent unique skill kits, passives, evolution costs, Rewrite/Network/Erase numbers, Glitch outcomes, or chapter II–V dialogues/stages.
+- Removed leftover green rectangular plaques: menu progress, battle bar/order/log/turn/squad backings, mission green border, collection hero-detail and rune slots, story card outline, collection selected-card green fill. Functions and Russian text stayed. Uncommon rarity color remains a text accent, not a plaque.
+- World map shows chapters I–V with TZ titles and one-line meanings. Chapters IV–V stay locked because the plan has no stages.
+- Collection now shows TZ roles атака/защита/поддержка/контроль and the three existing combat actions: удар, умение, мощный удар.
+- Hack now fires in combat from existing control skills and enemy control, lasts 1 turn, closes skills, leaves basic action. Auto-battle attacks while Hacked. Rewrite/Glitch/Network/Erase stay unused hooks because the plan has no numbers or outcome list.
+- Android update: previous APKs stayed `versionCode` 1. New APK is `com.glika.summoners` `versionCode` 3 / `1.0.3`, same Android Debug SHA-256 `81363dffbb514e50dbbd2a573f9f3857575ac488591ad9f27f5abf10de73c6ef`. One last uninstall should not be needed if the phone already has that debug cert.
+- Validators: catalog, ability, story, combat, fighter-handoff PASS. Disposable `validate_unity_project.py` 192 checks PASS. Unity 6.3.0f1 compile exited 0 with no `error CS`.
+- Local APK: `Builds/Android/GLIKA-SUMMONERS.apk` (49,447,812 bytes), ARM64. PlayMode and phone install still outstanding. Nothing committed or pushed.

@@ -83,12 +83,12 @@ patch("BattlePrototype.cs", [
      "if (autoButton != null) autoButton.gameObject.SetActive(false);\n            if (speedButton != null) speedButton.gameObject.SetActive(false);\n            if (skillButton != null) skillButton.gameObject.SetActive(false);"),
 ])
 
-# The two toggles share the free slot between "defend" and "choose target".
+# Auto, speed and pause are separate icons, away from the large skill buttons.
 patch("BattlePrototype.Ui.cs", [
-    ("Dress(targetButton, null, 1536,",
-     "Dress(autoButton, null, 1217, 822, 120, 80, 20, GlikaUi.Green, GlikaUi.Dark);\n            Dress(speedButton, null, 1343, 822, 120, 80, 28, GlikaUi.Gold, GlikaUi.Dark);\n            Dress(targetButton, null, 1536,"),
-    # The pause button used to cover the turn queue: move it under the turn caption.
-    ('Dress(pauseButton, "II", 960, 58,', 'Dress(pauseButton, "II", 1840, 160,'),
+    ("Dress(targetButton, null, 1680,",
+     "Dress(autoButton, null, 1548, 58, 112, 88, 22, GlikaUi.Line, GlikaUi.Dark);\n            Dress(speedButton, null, 1672, 58, 112, 88, 28, GlikaUi.Gold, GlikaUi.Dark);\n            Dress(targetButton, null, 1680,"),
+    # The pause button used to cover the turn queue: keep it as its own icon.
+    ('Dress(pauseButton, "II", 960, 58,', 'Dress(pauseButton, "II", 1840, 58,'),
 ])
 print("Installed auto battle and x2 speed.")
 

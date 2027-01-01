@@ -140,10 +140,14 @@ using UnityEngine;""",
 ui = replace_once(ui, "private readonly Image[] turnOrderFrames = new Image[7];", "private readonly Image[] turnOrderFrames = new Image[10];", "all ten combatants in ATB queue")
 ui = replace_once(ui, "private readonly RawImage[] turnOrderPictures = new RawImage[7];", "private readonly RawImage[] turnOrderPictures = new RawImage[10];", "ten ATB portraits")
 ui = replace_once(ui, "private readonly Text[] turnOrderCaptions = new Text[7];", "private readonly Text[] turnOrderCaptions = new Text[10];", "ten ATB captions")
-ui = replace_once(ui, "GlikaUi.Panel(root, 1100, 62, 900, 104", "GlikaUi.Panel(root, 1160, 62, 960, 104", "ten-unit ATB panel width")
-ui = replace_once(ui, "float x = 670 + i * 124;", "float x = 730 + i * 88;", "compact ten-unit ATB positions")
-ui = replace_once(ui, "GlikaUi.Panel(root, x, 76, 116, 72", "GlikaUi.Panel(root, x, 76, 82, 72", "compact ATB cards")
-ui = replace_once(ui, "GlikaUi.Picture(root, null, x, 65, 48, 48)", "GlikaUi.Picture(root, null, x, 65, 36, 36)", "compact ATB portraits")
+if "GlikaUi.Panel(root, 1100, 62, 900, 104" in ui:
+    ui = replace_once(ui, "GlikaUi.Panel(root, 1100, 62, 900, 104", "GlikaUi.Panel(root, 860, 68, 1180, 118", "ten-unit ATB panel width")
+ui = replace_once(ui, 'turnOrderTitle = Add(battleParts, GlikaUi.Label(root, "ПОРЯДОК ХОДОВ", 1100, 10, 900, 28, 18, Color.white));',
+                  'turnOrderTitle = Add(battleParts, GlikaUi.Label(root, "ПОРЯДОК ХОДОВ", 860, 12, 1180, 28, 20, Color.white));',
+                  "ATB title without green plaque")
+ui = replace_once(ui, "float x = 670 + i * 124;", "float x = 292 + i * 112;", "compact ten-unit ATB positions")
+ui = replace_once(ui, "GlikaUi.Panel(root, x, 76, 116, 72", "GlikaUi.Panel(root, x, 78, 104, 96", "compact ATB cards")
+ui = replace_once(ui, "GlikaUi.Picture(root, null, x, 65, 48, 48)", "GlikaUi.Picture(root, null, x, 62, 56, 56)", "compact ATB portraits")
 ui = replace_once(
     ui,
     "        private readonly Text[] turnOrderCaptions = new Text[10];",
@@ -152,16 +156,16 @@ ui = replace_once(
 )
 ui = replace_once(
     ui,
-    'turnOrderTitle = Add(battleParts, GlikaUi.Label(root, "ПОРЯДОК ХОДОВ", 1100, 10, 900, 28, 18, GlikaUi.Mint));',
-    'turnOrderTitle = Add(battleParts, GlikaUi.Label(root, "ШКАЛА ХОДОВ • ПОРЯДОК", 1160, 10, 960, 28, 18, GlikaUi.Mint));',
+    'turnOrderTitle = Add(battleParts, GlikaUi.Label(root, "ПОРЯДОК ХОДОВ", 860, 12, 1180, 28, 20, Color.white));',
+    'turnOrderTitle = Add(battleParts, GlikaUi.Label(root, "ШКАЛА ХОДОВ • ПОРЯДОК", 860, 12, 1180, 28, 20, Color.white));',
     "ATB title",
 )
 ui = replace_once(
     ui,
     """                turnOrderCaptions[i] = Add(battleParts, GlikaUi.Label(root, "", x + 24, 112, 108, 24, 15, Color.white));
             }""",
-    """                turnOrderCaptions[i] = Add(battleParts, GlikaUi.Label(root, "", x + 16, 108, 78, 38, 10, Color.white));
-                turnOrderGaugeFills[i] = Add(battleParts, GlikaUi.Panel(root, x, 146, 70, 7, GlikaUi.Bright, GlikaUi.Green, 1));
+    """                turnOrderCaptions[i] = Add(battleParts, GlikaUi.Label(root, "", x + 18, 112, 96, 40, 13, Color.white));
+                turnOrderGaugeFills[i] = Add(battleParts, GlikaUi.Panel(root, x, 148, 88, 8, GlikaUi.Gold, GlikaUi.Line, 1));
                 turnOrderGaugeFills[i].type = Image.Type.Filled;
                 turnOrderGaugeFills[i].fillMethod = Image.FillMethod.Horizontal;
                 turnOrderGaugeFills[i].fillOrigin = (int)Image.OriginHorizontal.Left;
@@ -190,9 +194,9 @@ ui = replace_once(
                 turnOrderPictures[i].enabled = portrait != null;
 
                 bool isActive = unit == active;
-                Color edge = isActive ? GlikaUi.Gold : unit.IsAlly ? GlikaUi.Green : GlikaUi.Red;
+                Color edge = isActive ? GlikaUi.Gold : unit.IsAlly ? GlikaUi.Line : GlikaUi.Red;
                 Color fill = isActive ? new Color32(72, 54, 12, 250) :
-                    unit.IsAlly ? new Color32(8, 48, 28, 238) : new Color32(58, 18, 22, 238);
+                    unit.IsAlly ? new Color32(16, 18, 22, 238) : new Color32(58, 18, 22, 238);
                 turnOrderFrames[i].sprite = GlikaUi.Box(fill, edge, isActive ? 5 : 3);
                 turnOrderFrames[i].color = Color.white;
                 turnOrderCaptions[i].text = displayName + "\\nСКР. " + unit.Speed;
@@ -226,9 +230,9 @@ ui = replace_once(
                 turnOrderPictures[i].enabled = portrait != null;
 
                 bool isActive = unit == active;
-                Color edge = isActive ? GlikaUi.Gold : unit.IsAlly ? GlikaUi.Green : GlikaUi.Red;
+                Color edge = isActive ? GlikaUi.Gold : unit.IsAlly ? GlikaUi.Line : GlikaUi.Red;
                 Color fill = isActive ? new Color32(72, 54, 12, 250) :
-                    unit.IsAlly ? new Color32(8, 48, 28, 238) : new Color32(58, 18, 22, 238);
+                    unit.IsAlly ? new Color32(16, 18, 22, 238) : new Color32(58, 18, 22, 238);
                 turnOrderFrames[i].sprite = GlikaUi.Box(fill, edge, isActive ? 5 : 3);
                 turnOrderFrames[i].color = Color.white;
                 turnOrderCaptions[i].text = displayName + "\\nСКР. " + unit.Speed + " • ATB " +

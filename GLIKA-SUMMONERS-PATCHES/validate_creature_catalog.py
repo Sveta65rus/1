@@ -372,6 +372,26 @@ def validate_graphics_pipeline() -> None:
         require((ROOT / "FxArt" / asset).is_file(), f"Missing combat FX artwork: {asset}")
     require(len(list((ROOT / "MenuArt").glob("*.jpg"))) == 11,
             "MenuArt must contain the 11 authored menu, arena and shop images")
+    require(not (ROOT / "Art" / "OriginalFantasy").exists(),
+            "Old fantasy creature archive must not remain in the playable Art folder")
+    require(not (ROOT / "MenuArt" / "OriginalFantasy").exists(),
+            "Old fantasy menu archive must not remain in the playable MenuArt folder")
+    unity_creatures = ROOT.parent / "GLIKA-SUMMONERS-UNITY" / "Assets/_Project/Resources/Creatures"
+    unity_menu = ROOT.parent / "GLIKA-SUMMONERS-UNITY" / "Assets/_Project/Resources/Menu"
+    if unity_creatures.is_dir():
+        require(not (unity_creatures / "OriginalFantasy").exists(),
+                "Unity creature Resources must not contain the old fantasy archive")
+        for picture in (ROOT / "Art").glob("*.png"):
+            installed = unity_creatures / picture.name
+            require(installed.is_file() and installed.read_bytes() == picture.read_bytes(),
+                    f"Unity creature art is not the current Matrix picture: {picture.name}")
+    if unity_menu.is_dir():
+        require(not (unity_menu / "OriginalFantasy").exists(),
+                "Unity menu Resources must not contain the old fantasy archive")
+        for picture in (ROOT / "MenuArt").glob("*.jpg"):
+            installed = unity_menu / picture.name
+            require(installed.is_file() and installed.read_bytes() == picture.read_bytes(),
+                    f"Unity menu art is not the current Matrix picture: {picture.name}")
     require(len(list((ROOT / "FxArt").glob("*.png"))) == 10,
             "FxArt must contain the 10 authored combat effect textures")
     for asset in fx_assets:

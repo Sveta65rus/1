@@ -9,16 +9,17 @@ namespace Glika.Summoners
     {
         public const float Width = 1920f, Height = 886f;
         public static readonly Color Green = new Color32(0, 255, 102, 255);
-        public static readonly Color Mint = new Color32(140, 255, 190, 255);
+        public static readonly Color Mint = new Color32(210, 214, 220, 255);
         public static readonly Color Gold = new Color32(255, 200, 70, 255);
         public static readonly Color GoldText = new Color32(255, 220, 130, 255);
         public static readonly Color Red = new Color32(255, 110, 90, 255);
         public static readonly Color Blue = new Color32(80, 170, 255, 255);
         public static readonly Color Violet = new Color32(190, 120, 255, 255);
-        public static readonly Color Grey = new Color32(150, 170, 160, 255);
-        public static readonly Color Dark = new Color32(9, 30, 18, 238);
-        public static readonly Color Bright = new Color32(12, 110, 55, 248);
-        public static readonly Color Glass = new Color32(6, 24, 16, 218);
+        public static readonly Color Grey = new Color32(150, 158, 166, 255);
+        public static readonly Color Dark = new Color32(12, 14, 16, 238);
+        public static readonly Color Bright = new Color32(36, 40, 46, 248);
+        public static readonly Color Glass = new Color32(8, 10, 12, 200);
+        public static readonly Color Line = new Color32(168, 174, 182, 255);
 
         private static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
 
@@ -86,8 +87,8 @@ namespace Glika.Summoners
             text.raycastTarget = false;
             var edge = text.GetComponent<Outline>();
             if (edge == null) edge = text.gameObject.AddComponent<Outline>();
-            edge.effectColor = new Color(0f, 0f, 0f, .9f);
-            edge.effectDistance = new Vector2(2f, -2f);
+            edge.effectColor = new Color(0f, 0f, 0f, .95f);
+            edge.effectDistance = new Vector2(2.4f, -2.4f);
         }
 
         public static Text Label(Transform parent, string value, float x, float y, float width, float height,
@@ -126,6 +127,19 @@ namespace Glika.Summoners
             Style(button, line, fill, size);
             Place(rect, x, y, width, height);
             return button;
+        }
+
+        public static Image Fill(Transform parent, Color color, bool blockClicks)
+        {
+            var rect = New(parent, "Fill");
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            var image = rect.gameObject.AddComponent<Image>();
+            image.color = color;
+            image.raycastTarget = blockClicks;
+            return image;
         }
 
         public static RawImage Picture(Transform parent, string resource, float x, float y, float width, float height)

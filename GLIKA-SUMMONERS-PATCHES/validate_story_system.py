@@ -102,6 +102,48 @@ if protected.is_file():
                    'private void EndTurn()', 'turnText.text="BATTLE COMPLETE";'):
         require(marker in source, "Protected read-only source missing installer anchor " + marker)
 require("НЕ ТРОГАТЬ" not in patch, "Story installer must never write into protected Unity source")
+require(any(scene.get("sceneTitleRu") == "ПЕРВЫЙ ВЗМАХ" for scene in scenes),
+        "Chapter 1 intro must use the Matrix plan title")
+for scene in scenes:
+    blob = " ".join(
+        [scene.get("sceneTitleRu", "")] +
+        [line.get("textRu", "") + " " + line.get("speakerNameRu", "") for line in scene.get("lines") or []]
+    )
+    for marker in ("Deepwood", "Overgrown", "Greenwake", "Заросшая", "Глубоколесь", "хранителей леса"):
+        require(marker.lower() not in blob.lower(), f"{scene.get('eventId')}: fantasy story marker remains: {marker}")
+
+matrix_patch = ROOT / "ApplyMatrixPresentation.py"
+require(matrix_patch.is_file(), "Matrix presentation patch is missing")
+matrix_text = matrix_patch.read_text(encoding="utf-8") if matrix_patch.is_file() else ""
+for marker in ("Первый сигнал", "Зелёный коридор", "Осколки памяти", "Ложный рассвет",
+               "Нулевой страж", "Свободные", "Хранители Ядра", "Владыка Матрицы"):
+    require(marker in matrix_text, "Matrix presentation missing title " + marker)
+require("ApplyMatrixPresentation.py" in orchestrator.read_text(encoding="utf-8") or
+        "ApplyMatrixPresentation.py" in (ROOT / "ApplyPassiveBattleIntegration.py").read_text(encoding="utf-8"),
+        "Patch chain does not run Matrix presentation")
+if workflow.is_file():
+    require("ApplyMatrixPresentation.py" in workflow.read_text(encoding="utf-8"),
+            "CI does not run Matrix presentation")
+unity_catalog = ROOT.parent / "GLIKA-SUMMONERS-UNITY/Assets/_Project/Scripts/Campaign/CampaignCatalog.cs"
+if unity_catalog.is_file():
+    catalog_text = unity_catalog.read_text(encoding="utf-8")
+    for marker in ("Overgrown Path", "Deepwood Echo", "Broken Stones", "Ancient Guardians",
+                   "Frozen Ruins", "Mossheart Colossus", "Last Stand"):
+        require(marker not in catalog_text, "Playable campaign still has fantasy stage title " + marker)
+    for marker in ("Первый сигнал", "Зелёный коридор", "Нулевой страж", "Свободные", "Хранители Ядра"):
+        require(marker in catalog_text, "Playable campaign missing Matrix stage title " + marker)
+unity_loc = ROOT.parent / "GLIKA-SUMMONERS-UNITY/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
+unity_collection = ROOT.parent / "GLIKA-SUMMONERS-UNITY/Assets/_Project/Scripts/Summoning/CollectionRosterPanel.cs"
+if unity_loc.is_file():
+    loc_text = unity_loc.read_text(encoding="utf-8")
+    for marker in ("Песнь корней", "Дети леса", "Каменные кузнецы", "Стражи короны", "Древняя кора",
+                   "Каменную эгиду", "КАМЕННАЯ ЭГИДА"):
+        require(marker not in loc_text, "Playable localization still has fantasy text " + marker)
+    require("КОДЕКС ЭХА" in loc_text, "Playable localization missing Echo codex title")
+if unity_collection.is_file():
+    collection_text = unity_collection.read_text(encoding="utf-8")
+    require("ПРИЗЫВ И ЭХО" in collection_text, "Collection screen missing Echo title")
+    require("ПРИЗЫВ И ГЕРОИ" not in collection_text, "Collection screen still uses old hero title")
 
 if ERRORS:
     for error in ERRORS:

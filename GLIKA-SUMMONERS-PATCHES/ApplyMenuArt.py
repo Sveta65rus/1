@@ -12,7 +12,9 @@ BATTLE = ROOT / "Assets/_Project/Scripts/Battle/BattlePrototype.cs"
 
 target = ROOT / "Assets/_Project/Resources/Menu"
 target.mkdir(parents=True, exist_ok=True)
-pictures = sorted(ART.glob("*.jpg"))
+if (ART / "OriginalFantasy").exists():
+    raise SystemExit("MenuArt: OriginalFantasy archive must not stay in the playable MenuArt folder")
+pictures = sorted(path for path in ART.glob("*.jpg") if path.is_file() and "OriginalFantasy" not in path.parts)
 if len(pictures) != 11:
     raise SystemExit(f"MenuArt: expected 11 pictures, found {len(pictures)}")
 for picture in pictures:
@@ -267,7 +269,7 @@ start = text.find('                return creature.name+"  //  "+creature.rarity
 end = text.find("creature.lore;", start)
 if start < 0 or end < 0:
     raise SystemExit("MenuArt: creature card not found")
-text = text[:start] + """                return creature.name+"  //  "+T(creature.rarity)+"\\nФракция: "+T(creature.faction)+"   Класс: "+T(creature.@class)+
+text = text[:start] + """                return creature.name+"  //  "+T(creature.rarity)+"\\nКласс: "+T(creature.@class)+
                     "\\nСтихия: "+T(creature.element)+"\\nЗдоровье: "+stats.hp+"   Атака: "+stats.attack+"   Защита: "+stats.defense+"   Скорость: "+stats.speed+
                     "\\n\\nУмение: "+T(skill.name)+"\\n"+T(skill.effect)+"  |  сила "+skill.power+"  |  перезарядка "+skill.cooldownTurns+
                     "\\nЦель: "+T(skill.targetRule);""".replace("T(", T + "(") + text[end + len("creature.lore;"):]
