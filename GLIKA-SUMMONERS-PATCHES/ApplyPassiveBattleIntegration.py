@@ -250,11 +250,15 @@ runtime_code = r'''        [System.Serializable]
                 }
             }
 
-            public bool TryApply(PassiveDefinition passive, object ownerObject, object eventTarget, float magnitude)
+            public bool TryApply(PassiveDefinition passive, object ownerObject, PassiveEvent passiveEvent)
             {
                 var caster = ownerObject as Combatant;
-                if (passive == null || caster == null || !caster.Alive) return false;
-                var target = owner.ResolvePassiveTarget(passive, caster, eventTarget as Combatant);
+                if (passive == null || caster == null || !caster.Alive || passiveEvent == null) return false;
+                Combatant eventTarget = passiveEvent.Target as Combatant;
+                if ((passiveEvent.Trigger == PassiveTrigger.BeforeDamage || passiveEvent.Trigger == PassiveTrigger.AfterDamage) &&
+                    ReferenceEquals(caster, passiveEvent.Target))
+                    eventTarget = passiveEvent.Source as Combatant;
+                var target = owner.ResolvePassiveTarget(passive, caster, eventTarget);
                 if (target == null || !target.Alive) return false;
 
                 // Event magnitude is context information; PassiveDefinition.Power owns effect scaling.

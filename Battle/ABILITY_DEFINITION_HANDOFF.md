@@ -11,7 +11,7 @@ Scope: repository patch implementation and CI compile verification. No protected
 - Runtime loads `GLIKA_AbilityCatalog.v2`, registers configured passives by creature ID and resets the event bus for each new/replayed stage.
 - All ten events are wired: BattleStart, TurnStart, BeforeAttack, AfterAttack, BeforeDamage, AfterDamage, AfterHeal, AllyDeath, EnemyDeath and TurnEnd.
 - Passive state tracks internal cooldown and activation cap. Death triggers are deduplicated. Nested passive-trigger dispatch is suppressed to avoid recursion; deaths caused by passive effects are processed after the current event.
-- The battle effect adapter supports single-target Damage, Heal, Shield, BuffAttack, ApplyBurn, Freeze, Stun and Cleanse. Unsupported DebuffAttack, Summon and area-target rules fail closed.
+- The battle effect adapter supports single-target Damage, Heal, Shield, BuffAttack, ApplyBurn, Freeze, Stun and Cleanse. The complete event is passed into the adapter, allowing defensive damage passives to target the actual attacker. Unsupported DebuffAttack, Summon and area-target rules fail closed.
 - The adapter now resolves team-relative effects for both player and enemy owners.
 
 ## Important limits

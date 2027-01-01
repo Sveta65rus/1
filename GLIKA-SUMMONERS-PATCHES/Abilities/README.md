@@ -36,8 +36,9 @@ The runtime publishes all ten declared events: `BattleStart`, `TurnStart`,
 `AllyDeath`, `EnemyDeath`, and `TurnEnd`. Dispatch is scoped by participant:
 turn/attack events require the owner to be the event source; damage/heal events require
 the owner to be source or target; death events are delivered to living units on the
-appropriate team. This prevents every registered passive from firing on every unit's
-turn or every unrelated attack.
+appropriate team. The adapter receives the complete event, so a defender's BeforeDamage/
+AfterDamage passive can target the actual attacker rather than an arbitrary opponent.
+This prevents every registered passive from firing on every unit's turn or every unrelated attack.
 
 Internal cooldowns tick once at the owner's `TurnStart`. Activation chance and per-battle
 activation limits remain enforced by `PassiveEventBus`. Death events are deduplicated

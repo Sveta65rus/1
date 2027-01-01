@@ -16,7 +16,7 @@ namespace Glika.Summoners
     public interface IPassiveExecutionContext
     {
         bool CanTrigger(PassiveDefinition passive, object owner, PassiveEvent passiveEvent);
-        bool TryApply(PassiveDefinition passive, object owner, object eventTarget, float magnitude);
+        bool TryApply(PassiveDefinition passive, object owner, PassiveEvent passiveEvent);
         void Log(string message);
     }
 
@@ -100,7 +100,7 @@ namespace Glika.Summoners
                     !item.State.CanActivate(item.Definition))
                     continue;
                 if (UnityEngine.Random.value > item.Definition.Chance) continue;
-                if (!context.TryApply(item.Definition, item.Owner, passiveEvent.Target, passiveEvent.Magnitude))
+                if (!context.TryApply(item.Definition, item.Owner, passiveEvent))
                     continue;
                 item.State.MarkActivated(item.Definition);
                 activated++;

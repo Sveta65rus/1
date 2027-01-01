@@ -110,7 +110,8 @@ for marker in (
     "InternalCooldownTurns", "MaxActivationsPerBattle", "Chance",
     "ReferenceEquals(owner, other.owner)", "state.PassiveId, definition.Id",
     "CanTrigger(PassiveDefinition passive, object owner, PassiveEvent passiveEvent)",
-    "context.CanTrigger(item.Definition, item.Owner, passiveEvent)"
+    "context.CanTrigger(item.Definition, item.Owner, passiveEvent)",
+    "TryApply(PassiveDefinition passive, object owner, PassiveEvent passiveEvent)"
 ):
     require(marker in contract + passives, "Passive event system missing " + marker)
 require("BattleAbilityContext" in read(ROOT / "ApplySummoningSystem.py"), "Battle adapter is not generated")
@@ -161,6 +162,8 @@ for marker in (
     "PassiveDefinition.TryCreateFromCatalog", "passiveEventBus.Register(unit, definition, state)",
     "public bool CanTrigger(PassiveDefinition passive, object ownerObject, PassiveEvent passiveEvent)",
     "ReferenceEquals(actor, passiveEvent.Source)", "ReferenceEquals(actor, passiveEvent.Target)",
+    "TryApply(PassiveDefinition passive, object ownerObject, PassiveEvent passiveEvent)",
+    "eventTarget = passiveEvent.Source as Combatant",
     "case PassiveTrigger.AllyDeath:", "case PassiveTrigger.EnemyDeath:",
     "PassiveTrigger.BattleStart", "PassiveTrigger.TurnStart", "PassiveTrigger.BeforeAttack",
     "PassiveTrigger.AfterAttack", "PassiveTrigger.BeforeDamage", "PassiveTrigger.AfterDamage",
