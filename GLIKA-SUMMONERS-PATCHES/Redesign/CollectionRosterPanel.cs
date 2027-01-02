@@ -315,7 +315,11 @@ namespace Glika.Summoners
         {
             if (root == null) return;
             var owned = CollectionRosterService.GetAll();
-            var all = SummonService.GetCatalogCreatureIds();
+            var all = SummonService.GetCatalogCreatureIds()
+                .Concat(owned.Select(x => x.CreatureId))
+                .Where(id => !string.IsNullOrEmpty(id))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
             var mine = new HashSet<string>(owned.Select(x => x.CreatureId));
             countText.text = "Эхо: " + all.Count(mine.Contains) + " из " + all.Length + "   •   Осколки: " + CollectionRosterService.Shards;
             Caption(rarityButton, "РЕДКОСТЬ: " + (rarityFilter == "" ? "ВСЕ" : T(rarityFilter).ToUpper()));

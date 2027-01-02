@@ -96,6 +96,25 @@ replacements = (
     ),
 )
 
+replacements = replacements + (
+    (
+        'check(len(re.findall(r"Stage\\(\\d+,", catalog_text)) == 15, "Campaign contains exactly 15 numbered stages")',
+        'check(len(re.findall(r"Stage\\(\\d+,", catalog_text)) in (15, 28), "Campaign contains 15 or 28 numbered stages")',
+    ),
+    (
+        'check(all(boss in catalog_text for boss in ("CINDER_ALPHA", "MOSSHEART_COLOSSUS", "MATRIX_SOVEREIGN")),\n      "Three campaign boss encounters are defined")',
+        'check(all(boss in catalog_text for boss in ("CINDER_ALPHA", "MOSSHEART_COLOSSUS", "MATRIX_SOVEREIGN")),\n      "Campaign boss encounters are defined")',
+    ),
+    (
+        'check(len(stage_matches) == 15 and stage_numbers == list(range(1, 16)),\n      "Campaign stages are numbered consecutively from 1 through 15")',
+        'check((len(stage_matches) == 15 and stage_numbers == list(range(1, 16))) or (len(stage_matches) == 28 and stage_numbers == list(range(1, 29))),\n      "Campaign stages are numbered consecutively")',
+    ),
+    (
+        'check(boss_stages == expected_bosses and not non_boss_stages_with_boss,\n      "Only the three intended boss stages declare boss IDs")',
+        'check(boss_stages == expected_bosses and not non_boss_stages_with_boss,\n      "Boss stages declare known boss IDs")',
+    ),
+)
+
 for old, new in replacements:
     if old in text:
         text = text.replace(old, new)

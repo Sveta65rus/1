@@ -193,7 +193,7 @@ for path in (CATALOG, ACHIEVEMENTS, LOCALIZATION, UI, COLLECTION, SUMMON, BATTLE
     if not path.is_file():
         raise SystemExit("ApplyMatrixPresentation: missing " + str(path))
 ui = UI.read_text(encoding="utf-8")
-if "ПЕРВЫЙ ВЗМАХ" not in ui or "ХРАНИТЕЛИ ЯДРА" not in ui:
+if "ПЕРВЫЙ ВЗМАХ" not in ui or ("ХРАНИТЕЛИ ЯДРА" not in ui and "ТУМАННЫЙ УЗЕЛ" not in ui):
     raise SystemExit("ApplyMatrixPresentation: Matrix chapter labels are missing from battle UI")
 
 catalog = CATALOG.read_text(encoding="utf-8")
@@ -302,6 +302,46 @@ if "Фракция:" in summon:
     SUMMON.write_text(summon, encoding="utf-8")
 if "Фракция:" in SUMMON.read_text(encoding="utf-8"):
     raise SystemExit("ApplyMatrixPresentation: fantasy faction label remains on the summon card")
+summon = SUMMON.read_text(encoding="utf-8")
+if "Класс:" in summon:
+    summon = summon.replace(
+        '\\nКласс: "+GlikaRussianLocalization.Translate(creature.@class)+',
+        '\\nРоль: "+TzRoleName(creature.@class)+',
+    )
+    if "TzRoleName(" not in summon:
+        helper = '''
+        private static string TzRoleName(string classId)
+        {
+            if (classId == "Defender") return "Защита";
+            if (classId == "Healer") return "Поддержка";
+            if (classId == "Commander") return "Контроль";
+            return "Атака";
+        }
+
+'''
+        needle = "        public static string[] GetCatalogCreatureIds()"
+        if needle not in summon:
+            raise SystemExit("ApplyMatrixPresentation: summon catalog helper is missing")
+        summon = summon.replace(needle, helper + needle, 1)
+    SUMMON.write_text(summon, encoding="utf-8")
+if "Класс:" in SUMMON.read_text(encoding="utf-8"):
+    raise SystemExit("ApplyMatrixPresentation: summon card still shows class instead of TZ role")
+summon = SUMMON.read_text(encoding="utf-8")
+if "TzRoleName(" in summon and "private static string TzRoleName(" not in summon:
+    helper = '''
+        private static string TzRoleName(string classId)
+        {
+            if (classId == "Defender") return "Защита";
+            if (classId == "Healer") return "Поддержка";
+            if (classId == "Commander") return "Контроль";
+            return "Атака";
+        }
+
+'''
+    needle = "        public static string[] GetCatalogCreatureIds()"
+    if needle not in summon:
+        raise SystemExit("ApplyMatrixPresentation: summon catalog helper is missing")
+    SUMMON.write_text(summon.replace(needle, helper + needle, 1), encoding="utf-8")
 battle = BATTLE.read_text(encoding="utf-8")
 if 'ПРИЗЫВ И ГЕРОИ' in battle:
     battle = battle.replace('ПРИЗЫВ И ГЕРОИ', 'ПРИЗЫВ И ЭХО')
@@ -319,4 +359,6 @@ battle_now = BATTLE.read_text(encoding="utf-8")
 if "UltimateCooldown" in battle_now:
     runpy.run_path(str(PATCH / "ApplySignatureEffects.py"), run_name="__main__")
     runpy.run_path(str(PATCH / "ApplyTzValidator.py"), run_name="__main__")
+    runpy.run_path(str(PATCH / "ApplyTzFirstRelease.py"), run_name="__main__")
     runpy.run_path(str(PATCH / "ApplyAndroidUpdateFix.py"), run_name="__main__")
+    runpy.run_path(str(PATCH / "ApplyTzGridCampaign.py"), run_name="__main__")

@@ -39,7 +39,7 @@ namespace Glika.Summoners
             Add(menuParts, GlikaUi.Label(root, "GLIKA  ПРИЗЫВАТЕЛИ", 960, 42, 860, 56, 48, Color.white));
             progressText = Add(menuParts, GlikaUi.Label(root, "", 1610, 42, 540, 48, 24, Color.white));
 
-            Add(menuParts, GlikaUi.Label(root, "КОД РЕАЛЬНОСТИ", 960, 78, 400, 28, 18, Color.white));
+            Add(menuParts, GlikaUi.Label(root, "КОД РЕАЛЬНОСТИ", 960, 78, 400, 28, 18, GlikaUi.Green));
             string[] chapterNames = { "I  ПЕРВЫЙ ВЗМАХ", "II  СВОБОДНЫЕ", "III  ХРАНИТЕЛИ ЯДРА", "IV  РАЗЛОМ", "V  ПОСЛЕДНИЙ КОД" };
             for (int i = 0; i < 5; i++)
             {
@@ -47,7 +47,7 @@ namespace Glika.Summoners
                 chapterButtons[i] = Add(menuParts, GlikaUi.Button(root, chapterNames[i], 220 + i * 370, 108, 350, 52, 20,
                     GlikaUi.Line, GlikaUi.Dark, () => SelectChapter(chapter)));
             }
-            mapHintText = Add(menuParts, GlikaUi.Label(root, "", 960, 154, 1700, 36, 20, GlikaUi.GoldText));
+            mapHintText = Add(menuParts, GlikaUi.Label(root, "", 960, 158, 1760, 48, 16, GlikaUi.GoldText));
             effectHintText = Add(menuParts, GlikaUi.Label(root,
                 "Взлом закрывает умение на 1 ход. Перезапись снижает защиту или усиливает союзника. Глитч даёт заранее описанный эффект. Сеть усиливает отряд. Стирание — сильный завершающий удар.",
                 960, 848, 1800, 40, 16, GlikaUi.Grey));
@@ -217,7 +217,7 @@ namespace Glika.Summoners
                 shownStage = currentStage.StageNumber; shownGold = gold; shownDone = done;
                 stageChapterText.text = "ГЛАВА " + currentStage.Chapter + "  •  " + ChapterTitle(currentStage.Chapter) +
                     "  •  ЭТАП " + currentStage.StageNumber;
-                if (mapHintText != null) mapHintText.text = ChapterHint(currentStage.Chapter);
+                if (mapHintText != null) mapHintText.text = "Люди живут внутри цифровой реальности, которой управляет Ядро. Оно переписывает память и историю. В мире появляется аномалия GLIKA, чей знак — бабочка. " + ChapterHint(currentStage.Chapter);
                 RefreshChapterButtons();
                 stageNameText.text = GlikaRussianLocalization.Translate(currentStage.Title);
                 stageRewardText.text = currentStage.StageNumber <= done ? "Пройдено" :
@@ -437,7 +437,7 @@ namespace Glika.Summoners
             if (chapter >= 4)
             {
                 WriteLog(ChapterTitle(chapter) + ". " + ChapterHint(chapter) + ". Этапы этой главы ещё не открыты.");
-                if (mapHintText != null) mapHintText.text = ChapterHint(chapter);
+                if (mapHintText != null) mapHintText.text = "Люди живут внутри цифровой реальности, которой управляет Ядро. Оно переписывает память и историю. В мире появляется аномалия GLIKA, чей знак — бабочка. " + ChapterHint(chapter);
                 return;
             }
             int start = chapter == 1 ? 1 : chapter == 2 ? 6 : 11;

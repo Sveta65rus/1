@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "playerHpBase": 30,
+  "playerHpPerChapter": 5,
+  "playerEnergyMax": 6,
+  "playerEnergyPerTurn": 1,
+  "basicAttack": 4,
+  "skillUpgrade": [
+    { "from": 1, "to": 2, "cores": 1, "credits": 50 },
+    { "from": 2, "to": 3, "cores": 2, "credits": 120 }
+  ],
+  "skills": ["Сеть", "Маскировка", "Глитч", "Перезапись", "Импульс", "Стирание", "Перехват"],
+  "chapters": [
+    { "id": 2, "title": "Туманный узел", "startStage": 6, "endStage": 11 },
+    { "id": 3, "title": "Стеклянный архив", "startStage": 12, "endStage": 17 },
+    { "id": 4, "title": "Ржавый контур", "startStage": 18, "endStage": 22 },
+    { "id": 5, "title": "Ядро", "startStage": 23, "endStage": 28 }
+  ],
+  "scenes": [
+    {
+      "eventId": "ch2_lin_entry",
+      "stageNumber": 6,
+      "trigger": "BeforeFirstBattle",
+      "sceneTitleRu": "ВХОД В УЗЕЛ",
+      "oncePerStage": true,
+      "lines": [
+        { "speakerNameRu": "Лин", "textRu": "Туман здесь не природный. Это старый протокол сокрытия. Если свяжешь двух врагов — они начнут глушить друг друга.", "glikaSignal": false },
+        { "speakerNameRu": "Игрок", "textRu": "А если их трое?", "glikaSignal": false },
+        { "speakerNameRu": "Лин", "textRu": "Тогда свяжи тех, кто ближе. Сеть не любит толпу.", "glikaSignal": false }
+      ]
+    },
+    {
+      "eventId": "ch3_archivist",
+      "stageNumber": 12,
+      "trigger": "BeforeFirstBattle",
+      "sceneTitleRu": "СТЕКЛЯННЫЙ АРХИВ",
+      "oncePerStage": true,
+      "lines": [
+        { "speakerNameRu": "Архивист", "textRu": "Каждая копия — это чей-то страх. Копировщик не создаёт врагов, он их вспоминает.", "glikaSignal": false },
+        { "speakerNameRu": "Игрок", "textRu": "Значит, у него есть и моя копия?", "glikaSignal": false },
+        { "speakerNameRu": "Архивист", "textRu": "Уже есть. И она знает твои умения.", "glikaSignal": false }
+      ]
+    },
+    {
+      "eventId": "ch4_mechanic",
+      "stageNumber": 18,
+      "trigger": "BeforeFirstBattle",
+      "sceneTitleRu": "РЖАВЫЙ КОНТУР",
+      "oncePerStage": true,
+      "lines": [
+        { "speakerNameRu": "Механик", "textRu": "Конвейер не остановишь. Но можно переписать его на себя — и он начнёт давить своих.", "glikaSignal": false },
+        { "speakerNameRu": "Игрок", "textRu": "А реактор?", "glikaSignal": false },
+        { "speakerNameRu": "Механик", "textRu": "Реактор любит тройки. Свяжи трёх — и он захлебнётся.", "glikaSignal": false }
+      ]
+    },
+    {
+      "eventId": "ch5_architect",
+      "stageNumber": 23,
+      "trigger": "BeforeFirstBattle",
+      "sceneTitleRu": "ЯДРО",
+      "oncePerStage": true,
+      "lines": [
+        { "speakerNameRu": "Архитектор", "textRu": "Ты стёр мой архив, переписал конвейер, связал реактор. Но ядро — это не система. Это выбор.", "glikaSignal": false },
+        { "speakerNameRu": "Игрок", "textRu": "Чей?", "glikaSignal": false },
+        { "speakerNameRu": "Архитектор", "textRu": "Твой. Ядро покажет, кем ты стал.", "glikaSignal": false }
+      ]
+    },
+    {
+      "eventId": "ch5_epilogue",
+      "stageNumber": 28,
+      "trigger": "BeforeFirstBattle",
+      "sceneTitleRu": "ВЫБОР",
+      "oncePerStage": true,
+      "lines": [
+        { "speakerNameRu": "Архитектор", "textRu": "Ты выбрал… стереть или переписать?", "glikaSignal": false }
+      ]
+    }
+  ],
+  "stages": [
+    { "n": 6, "ch": 2, "title": "Вход в узел", "kind": "bind", "credits": 80, "cores": 1, "cells": 4, "enemies": [{ "id": "drone", "name": "Патрульный дрон", "hp": 6, "dmg": 2, "radius": 1 }, { "id": "drone", "name": "Патрульный дрон", "hp": 6, "dmg": 2, "radius": 1 }], "bindCount": 2, "selfDestructTurns": 2, "splashPct": 50 },
+    { "n": 7, "ch": 2, "title": "Патруль", "kind": "stealth", "credits": 100, "cores": 0, "cells": 4, "visionRadius": 3, "visionAngle": 90, "enemies": [{ "id": "patrol", "name": "Патруль", "hp": 8, "dmg": 3 }, { "id": "patrol", "name": "Патруль", "hp": 8, "dmg": 3 }, { "id": "patrol", "name": "Патруль", "hp": 8, "dmg": 3 }] },
+    { "n": 8, "ch": 2, "title": "Мост", "kind": "bridge", "credits": 120, "cores": 1, "cells": 6, "glitchCells": 2, "glitchChance": 25, "glitchMissTurns": 1, "enemies": [{ "id": "turret", "name": "Турель", "hp": 10, "dmg": 4 }, { "id": "turret", "name": "Турель", "hp": 10, "dmg": 4 }] },
+    { "n": 9, "ch": 2, "title": "Серверная", "kind": "shield", "credits": 150, "cores": 0, "cells": 4, "enemies": [{ "id": "shield", "name": "Щитоносец", "hp": 14, "shield": 6, "dmg": 3 }] },
+    { "n": 10, "ch": 2, "title": "Засада", "kind": "survive", "credits": 180, "cores": 1, "cells": 4, "surviveTurns": 5, "wave0": [{ "id": "drone", "name": "Дрон", "hp": 6, "dmg": 2 }, { "id": "drone", "name": "Дрон", "hp": 6, "dmg": 2 }, { "id": "drone", "name": "Дрон", "hp": 6, "dmg": 2 }], "wave1": [{ "id": "patrol", "name": "Патруль", "hp": 8, "dmg": 3 }, { "id": "patrol", "name": "Патруль", "hp": 8, "dmg": 3 }, { "id": "shield", "name": "Щитоносец", "hp": 14, "shield": 6, "dmg": 3 }] },
+    { "n": 11, "ch": 2, "title": "Смотритель", "kind": "boss_watch", "credits": 300, "cores": 2, "cells": 4, "unlockErase": true, "enemies": [{ "id": "boss", "name": "Смотритель", "hp": 40, "shield": 10, "dmg": 5 }] },
+    { "n": 12, "ch": 3, "title": "Стеклянный архив", "kind": "dialogue", "credits": 50, "cores": 0, "cells": 1, "enemies": [] },
+    { "n": 13, "ch": 3, "title": "Лазерный зал", "kind": "lasers", "credits": 110, "cores": 0, "cells": 7, "laserDmg": 6, "laserCycle": 2, "laserCount": 4, "enemies": [] },
+    { "n": 14, "ch": 3, "title": "Копии", "kind": "clones", "credits": 140, "cores": 1, "cells": 4, "backstab": 2, "enemies": [{ "id": "clone", "name": "Копия", "hp": 10 }, { "id": "clone", "name": "Копия", "hp": 10 }, { "id": "clone", "name": "Копия", "hp": 10 }] },
+    { "n": 15, "ch": 3, "title": "Переключатели", "kind": "puzzle", "credits": 160, "cores": 0, "cells": 3, "puzzleTurns": 3, "switches": 3, "failEnemies": [{ "id": "turret", "name": "Турель", "hp": 10, "dmg": 4 }, { "id": "turret", "name": "Турель", "hp": 10, "dmg": 4 }] },
+    { "n": 16, "ch": 3, "title": "Побег", "kind": "escape", "credits": 180, "cores": 1, "cells": 6, "escapeTurns": 6, "enemies": [{ "id": "patrol", "name": "Патруль", "hp": 8, "dmg": 3 }, { "id": "patrol", "name": "Патруль", "hp": 8, "dmg": 3 }, { "id": "shield", "name": "Щитоносец", "hp": 14, "shield": 6, "dmg": 3 }] },
+    { "n": 17, "ch": 3, "title": "Копировщик", "kind": "boss_copy", "credits": 350, "cores": 2, "cells": 4, "enemies": [{ "id": "boss", "name": "Копировщик", "hp": 45, "dmg": 4 }] },
+    { "n": 18, "ch": 4, "title": "Ржавый контур", "kind": "dialogue", "credits": 60, "cores": 0, "cells": 1, "enemies": [] },
+    { "n": 19, "ch": 4, "title": "Конвейер", "kind": "conveyor", "credits": 130, "cores": 0, "cells": 4, "pressDmg": 8, "pressCycle": 3, "interceptChance": 30, "enemies": [{ "id": "drone", "name": "Дрон", "hp": 6, "dmg": 2 }, { "id": "drone", "name": "Дрон", "hp": 6, "dmg": 2 }] },
+    { "n": 20, "ch": 4, "title": "Плавун", "kind": "miniboss", "credits": 200, "cores": 1, "cells": 4, "enemies": [{ "id": "boss", "name": "Плавун", "hp": 25, "dmg": 4 }] },
+    { "n": 21, "ch": 4, "title": "Реактор", "kind": "reactor", "credits": 220, "cores": 1, "cells": 4, "bindCount": 3, "sharePct": 50, "enemies": [{ "id": "shield", "name": "Щитоносец", "hp": 14, "shield": 6, "dmg": 3 }, { "id": "shield", "name": "Щитоносец", "hp": 14, "shield": 6, "dmg": 3 }, { "id": "shield", "name": "Щитоносец", "hp": 14, "shield": 6, "dmg": 3 }] },
+    { "n": 22, "ch": 4, "title": "Плавун-старший", "kind": "boss_float", "credits": 400, "cores": 2, "cells": 4, "enemies": [{ "id": "boss", "name": "Плавун-старший", "hp": 50, "dmg": 6 }] },
+    { "n": 23, "ch": 5, "title": "Ядро", "kind": "dialogue", "credits": 70, "cores": 0, "cells": 1, "enemies": [] },
+    { "n": 24, "ch": 5, "title": "Зал отражений", "kind": "mirrors", "credits": 150, "cores": 0, "enemies": [{ "id": "clone", "name": "Копия", "hp": 12 }, { "id": "clone", "name": "Копия", "hp": 12 }, { "id": "turret", "name": "Турель", "hp": 10, "dmg": 4 }, { "id": "turret", "name": "Турель", "hp": 10, "dmg": 4 }] },
+    { "n": 25, "ch": 5, "title": "Финальный пульт", "kind": "final_puzzle", "credits": 200, "cores": 1, "cells": 4, "puzzleTurns": 5, "failEnemies": [{ "id": "turret", "name": "Турель", "hp": 10, "dmg": 4 }, { "id": "turret", "name": "Турель", "hp": 10, "dmg": 4 }, { "id": "turret", "name": "Турель", "hp": 10, "dmg": 4 }] },
+    { "n": 26, "ch": 5, "title": "Арена", "kind": "survive", "credits": 250, "cores": 1, "cells": 4, "surviveTurns": 6, "wave0": [{ "id": "drone", "name": "Дрон", "hp": 6, "dmg": 2 }, { "id": "drone", "name": "Дрон", "hp": 6, "dmg": 2 }, { "id": "drone", "name": "Дрон", "hp": 6, "dmg": 2 }], "wave1": [{ "id": "patrol", "name": "Патруль", "hp": 8, "dmg": 3 }, { "id": "patrol", "name": "Патруль", "hp": 8, "dmg": 3 }, { "id": "shield", "name": "Щитоносец", "hp": 14, "shield": 6, "dmg": 3 }], "wave2": [{ "id": "clone", "name": "Копия", "hp": 12 }, { "id": "clone", "name": "Копия", "hp": 12 }] },
+    { "n": 27, "ch": 5, "title": "Архитектор", "kind": "boss_arch", "credits": 500, "cores": 3, "cells": 4, "enemies": [{ "id": "boss", "name": "Архитектор", "hp": 60, "dmg": 6 }] },
+    { "n": 28, "ch": 5, "title": "Выбор", "kind": "epilogue", "credits": 0, "cores": 0, "cells": 1, "enemies": [] }
+  ]
+}

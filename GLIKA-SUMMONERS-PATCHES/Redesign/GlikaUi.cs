@@ -19,7 +19,7 @@ namespace Glika.Summoners
         public static readonly Color Dark = new Color32(12, 14, 16, 238);
         public static readonly Color Bright = new Color32(36, 40, 46, 248);
         public static readonly Color Glass = new Color32(8, 10, 12, 200);
-        public static readonly Color Line = new Color32(168, 174, 182, 255);
+        public static readonly Color Line = new Color32(0, 255, 102, 255);
 
         private static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
 

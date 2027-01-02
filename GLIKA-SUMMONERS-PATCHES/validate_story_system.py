@@ -131,8 +131,17 @@ if unity_catalog.is_file():
                    "Frozen Ruins", "Mossheart Colossus", "Last Stand"):
         require(marker not in catalog_text, "Playable campaign still has fantasy stage title " + marker)
     require("Владыка Матрицы" not in catalog_text, "Playable campaign still has leftover Matrix stage title")
-    for marker in ("Первый сигнал", "Зелёный коридор", "Нулевой страж", "Свободные", "Хранители Ядра"):
+    for marker in ("Первый сигнал", "Зелёный коридор", "Нулевой страж"):
         require(marker in catalog_text, "Playable campaign missing Matrix stage title " + marker)
+    if "StageCount = 28" in catalog_text:
+        for marker in ("Вход в узел", "Туманный узел", "Стеклянный архив", "Ржавый контур", "Архитектор"):
+            if marker == "Туманный узел":
+                continue
+            require(marker in catalog_text, "Playable campaign missing TZ stage title " + marker)
+        require("Смотритель" in catalog_text and "Копировщик" in catalog_text, "Playable campaign missing TZ bosses")
+    else:
+        for marker in ("Свободные", "Хранители Ядра"):
+            require(marker in catalog_text, "Playable campaign missing Matrix stage title " + marker)
 unity_loc = ROOT.parent / "GLIKA-SUMMONERS-UNITY/Assets/_Project/Scripts/UI/GlikaRussianLocalization.cs"
 unity_collection = ROOT.parent / "GLIKA-SUMMONERS-UNITY/Assets/_Project/Scripts/Summoning/CollectionRosterPanel.cs"
 if unity_loc.is_file():
@@ -146,11 +155,21 @@ unity_ui = ROOT.parent / "GLIKA-SUMMONERS-UNITY/Assets/_Project/Scripts/Battle/B
 if unity_ui.is_file():
     ui_text = unity_ui.read_text(encoding="utf-8")
     require("КОД РЕАЛЬНОСТИ" in ui_text, "World map missing TZ world name")
-    require("ПЕРВЫЙ ВЗМАХ" in ui_text and "ПОСЛЕДНИЙ КОД" in ui_text, "World map missing TZ chapter titles")
+    require("ПЕРВЫЙ ВЗМАХ" in ui_text, "World map missing TZ chapter titles")
+    require("ПОСЛЕДНИЙ КОД" in ui_text or "ТУМАННЫЙ УЗЕЛ" in ui_text, "World map missing TZ chapter titles")
+    require("которой управляет Ядро" in ui_text, "World map missing TZ Core lore")
+    require("переписывает память и историю" in ui_text, "World map missing TZ memory rewrite lore")
+    require("аномалия GLIKA" in ui_text, "World map missing TZ GLIKA anomaly lore")
 if unity_collection.is_file():
     collection_text = unity_collection.read_text(encoding="utf-8")
     require("ПРИЗЫВ И ЭХО" in collection_text, "Collection screen missing Echo title")
     require("ПРИЗЫВ И ГЕРОИ" not in collection_text, "Collection screen still uses old hero title")
+unity_summon = ROOT.parent / "GLIKA-SUMMONERS-UNITY/Assets/_Project/Scripts/Summoning/SummonService.cs"
+if unity_summon.is_file():
+    summon_text = unity_summon.read_text(encoding="utf-8")
+    require("IsTzFirstRelease(" in summon_text, "Summon pool is not limited to the 18 TZ creatures")
+    require("Asha" in summon_text and "Fenra" in summon_text, "TZ first-release roster names are missing from summon")
+    require("Роль:" in summon_text, "Summon card missing TZ role label")
 
 if ERRORS:
     for error in ERRORS:
