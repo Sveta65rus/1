@@ -96,8 +96,8 @@ jobs:
               raise SystemExit("Deterministic speed-based ATB readiness is missing")
           if "private void TickAutoBattle()" not in battle or "GLIKA_auto_battle" not in battle or "GLIKA_battle_speed_x2" not in battle or "TickAutoBattle();" not in battle:
               raise SystemExit("Persistent auto-battle and x2 speed controls are missing")
-          if 'Dress(pauseButton, "II", 1840, 160,' not in battle_ui:
-              raise SystemExit("Pause button is not positioned in the upper-right turn-caption area")
+          if 'Dress(pauseButton, "II", 1840, 58,' not in battle_ui:
+              raise SystemExit("Pause button is not positioned in the upper-right battle icon row")
           if "GrantSummonScroll(scroll, 1)" not in battle or "ПОЛУЧЕН СВИТОК ПРИЗЫВА" not in battle:
               raise SystemExit("First-clear summon-scroll reward is missing")
           if 'GrantSummonScroll("BASIC", 1)' in battle or 'GrantSummonScroll("RARE", 1)' in battle:
