@@ -24,11 +24,11 @@ COLOR = {
     "diamonds": (255, 210, 90, 255),
 }
 PIPS = {
-    6: [(0.38, 0.34), (0.62, 0.34), (0.38, 0.50), (0.62, 0.50), (0.38, 0.66), (0.62, 0.66)],
-    7: [(0.38, 0.34), (0.62, 0.34), (0.50, 0.43), (0.38, 0.52), (0.62, 0.52), (0.38, 0.66), (0.62, 0.66)],
-    8: [(0.38, 0.34), (0.62, 0.34), (0.50, 0.42), (0.38, 0.50), (0.62, 0.50), (0.50, 0.58), (0.38, 0.66), (0.62, 0.66)],
-    9: [(0.38, 0.34), (0.62, 0.34), (0.38, 0.45), (0.62, 0.45), (0.50, 0.50), (0.38, 0.55), (0.62, 0.55), (0.38, 0.66), (0.62, 0.66)],
-    10: [(0.38, 0.34), (0.62, 0.34), (0.50, 0.40), (0.38, 0.47), (0.62, 0.47), (0.38, 0.55), (0.62, 0.55), (0.50, 0.61), (0.38, 0.66), (0.62, 0.66)],
+    6: [(0.40, 0.36), (0.60, 0.36), (0.40, 0.50), (0.60, 0.50), (0.40, 0.64), (0.60, 0.64)],
+    7: [(0.40, 0.36), (0.60, 0.36), (0.50, 0.44), (0.40, 0.52), (0.60, 0.52), (0.40, 0.64), (0.60, 0.64)],
+    8: [(0.40, 0.36), (0.60, 0.36), (0.50, 0.43), (0.40, 0.50), (0.60, 0.50), (0.50, 0.57), (0.40, 0.64), (0.60, 0.64)],
+    9: [(0.40, 0.35), (0.60, 0.35), (0.40, 0.45), (0.60, 0.45), (0.50, 0.50), (0.40, 0.55), (0.60, 0.55), (0.40, 0.65), (0.60, 0.65)],
+    10: [(0.40, 0.35), (0.60, 0.35), (0.50, 0.41), (0.40, 0.47), (0.60, 0.47), (0.40, 0.55), (0.60, 0.55), (0.50, 0.61), (0.40, 0.66), (0.60, 0.66)],
 }
 _FONTS: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
 
@@ -68,8 +68,14 @@ def frame_mask() -> Image.Image:
     return mask
 
 
-def draw_suit(draw: ImageDraw.ImageDraw, suit: str, cx: float, cy: float, size: float, fill: tuple[int, int, int, int], stroke: int = 0) -> None:
-    draw.text(
+def draw_suit(image: Image.Image, suit: str, cx: float, cy: float, size: float, fill: tuple[int, int, int, int], stroke: int = 0) -> None:
+    if suit == "diamonds":
+        paste_diamond(image, cx, cy, size, fill, stroke)
+        return
+    if suit == "clubs":
+        paste_club(image, cx, cy, size, fill, stroke)
+        return
+    ImageDraw.Draw(image).text(
         (cx, cy),
         SUIT_GLYPH[suit],
         font=font(SUIT_FONT, max(12, int(round(size * 1.12)))),
@@ -80,24 +86,86 @@ def draw_suit(draw: ImageDraw.ImageDraw, suit: str, cx: float, cy: float, size: 
     )
 
 
+def paste_diamond(image: Image.Image, cx: float, cy: float, size: float, fill: tuple[int, int, int, int], stroke: int = 0) -> None:
+    """Высокий гранёный ромб, как на классической карте: шрифтовой ♦ слишком плоский."""
+    scale = 6
+    height, width = size * 1.12, size * 0.74
+    pad = (stroke + 4) * scale
+    tile_w = int(width * scale + pad * 2)
+    tile_h = int(height * scale + pad * 2)
+    tile = Image.new("RGBA", (tile_w, tile_h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(tile)
+    ox, oy = tile_w / 2, tile_h / 2
+
+    def points(w: float, h: float) -> list[tuple[float, float]]:
+        return [(ox, oy - h / 2), (ox + w / 2, oy), (ox, oy + h / 2), (ox - w / 2, oy)]
+
+    if stroke:
+        grow = stroke * scale * 1.15
+        draw.polygon(points(width * scale + grow * 2, height * scale + grow * 2), fill=(0, 0, 0, 230))
+    top, right, bottom, left = points(width * scale, height * scale)
+    highlight = (255, 236, 160, fill[3])
+    shade = (214, 158, 42, fill[3])
+    deep = (176, 122, 28, fill[3])
+    draw.polygon([top, left, (ox, oy)], fill=highlight)
+    draw.polygon([top, right, (ox, oy)], fill=fill)
+    draw.polygon([bottom, left, (ox, oy)], fill=deep)
+    draw.polygon([bottom, right, (ox, oy)], fill=shade)
+    ridge = max(1, scale // 2)
+    draw.line([top, (ox, oy), bottom], fill=(255, 244, 190, 180), width=ridge)
+    draw.line([left, (ox, oy), right], fill=(120, 80, 16, 140), width=ridge)
+    tile = tile.resize((max(1, tile_w // scale), max(1, tile_h // scale)), Image.Resampling.LANCZOS)
+    image.alpha_composite(tile, (int(round(cx - tile.width / 2)), int(round(cy - tile.height / 2))))
+
+
+def paste_club(image: Image.Image, cx: float, cy: float, size: float, fill: tuple[int, int, int, int], stroke: int = 0) -> None:
+    """Классическая трефа: три круглые доли и ножка с талией, как у карточного ♣."""
+    scale = 6
+    glyph = max(12, int(round(size * 1.28)))
+    face = font(SUIT_FONT, glyph * scale)
+    stroke_hi = stroke * scale
+    probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    box = probe.textbbox((0, 0), "♣", font=face, stroke_width=stroke_hi)
+    pad = 4 * scale
+    tile_w = box[2] - box[0] + pad * 2
+    tile_h = box[3] - box[1] + pad * 2
+    tile = Image.new("RGBA", (tile_w, tile_h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(tile)
+    origin = (pad - box[0], pad - box[1])
+    draw.text(
+        origin,
+        "♣",
+        font=face,
+        fill=fill,
+        stroke_width=stroke_hi,
+        stroke_fill=(0, 0, 0, 230) if stroke else None,
+    )
+    tile = tile.resize((max(1, tile_w // scale), max(1, tile_h // scale)), Image.Resampling.LANCZOS)
+    image.alpha_composite(tile, (int(round(cx - tile.width / 2)), int(round(cy - tile.height / 2))))
+
+
 def draw_index(base: Image.Image, suit: str, rank: int, corner: str) -> None:
     overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
     mark = RANK_MARK.get(rank, str(rank))
     color = COLOR[suit]
-    face = font(FONT, 72 if mark != "10" else 56)
+    face = font(FONT, 78 if mark != "10" else 60)
     box = draw.textbbox((0, 0), mark, font=face)
     tw, th = box[2] - box[0], box[3] - box[1]
+    box_w = 148 if mark != "10" else 168
+    box_h = 220 if suit == "diamonds" else 196
+    suit_size = 92
+    suit_gap = 84 if suit == "diamonds" else 54
     if corner == "tl":
-        x, y = 34, 28
-        draw.rounded_rectangle((18, 18, 128 if mark != "10" else 142, 168), radius=16, fill=(0, 0, 0, 188))
-        draw.text((x, y), mark, font=face, fill=color, stroke_width=2, stroke_fill=(0, 0, 0, 220))
-        draw_suit(draw, suit, x + tw / 2, y + th + 40, 46, color, stroke=2)
+        x, y = 32, 24
+        draw.rounded_rectangle((14, 14, 14 + box_w, 14 + box_h), radius=18, fill=(0, 0, 0, 200))
+        draw.text((x, y), mark, font=face, fill=color, stroke_width=3, stroke_fill=(0, 0, 0, 230))
+        draw_suit(overlay, suit, x + max(tw, 50) / 2, y + th + suit_gap, suit_size, color, stroke=3)
     else:
-        x, y = W - 34, H - 28
-        draw.rounded_rectangle((W - (128 if mark != "10" else 142), H - 168, W - 18, H - 18), radius=16, fill=(0, 0, 0, 188))
-        draw.text((x, y), mark, font=face, fill=color, anchor="rd", stroke_width=2, stroke_fill=(0, 0, 0, 220))
-        draw_suit(draw, suit, x - tw / 2, y - th - 40, 46, color, stroke=2)
+        x, y = W - 32, H - 24
+        draw.rounded_rectangle((W - 14 - box_w, H - 14 - box_h, W - 14, H - 14), radius=18, fill=(0, 0, 0, 200))
+        draw.text((x, y), mark, font=face, fill=color, anchor="rd", stroke_width=3, stroke_fill=(0, 0, 0, 230))
+        draw_suit(overlay, suit, x - max(tw, 50) / 2, y - th - suit_gap, suit_size, color, stroke=3)
     base.alpha_composite(overlay)
 
 
@@ -121,9 +189,9 @@ def make_face(suit: str, rank: int) -> Image.Image:
 def make_ace(suit: str) -> Image.Image:
     art = cover(ASSETS / f"robot-bg-{suit}.jpg", INNER[2] - INNER[0], INNER[3] - INNER[1]).convert("RGBA")
     glow = Image.new("RGBA", art.size, (0, 0, 0, 0))
-    draw_suit(ImageDraw.Draw(glow), suit, art.width / 2, art.height / 2, 168, COLOR[suit])
+    draw_suit(glow, suit, art.width / 2, art.height / 2, 210, COLOR[suit])
     art.alpha_composite(glow.filter(ImageFilter.GaussianBlur(8)))
-    draw_suit(ImageDraw.Draw(art), suit, art.width / 2, art.height / 2, 150, COLOR[suit], stroke=4)
+    draw_suit(art, suit, art.width / 2, art.height / 2, 196, COLOR[suit], stroke=5)
     canvas = Image.new("RGB", (W, H), (0, 0, 0))
     canvas.paste(art.convert("RGB"), (INNER[0], INNER[1]))
     return assemble(canvas, suit, 14)
@@ -132,9 +200,8 @@ def make_ace(suit: str) -> Image.Image:
 def make_pips(suit: str, rank: int) -> Image.Image:
     art = cover(ASSETS / f"robot-bg-{suit}.jpg", INNER[2] - INNER[0], INNER[3] - INNER[1]).convert("RGBA")
     art.alpha_composite(Image.new("RGBA", art.size, (0, 0, 0, 70)))
-    draw = ImageDraw.Draw(art)
     for x, y in PIPS[rank]:
-        draw_suit(draw, suit, x * W - INNER[0], y * H - INNER[1], 50, COLOR[suit], stroke=3)
+        draw_suit(art, suit, x * W - INNER[0], y * H - INNER[1], 64, COLOR[suit], stroke=3)
     canvas = Image.new("RGB", (W, H), (0, 0, 0))
     canvas.paste(art.convert("RGB"), (INNER[0], INNER[1]))
     return assemble(canvas, suit, rank)

@@ -7,7 +7,7 @@ export const SUIT_SIGN: Record<DurakSuit, string> = { spades: "♠", clubs: "♣
 export const SUIT_NAME: Record<DurakSuit, string> = { spades: "пики", clubs: "трефы", hearts: "червы", diamonds: "бубны" };
 const RANK: Record<number, string> = { 11: "валет", 12: "дама", 13: "король", 14: "туз" };
 
-export const cardImage = (card: DurakCard) => `/cards/revolutions/${DECK_ROW[card.suit] * 9 + card.rank - 6}.webp?v=5`;
+export const cardImage = (card: DurakCard) => `/cards/revolutions/${DECK_ROW[card.suit] * 9 + card.rank - 6}.webp?v=9`;
 export const cardName = (card: DurakCard) => `${RANK[card.rank] ?? card.rank}, ${SUIT_NAME[card.suit]}`;
 
 export function Card({ card, className = "" }: { card: DurakCard; className?: string }) {
@@ -17,7 +17,7 @@ export function Card({ card, className = "" }: { card: DurakCard; className?: st
 }
 
 export function CardBack({ className = "" }: { className?: string }) {
-  return <img className={`card ${className}`} src="/cards/revolutions/back.webp?v=5" alt="" draggable={false} />;
+  return <img className={`card ${className}`} src="/cards/revolutions/back.webp?v=9" alt="" draggable={false} />;
 }
 
 export function Lock() {
