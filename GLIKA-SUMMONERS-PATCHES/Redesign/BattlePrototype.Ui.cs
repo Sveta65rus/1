@@ -19,13 +19,14 @@ namespace Glika.Summoners
         private readonly Image[] itemPricePills = new Image[5];
         private Text stageChapterText, stageNameText, stageRewardText, progressText, shopGoldText;
         private RawImage stageArt;
-        private int shownStage = -1, shownGold = -1, shownDone = -1;
+        private int shownStage = -1, shownGold = -1, shownDone = -1, shownCores = -1;
         private readonly List<GameObject> turnOrderParts = new List<GameObject>();
         private readonly Image[] turnOrderFrames = new Image[7];
         private readonly RawImage[] turnOrderPictures = new RawImage[7];
         private readonly Text[] turnOrderCaptions = new Text[7];
         private Text turnOrderTitle, mapHintText, effectHintText;
         private readonly Button[] chapterButtons = new Button[5];
+        private readonly RawImage[] chapterArts = new RawImage[5];
         private readonly Image[] allyFrames = new Image[5];
         private readonly RawImage[] allyPictures = new RawImage[5];
         private readonly Image[] allyHpFills = new Image[5];
@@ -40,14 +41,23 @@ namespace Glika.Summoners
             progressText = Add(menuParts, GlikaUi.Label(root, "", 1610, 42, 540, 48, 24, Color.white));
 
             Add(menuParts, GlikaUi.Label(root, "КОД РЕАЛЬНОСТИ", 960, 78, 400, 28, 18, GlikaUi.Green));
-            string[] chapterNames = { "I  ПЕРВЫЙ ВЗМАХ", "II  СВОБОДНЫЕ", "III  ХРАНИТЕЛИ ЯДРА", "IV  РАЗЛОМ", "V  ПОСЛЕДНИЙ КОД" };
+            string[] chapterNames = { "I  ПЕРВЫЙ ВЗМАХ", "II  ТУМАННЫЙ УЗЕЛ", "III  СТЕКЛЯННЫЙ АРХИВ", "IV  РЖАВЫЙ КОНТУР", "V  ЯДРО" };
             for (int i = 0; i < 5; i++)
             {
                 int chapter = i + 1;
-                chapterButtons[i] = Add(menuParts, GlikaUi.Button(root, chapterNames[i], 220 + i * 370, 108, 350, 52, 20,
+                chapterButtons[i] = Add(menuParts, GlikaUi.Button(root, chapterNames[i], 220 + i * 370, 132, 350, 96, 18,
                     GlikaUi.Line, GlikaUi.Dark, () => SelectChapter(chapter)));
+                chapterArts[i] = Add(menuParts, GlikaUi.Picture(root, ChapterArt(chapter), 220 + i * 370, 118, 330, 52));
+                var caption = chapterButtons[i].GetComponentInChildren<Text>(true);
+                if (caption != null)
+                {
+                    caption.rectTransform.anchorMin = new Vector2(.04f, .02f);
+                    caption.rectTransform.anchorMax = new Vector2(.96f, .38f);
+                    caption.rectTransform.offsetMin = Vector2.zero;
+                    caption.rectTransform.offsetMax = Vector2.zero;
+                }
             }
-            mapHintText = Add(menuParts, GlikaUi.Label(root, "", 960, 158, 1760, 48, 16, GlikaUi.GoldText));
+            mapHintText = Add(menuParts, GlikaUi.Label(root, "", 960, 196, 1760, 40, 16, GlikaUi.GoldText));
             effectHintText = Add(menuParts, GlikaUi.Label(root,
                 "Взлом закрывает умение на 1 ход. Перезапись снижает защиту или усиливает союзника. Глитч даёт заранее описанный эффект. Сеть усиливает отряд. Стирание — сильный завершающий удар.",
                 960, 848, 1800, 40, 16, GlikaUi.Grey));
@@ -94,9 +104,15 @@ namespace Glika.Summoners
             Dress(ultimateButton, null, 1300, 748, 148, 148, 18, GlikaUi.Violet, GlikaUi.Dark);
             Dress(defendButton, "ЗАЩИТА", 1460, 748, 148, 148, 26, GlikaUi.Blue, GlikaUi.Dark);
             Dress(targetButton, null, 1680, 748, 148, 148, 20, GlikaUi.Line, GlikaUi.Dark);
+            GlikaUi.Icon(attackButton, "Ui/skill_attack");
+            GlikaUi.Icon(skillButton, "Ui/skill_cast");
+            GlikaUi.Icon(ultimateButton, "Ui/skill_ultimate");
+            GlikaUi.Icon(defendButton, "Ui/skill_defend");
+            GlikaUi.Icon(targetButton, "Ui/skill_target");
             Dress(returnAfterBattleButton, null, 760, 822, 440, 84, 32, GlikaUi.Line, GlikaUi.Dark);
             Dress(continueButton, null, 1220, 822, 440, 84, 32, GlikaUi.Gold, GlikaUi.Bright);
             Dress(pauseButton, "II", 960, 58, 96, 76, 34, GlikaUi.Line, GlikaUi.Dark);
+            GlikaUi.Icon(pauseButton, "Ui/skill_pause");
             GlikaUi.Style(resumeButton, GlikaUi.Gold, GlikaUi.Bright, 30);
             GlikaUi.Style(returnToCampaignButton, GlikaUi.Line, GlikaUi.Dark, 30);
             GlikaUi.Write(logText, 20, Color.white, TextAnchor.UpperLeft);
@@ -181,6 +197,18 @@ namespace Glika.Summoners
             if (part != null && part.gameObject.activeSelf != visible) part.gameObject.SetActive(visible);
         }
 
+        private static string ChapterArt(int chapter)
+        {
+            switch (chapter)
+            {
+                case 1: return "Menu/backdrop";
+                case 2: return "Menu/arena_emerald";
+                case 3: return "Menu/arena_void";
+                case 4: return "Menu/arena_fire";
+                default: return "Menu/arena_frozen";
+            }
+        }
+
         private static string MissionArt(CampaignStageDefinition stage)
         {
             if (stage == null) return "Menu/backdrop";
@@ -211,19 +239,30 @@ namespace Glika.Summoners
             Show(logText, battleStarted || menu);
 
             int gold = CampaignProgress.Current.GoldBalance;
+            int credits = CampaignProgress.CreditBalance;
+            int purse = currentStage != null && currentStage.Chapter >= 2 ? credits : gold;
+            int cores = CampaignProgress.CoreBalance;
             int done = CampaignProgress.HighestCompletedStage;
-            if (menu && currentStage != null && (shownStage != currentStage.StageNumber || shownGold != gold || shownDone != done))
+            if (menu && currentStage != null && (shownStage != currentStage.StageNumber || shownGold != purse || shownDone != done || shownCores != cores))
             {
-                shownStage = currentStage.StageNumber; shownGold = gold; shownDone = done;
+                shownStage = currentStage.StageNumber; shownGold = purse; shownDone = done; shownCores = cores;
                 stageChapterText.text = "ГЛАВА " + currentStage.Chapter + "  •  " + ChapterTitle(currentStage.Chapter) +
                     "  •  ЭТАП " + currentStage.StageNumber;
                 if (mapHintText != null) mapHintText.text = "Люди живут внутри цифровой реальности, которой управляет Ядро. Оно переписывает память и историю. В мире появляется аномалия GLIKA, чей знак — бабочка. " + ChapterHint(currentStage.Chapter);
                 RefreshChapterButtons();
                 stageNameText.text = GlikaRussianLocalization.Translate(currentStage.Title);
-                stageRewardText.text = currentStage.StageNumber <= done ? "Пройдено" :
-                    "Награда: " + currentStage.GoldReward + " золота, " + currentStage.ExperienceReward + " опыта";
-                progressText.text = "Уровень " + CampaignProgress.PlayerLevel + "   •   Золото " + gold + "   •   " +
-                    done + " / " + CampaignCatalog.StageCount;
+                if (currentStage.StageNumber <= done) stageRewardText.text = "Пройдено";
+                else if (currentStage.Chapter >= 2)
+                    stageRewardText.text = "Награда: " + currentStage.CreditReward + " кредитов" +
+                        (currentStage.CoreReward > 0 ? ", " + currentStage.CoreReward + " ядер" : "");
+                else
+                    stageRewardText.text = "Награда: " + currentStage.GoldReward + " золота, " + currentStage.ExperienceReward + " опыта";
+                progressText.text = currentStage.Chapter >= 2
+                    ? "Уровень " + CampaignProgress.PlayerLevel + "   •   Кредиты " + credits +
+                        "   •   Ядра " + cores + "   •   " +
+                        done + " / " + CampaignCatalog.StageCount
+                    : "Уровень " + CampaignProgress.PlayerLevel + "   •   Золото " + gold + "   •   " +
+                        done + " / " + CampaignCatalog.StageCount;
                 if (stageArt != null)
                 {
                     stageArt.texture = Resources.Load<Texture2D>(MissionArt(currentStage));
@@ -398,10 +437,10 @@ namespace Glika.Summoners
             switch (chapter)
             {
                 case 1: return "ПЕРВЫЙ ВЗМАХ";
-                case 2: return "СВОБОДНЫЕ";
-                case 3: return "ХРАНИТЕЛИ ЯДРА";
-                case 4: return "РАЗЛОМ";
-                default: return "ПОСЛЕДНИЙ КОД";
+                case 2: return "ТУМАННЫЙ УЗЕЛ";
+                case 3: return "СТЕКЛЯННЫЙ АРХИВ";
+                case 4: return "РЖАВЫЙ КОНТУР";
+                default: return "ЯДРО";
             }
         }
 
@@ -424,23 +463,19 @@ namespace Glika.Summoners
             {
                 if (chapterButtons[i] == null) continue;
                 int chapter = i + 1;
-                bool open = chapter == 1 || (chapter == 2 && unlocked >= 6) || (chapter == 3 && unlocked >= 11);
+                bool open = chapter == 1 || (chapter == 2 && unlocked >= 6) || (chapter == 3 && unlocked >= 12) || (chapter == 4 && unlocked >= 18) || (chapter == 5 && unlocked >= 23);
                 bool current = currentStage != null && currentStage.Chapter == chapter;
                 GlikaUi.Style(chapterButtons[i], current ? GlikaUi.Gold : GlikaUi.Line, current ? GlikaUi.Bright : GlikaUi.Dark, 20);
-                chapterButtons[i].interactable = open || chapter >= 4;
+                chapterButtons[i].interactable = open;
+                if (chapterArts[i] != null)
+                    chapterArts[i].color = open ? Color.white : new Color(.35f, .35f, .35f, .7f);
             }
         }
 
         private void SelectChapter(int chapter)
         {
             if (battleStarted) return;
-            if (chapter >= 4)
-            {
-                WriteLog(ChapterTitle(chapter) + ". " + ChapterHint(chapter) + ". Этапы этой главы ещё не открыты.");
-                if (mapHintText != null) mapHintText.text = "Люди живут внутри цифровой реальности, которой управляет Ядро. Оно переписывает память и историю. В мире появляется аномалия GLIKA, чей знак — бабочка. " + ChapterHint(chapter);
-                return;
-            }
-            int start = chapter == 1 ? 1 : chapter == 2 ? 6 : 11;
+            int start = chapter == 1 ? 1 : chapter == 2 ? 6 : chapter == 3 ? 12 : chapter == 4 ? 18 : 23;
             int unlocked = CampaignProgress.HighestUnlockedStage;
             if (start > unlocked)
             {

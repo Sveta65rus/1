@@ -36,7 +36,7 @@ jobs:
           python-version: '3.12'
 
       - name: Validate runtime patch script syntax
-        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py GLIKA-SUMMONERS-PATCHES/ApplyAtbCombatSystem.py GLIKA-SUMMONERS-PATCHES/ApplyRuneSystem.py GLIKA-SUMMONERS-PATCHES/FixRuneEquipNoOp.py GLIKA-SUMMONERS-PATCHES/ApplyThreeSkills.py GLIKA-SUMMONERS-PATCHES/ApplyRuneUpgrades.py GLIKA-SUMMONERS-PATCHES/ApplyAutoBattle.py GLIKA-SUMMONERS-PATCHES/ApplyUiRedesign.py GLIKA-SUMMONERS-PATCHES/ApplyAbilitySystem.py GLIKA-SUMMONERS-PATCHES/ApplyStorySystem.py GLIKA-SUMMONERS-PATCHES/ApplyMatrixPresentation.py GLIKA-SUMMONERS-PATCHES/ApplyTzFirstRelease.py GLIKA-SUMMONERS-PATCHES/ApplyPassiveBattleIntegration.py GLIKA-SUMMONERS-PATCHES/validate_story_system.py GLIKA-SUMMONERS-PATCHES/migrate_ability_catalog.py GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py GLIKA-SUMMONERS-PATCHES/validate_ability_system.py "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
+        run: python -m py_compile GLIKA-SUMMONERS-PATCHES/ApplyRuntimeFixes.py GLIKA-SUMMONERS-PATCHES/ApplyAndroidGraphicsFix.py GLIKA-SUMMONERS-PATCHES/ApplyReviewFixes.py GLIKA-SUMMONERS-PATCHES/ApplyCombatControls.py GLIKA-SUMMONERS-PATCHES/ApplySummoningSystem.py GLIKA-SUMMONERS-PATCHES/ApplySummonCinematics.py GLIKA-SUMMONERS-PATCHES/ApplyProceduralCreatureModels.py GLIKA-SUMMONERS-PATCHES/ApplyCreatureArt.py GLIKA-SUMMONERS-PATCHES/ApplyAtbCombatSystem.py GLIKA-SUMMONERS-PATCHES/ApplyRuneSystem.py GLIKA-SUMMONERS-PATCHES/FixRuneEquipNoOp.py GLIKA-SUMMONERS-PATCHES/ApplyThreeSkills.py GLIKA-SUMMONERS-PATCHES/ApplyRuneUpgrades.py GLIKA-SUMMONERS-PATCHES/ApplyAutoBattle.py GLIKA-SUMMONERS-PATCHES/ApplyUiRedesign.py GLIKA-SUMMONERS-PATCHES/ApplyAbilitySystem.py GLIKA-SUMMONERS-PATCHES/ApplyStorySystem.py GLIKA-SUMMONERS-PATCHES/ApplyMatrixPresentation.py GLIKA-SUMMONERS-PATCHES/ApplyTzFirstRelease.py GLIKA-SUMMONERS-PATCHES/ApplyPassiveBattleIntegration.py GLIKA-SUMMONERS-PATCHES/validate_story_system.py GLIKA-SUMMONERS-PATCHES/ApplyTzGridCampaign.py GLIKA-SUMMONERS-PATCHES/validate_tz_grid_campaign.py GLIKA-SUMMONERS-PATCHES/migrate_ability_catalog.py GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py GLIKA-SUMMONERS-PATCHES/validate_ability_system.py "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"
 
       - name: Install C# syntax parser
         run: python -m pip install tree-sitter tree-sitter-c-sharp
@@ -104,8 +104,8 @@ jobs:
               raise SystemExit("Duplicate first-clear summon-scroll grants are still present")
           rune_catalog = root / "Assets/_Project/Scripts/Campaign/RuneCatalog.cs"
           campaign = (root / "Assets/_Project/Scripts/Campaign/CampaignProgress.cs").read_text(encoding="utf-8")
-          if not rune_catalog.is_file() or "public int SaveVersion = 6;" not in campaign:
-              raise SystemExit("Six-slot rune catalog or v5 save migration is missing")
+          if not rune_catalog.is_file() or "public int SaveVersion = 7;" not in campaign:
+              raise SystemExit("Six-slot rune catalog or v7 save migration is missing")
           if "GetRuneBonuses(spec.InstanceId)" not in battle or "runes.AttackPercent" not in battle:
               raise SystemExit("Rune stats and set bonuses are not integrated into combat")
           if "TryGrantRuneFirstClearDrops(currentStage.StageNumber, currentStage.IsBossStage" not in battle or "RuneDropClaimedStages" not in campaign:
@@ -168,6 +168,7 @@ jobs:
           python GLIKA-SUMMONERS-PATCHES/validate_creature_catalog.py
           python GLIKA-SUMMONERS-PATCHES/validate_ability_system.py
           python GLIKA-SUMMONERS-PATCHES/validate_story_system.py
+          python GLIKA-SUMMONERS-PATCHES/validate_tz_grid_campaign.py
 
       - name: Validate fighter-to-battle handoff
         run: python "$(find GLIKA-SUMMONERS-PATCHES -name validate_fighter_skill_handoff.py -print -quit)"

@@ -134,11 +134,8 @@ if unity_catalog.is_file():
     for marker in ("Первый сигнал", "Зелёный коридор", "Нулевой страж"):
         require(marker in catalog_text, "Playable campaign missing Matrix stage title " + marker)
     if "StageCount = 28" in catalog_text:
-        for marker in ("Вход в узел", "Туманный узел", "Стеклянный архив", "Ржавый контур", "Архитектор"):
-            if marker == "Туманный узел":
-                continue
+        for marker in ("Вход в узел", "Архив", "Спуск", "Внешний контур", "Смотритель", "Копировщик", "Архитектор"):
             require(marker in catalog_text, "Playable campaign missing TZ stage title " + marker)
-        require("Смотритель" in catalog_text and "Копировщик" in catalog_text, "Playable campaign missing TZ bosses")
     else:
         for marker in ("Свободные", "Хранители Ядра"):
             require(marker in catalog_text, "Playable campaign missing Matrix stage title " + marker)

@@ -78,7 +78,7 @@ namespace Glika.Summoners
             scroll.content = grid; scroll.viewport = view; scroll.horizontal = false;
 
             // the chosen hero
-            heroPicture = GlikaUi.Picture(root, null, 1288, 470, 300, 300);
+            heroPicture = GlikaUi.Picture(root, null, 1288, 455, 380, 380);
             heroName = GlikaUi.Label(root, "", 1688, 330, 390, 52, 40, Color.white, TextAnchor.MiddleLeft);
             heroKind = GlikaUi.Label(root, "", 1688, 388, 390, 48, 24, Color.white, TextAnchor.MiddleLeft);
             heroStats = GlikaUi.Label(root, "", 1688, 530, 390, 210, 24, Color.white, TextAnchor.UpperLeft);

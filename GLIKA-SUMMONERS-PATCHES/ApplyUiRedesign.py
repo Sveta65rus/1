@@ -38,8 +38,14 @@ replace("string guardianId = PlayerRoster[selectedGuardianIndex].Name;\n        
         "string guardianId = ShopGuardian();\n            if (CampaignProgress.GetInventoryQuantity(item.Id) <= 0)", "shop hero")
 # names, health bars and short battle messages
 replace("label.transform.localPosition=new Vector3(0,2.7f,0);", "label.transform.localPosition=new Vector3(0,3.0f,0);", "name height")
-replace("bar.transform.localPosition=new Vector3(0,-.05f,-.2f);", "bar.transform.localPosition=new Vector3(0,-.22f,-.9f);", "health bar")
-replace("bar.localPosition=new Vector3(-.525f*(1-ratio),-.05f,-.2f);", "bar.localPosition=new Vector3(-.525f*(1-ratio),-.22f,-.9f);", "health bar update")
+if "bar.transform.localPosition=new Vector3(0,-.05f,-.2f);" in text:
+    replace("bar.transform.localPosition=new Vector3(0,-.05f,-.2f);", "bar.transform.localPosition=new Vector3(0,2.55f,-.15f);", "health bar")
+elif "bar.transform.localPosition=new Vector3(0,-.22f,-.9f);" in text:
+    replace("bar.transform.localPosition=new Vector3(0,-.22f,-.9f);", "bar.transform.localPosition=new Vector3(0,2.55f,-.15f);", "health bar")
+if "bar.localPosition=new Vector3(-.525f*(1-ratio),-.05f,-.2f);" in text:
+    replace("bar.localPosition=new Vector3(-.525f*(1-ratio),-.05f,-.2f);", "bar.localPosition=new Vector3(-.525f*(1-ratio),2.55f,-.15f);", "health bar update")
+elif "bar.localPosition=new Vector3(-.525f*(1-ratio),-.22f,-.9f);" in text:
+    replace("bar.localPosition=new Vector3(-.525f*(1-ratio),-.22f,-.9f);", "bar.localPosition=new Vector3(-.525f*(1-ratio),2.55f,-.15f);", "health bar update")
 replace("return lane % 2 == 0 ? 2.5f : 5.4f;", "return lane % 2 == 0 ? 2.3f : 5.7f;", "lanes")
 replace('"  //  ELEMENTAL ADVANTAGE!" : multiplier < 1f ? "  //  RESISTED" : ""', '" (сильный удар)" : multiplier < 1f ? " (слабый удар)" : ""', "affinity")
 # effects: the old ones were built from flattened spheres and cubes
@@ -192,6 +198,12 @@ for picture in sorted((SOURCE.parent / "FxArt").glob("*.png")):
     shutil.copyfile(picture, art / picture.name)
     guid = picture.stem.encode("utf-8").hex().ljust(32, "0")[:32]
     (art / (picture.name + ".meta")).write_text(FX_META.format(guid=guid), encoding="utf-8")
+ui_art = ROOT.parent / "Resources/Ui"
+ui_art.mkdir(parents=True, exist_ok=True)
+for picture in sorted((SOURCE.parent / "UiArt").glob("*.png")):
+    shutil.copyfile(picture, ui_art / picture.name)
+    guid = ("ui" + picture.stem).encode("utf-8").hex().ljust(32, "0")[:32]
+    (ui_art / (picture.name + ".meta")).write_text(FX_META.format(guid=guid), encoding="utf-8")
 # hero and enemy names on screen are Russian; the code and picture files keep the original ids
 NAMES = """            ["IGNIS"]="Игнис",
             ["SHIP"]="Шип",

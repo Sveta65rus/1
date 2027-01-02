@@ -142,6 +142,38 @@ namespace Glika.Summoners
             return image;
         }
 
+        public static void Icon(Button button, string resource)
+        {
+            if (button == null) return;
+            var texture = Resources.Load<Texture2D>(resource);
+            if (texture == null) return;
+            var existing = button.transform.Find("Icon");
+            RawImage image;
+            if (existing == null)
+            {
+                var rect = New(button.transform, "Icon");
+                image = rect.gameObject.AddComponent<RawImage>();
+                image.raycastTarget = false;
+            }
+            else image = existing.GetComponent<RawImage>();
+            image.texture = texture;
+            image.enabled = true;
+            var spot = image.rectTransform;
+            spot.anchorMin = new Vector2(.16f, .30f);
+            spot.anchorMax = new Vector2(.84f, .92f);
+            spot.offsetMin = Vector2.zero;
+            spot.offsetMax = Vector2.zero;
+            var label = button.GetComponentInChildren<Text>(true);
+            if (label != null)
+            {
+                label.rectTransform.anchorMin = new Vector2(.04f, .02f);
+                label.rectTransform.anchorMax = new Vector2(.96f, .32f);
+                label.rectTransform.offsetMin = Vector2.zero;
+                label.rectTransform.offsetMax = Vector2.zero;
+                label.fontSize = Mathf.Min(label.fontSize, 16);
+            }
+        }
+
         public static RawImage Picture(Transform parent, string resource, float x, float y, float width, float height)
         {
             var rect = New(parent, "Picture");

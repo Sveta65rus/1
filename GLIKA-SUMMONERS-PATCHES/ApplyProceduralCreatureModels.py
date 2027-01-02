@@ -228,7 +228,8 @@ namespace Glika.Summoners
     /// <summary>Lightweight procedural creature rig for idle, locomotion, attack, hit, cast and summon.</summary>
     public sealed class GuardianProceduralAnimator : MonoBehaviour
     {
-        private Transform head, armL, armR, leg0, leg1, leg2, leg3, tail;
+        private Transform head, armL, armR, leg0, leg1, leg2, leg3, tail, art;
+        private SpriteRenderer artView;
         private string creatureId;
         private float phase, attack, hit, cast, summon;
         private Vector3 summonStartScale;
@@ -243,6 +244,8 @@ namespace Glika.Summoners
             leg0=transform.Find("Leg_0"); leg1=transform.Find("Leg_1");
             leg2=transform.Find("Leg_2"); leg3=transform.Find("Leg_3");
             tail=transform.Find("Tail_Rig");
+            art=transform.Find("Art");
+            artView=art!=null?art.GetComponent<SpriteRenderer>():null;
             phase=Random.Range(0f,Mathf.PI*2f);
             summonStartScale=transform.localScale;
             transform.localScale=summonStartScale*.02f;
@@ -265,6 +268,16 @@ namespace Glika.Summoners
             Rotate(leg0,new Vector3(gait*32f,0,0)); Rotate(leg3,new Vector3(gait*32f,0,0));
             Rotate(leg1,new Vector3(-gait*32f,0,0)); Rotate(leg2,new Vector3(-gait*32f,0,0));
             if(tail!=null) tail.localRotation=Quaternion.Euler(Mathf.Sin(t*.7f)*8f,Mathf.Sin(t*.5f)*9f,Mathf.Sin(t)*5f);
+            if(art!=null)
+            {
+                float bob=Mathf.Sin(t)*(.028f+walk*.02f);
+                float lean=attack*.11f+cast*.04f;
+                art.localPosition=new Vector3(lean,.62f+bob+cast*.05f,0f);
+                float squash=1f+Mathf.Sin(t)*.018f-hit*.10f+attack*.05f;
+                art.localScale=new Vector3(1f/Mathf.Max(.82f,squash),squash,1f);
+                if(artView!=null)
+                    artView.color=hit>0f?Color.Lerp(Color.white,new Color(1f,.55f,.42f),hit):Color.white;
+            }
             if(attack>0f) attack=Mathf.MoveTowards(attack,0f,Time.deltaTime*2.8f);
             if(hit>0f)
             {

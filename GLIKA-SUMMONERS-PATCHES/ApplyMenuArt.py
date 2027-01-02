@@ -115,7 +115,12 @@ replace("""            var root = new GameObject("Campaign Arena");
             arenaRoot = root.transform;
 """, """            foreach (var piece in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
                 if (!existingObjects.Contains(piece.gameObject.GetInstanceID()))
+                {
                     piece.enabled = false;
+                    string n = piece.gameObject.name;
+                    if (n.Contains("Battlefield") || n.Contains("Rune") && !n.Contains("Summoner") && !n.Contains("Corruption") && !n.Contains("Target"))
+                        piece.gameObject.SetActive(false);
+                }
 
             var root = new GameObject("Campaign Arena");
             arenaRoot = root.transform;
@@ -341,7 +346,7 @@ patch("Summoning/GlikaSummonCinematicOverlay.cs", [
             var art = Resources.Load<Texture2D>("Creatures/" + result.DisplayName);
             if (art != null)
             {
-                core.sizeDelta = new Vector2(440f, 440f);
+                core.sizeDelta = new Vector2(560f, 560f);
                 coreImage.enabled = false;
                 var hero = new GameObject("Hero", typeof(RectTransform));
                 hero.transform.SetParent(core, false);
@@ -355,6 +360,20 @@ patch("Summoning/GlikaSummonCinematicOverlay.cs", [
 """),
 ])
 print("Applied the fixes from the phone video.")
+
+# closer battle camera so painted Matrix arenas and standees read as one scene
+battle_camera = BATTLE.read_text(encoding="utf-8")
+for old, new in (
+    ("camera.transform.position=new Vector3(0,10.8f,-14.2f);", "camera.transform.position=new Vector3(0,9.15f,-13.1f);"),
+    ("camera.transform.position=new Vector3(0,8.6f,-12.8f);", "camera.transform.position=new Vector3(0,9.15f,-13.1f);"),
+    ("camera.transform.rotation=Quaternion.Euler(32,0,0);", "camera.transform.rotation=Quaternion.Euler(24,0,0);"),
+    ("camera.transform.rotation=Quaternion.Euler(26,0,0);", "camera.transform.rotation=Quaternion.Euler(24,0,0);"),
+    ("camera.fieldOfView=37;", "camera.fieldOfView=38;"),
+    ("camera.fieldOfView=36;", "camera.fieldOfView=38;"),
+):
+    if old in battle_camera:
+        battle_camera = battle_camera.replace(old, new, 1)
+BATTLE.write_text(battle_camera, encoding="utf-8")
 
 import runpy
 runpy.run_path(str(Path(__file__).resolve().parent / "ApplyUiRedesign.py"), run_name="__main__")

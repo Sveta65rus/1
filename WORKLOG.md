@@ -459,3 +459,117 @@ GitHub: `work/ui-responsive-increment13`
 - Added `ApplyTzFirstRelease.py`. Summon and the collection list now use only Asha, Seli, Serah, Zerik, Ketta, Lysette, Orrin, Pella, Rusk, Dorn, Mira, Mosskin, Thornak, Toma, Tarin, Vey, Nox, Fenra. The 30-record catalog file stays for old saves. Already owned extra creatures still appear in the collection. Epic/Legendary plan creatures are unnamed, so those rarity rolls fall back to Rare among the 18. No unique skills, passives, evolution costs, Rewrite/Network/Erase numbers, Glitch outcomes, or chapter II–V dialogues/stages were invented.
 - Validators: catalog, ability, story, combat, fighter-handoff PASS. Disposable `validate_unity_project.py` 192 checks PASS. Unity 6.3.0f1 compile exited 0 with no `error CS`.
 - Local APK: `Builds/Android/GLIKA-SUMMONERS.apk` (49,464,724 bytes), `com.glika.summoners`, `versionCode` 5 / `1.0.5`, same Android Debug SHA-256 `81363dffbb514e50dbbd2a573f9f3857575ac488591ad9f27f5abf10de73c6ef`. PlayMode and phone install still outstanding. This pass did not commit or push.
+
+## 2027-01-02 — chapters II-V grid campaign from owner spec
+- Rewrote `TzGridCampaign.v1.json` and `Redesign/GlikaGridCampaign.cs` from the owner chapter II-V spec. Invented draft numbers were removed: generic cells, clone damage, laser HP, copied damage, Impulse +2.
+- Catalog is 28 stages. Chapter I stays Echo. Stages 6-28 use credits and cores only. Unlock: II after 5, III after 11, IV after 17, V after 22. Replay does not grant rewards twice. Save version 7 stores credits, cores, skill levels and Erase unlock.
+- Dialogues for stages 6, 12, 18, 23, 28 go through `GlikaStoryPresenter` and show once. Chapter I story JSON was not rewritten.
+- Skill level is stored and bought at 1 core + 50 credits, then 2 cores + 120 credits. Level does not change power. Core totals II=5 III=4 IV=4 V=5 match stage rewards. Ending C is not given a hidden core source.
+- Validators: `validate_tz_grid_campaign.py`, story, catalog, ability, combat, fighter-handoff PASS. Protected `validate_unity_project.py` PASS. Unity 6.3.0f1 compile return code 0, no `error CS`. PlayMode was not run. APK was not built. Nothing committed or pushed.
+
+## 2027-01-02 — audit return for chapters II-V
+- Independent audit rejected the first II-V implementation. Stage titles, speakers, ending texts and buttons are now the Russian spec names. Campaign HUD for chapters II-V shows credits.
+- The first audit return still left invented runtime values: patrol cells and facing, Glitch cells 3 and 4, next wave every turn, Impulse dash of 1 cell, `missNext`, auto boss phase timers, and stage 6 splash only on explode. Those were not spec numbers.
+- Validators after the audit return: `validate_tz_grid_campaign.py`, story, catalog, ability, combat, fighter-handoff PASS. Unity compile and PlayMode were not run in this pass. Step 12 is NOT DONE: stages 6-28 were not played. Nothing committed or pushed. APK was not built.
+
+## 2027-01-02 — second audit return for chapters II-V
+- Stage 6 now shares 50% damage to the other linked drone during combat for 2 turns, then self-destructs. Linked drones still attack.
+- Skill buttons are Сеть, Маскировка, Глитч, Перезапись, Импульс, Стирание, Перехват. Stage 20 title stays Свалка; the mini-boss is Плавун. Chapters II-V campaign map shows cores.
+- Invented placements, wave timers, Impulse distance, Glitch duration outside stage 8, and non-Architect phase switch timers were removed. Missing owner numbers stay open gaps. Stage 16 is blocked pending path length.
+- Step 12 is NOT DONE. Nothing committed or pushed. APK was not built.
+
+## 2027-01-02 — owner canon and TZ2 for chapters II-V
+- Owner missing-data canon and TZ2 placements were written into `TzGridCampaign.v1.json`, `GlikaGridCampaign.cs`, save hidden-core grants, and `validate_tz_grid_campaign.py`.
+- II-1 self-destruct is 2 turns. II-3 is 8x3 with bridge (2,2)..(7,2). CSV turn limits are soft except hard fail on stages 16 and 25. Architect phases are 60-41 / 40-21 / <=20. Ending C needs 21 cores and all skills level 3.
+- Validators: tz grid, story, catalog, ability, combat, fighter-handoff PASS. Unity compile and PlayMode were not run. Step 12 is NOT DONE. Nothing committed or pushed. APK was not built.
+
+## 2027-01-02 — audit return: runtime must execute owner TZ
+- Runtime now executes one action per turn, disables skills without energy, copies clone skills, uses Impulse ignoreCells, restores Rewrite shields, and applies Erase by level.
+- Owner gaps left open: II-3 player start, II-6/V-5 summon HP, V-3 fail turret coords, patrol routes outside II-2.
+- Validators PASS. PlayMode was not run. Step 12 is NOT DONE. Nothing committed or pushed. APK was not built.
+
+## 2027-01-02 — second post-rework audit for chapters II-V
+- Erase L1 now targets enemy shield/regen before the player buff. V-3 regen stops only after Erase. II-4 Rewrite stays off through turn 3. II-4 fail after 4 turns restores shield 6 and +2 damage.
+- Clones move 1 cell. IV-5 drones are summons. III-4 remains completable after timer fail. V-3 fail turrets without coords do not attack. II-3 Impulse is required for the 5-turn limit.
+- Damage type numbers remain an owner gap. Validators PASS. PlayMode was not run. Step 12 is NOT DONE. Nothing committed or pushed. APK was not built.
+
+## 2027-01-02 — latest audit return for chapters II-V
+- V-3 puzzle fail now spawns 3 turrets without invented coordinates and closes the stage as failed.
+- V-3 Net binds only the two drones and does not bind the turret.
+- V-3 HP script 46/40/36/26/26 applies only after Glitch on the turret. Without that Glitch, combat uses CSV damage: drones on turns 1 and 3, boss and turret on turns 2 and 4.
+- Removed the leftover false ownerGap that III-5 pathLength 8 conflicts with start/exit. Manhattan (1,2) to (8,3) is 8.
+- Validator now fails if V-3 can hang after fail, if Net can bind the V-3 turret, or if the HP script applies without Glitch.
+- Owner gaps left open: skill ranges, II-3 start, II-6/V-5 summon HP, V-3 fail turret coords, patrol routes, damage type numbers, penalty spawn layouts.
+- Validators PASS. PlayMode was not run. Step 12 is NOT DONE. Nothing committed or pushed. APK was not built.
+
+## 2027-01-02 — V-3 Net must bind both drones
+- V-3 Net now sets puzzleStep to 3 only when at least two living drones are bound. Fewer than two bound drones does not complete the puzzle step.
+- Validator fails if V-3 Net can advance with fewer than 2 bound drones.
+- Validators PASS. PlayMode was not run. Step 12 is NOT DONE. Nothing committed or pushed. APK was not rebuilt in this pass. An APK rebuild did occur earlier at 17:14: Builds/Android/GLIKA-SUMMONERS.apk, versionCode 9 / 1.0.9.
+
+## 2027-01-02 — Net damage share follows TZ1 on all stages
+- When a linked target takes damage, the Net share now goes to the other linked targets on every stage that uses Net, including V-3.
+- IV-4 three-shield Net uses the current Net level percent: L1 50, L2 65, L3 75. It no longer always uses 50 or hits unlinked units.
+- Validator fails if share applies only on II-1, or if IV-4 ignores Net level.
+- Validators PASS. PlayMode was not run. Step 12 is NOT DONE. Nothing committed or pushed. APK was not rebuilt.
+
+## 2027-01-02 — Rewrite +50% only where the owner named it
+- Rewrite still removes shield for the skill/stage duration.
+- The +50% incoming damage bonus applies only when the stage JSON has rewriteDamageTakenPct, currently II-4 and V-3.
+- Validator fails if Rewrite invents a global +50% fallback.
+- Validators PASS. PlayMode was not run. Step 12 is NOT DONE. Nothing committed or pushed. APK was not rebuilt.
+
+## 2027-01-02 — Net timer, IV-4 share gate, shield path
+- Self-destruct after the Net timer now happens only on II-1. Other stages only end the link.
+- IV-4 shares damage only after all three shields are linked.
+- Shared Net damage now uses the same shield/HP path as a normal hit.
+- Validator fails if TickBind kills linked units outside II-1, if IV-4 shares before 3 links, or if share bypasses shield.
+- Validators PASS. PlayMode was not run. Step 12 is NOT DONE. Nothing committed or pushed. APK was not rebuilt.
+
+## 2027-01-02 — Net timer after enemy actions
+- TickBind now runs after EnemyAct. II-1 self-destruct happens at the end of the second linked turn, after the drones have acted.
+- When Net ends, clonesLinked is cleared so III-6 clone hits no longer share damage to the boss.
+- Validator fails if TickBind runs before EnemyAct, or if clonesLinked stays true after Net ends.
+- Validators PASS. PlayMode was not run. Step 12 is NOT DONE. Nothing committed or pushed. APK was not rebuilt.
+
+## 2027-01-02 — V-2 clone attack and III-6 bound clone share
+- V-2 clones still copy Stealth, but TZ2 AI is move 1 and attack at range 1. They no longer stealth every turn and skip the attack.
+- III-6 clone hits share damage to the boss only while Net is active and that clone is still bound.
+- If linked clones die before the Net timer ends, clonesLinked is cleared immediately. A later summoned clone does not inherit the old link.
+- Validator covers both rules.
+- Validators PASS. PlayMode was not run. Step 12 is NOT DONE. Nothing committed or pushed. APK was not rebuilt.
+
+## 2027-01-02 — owner canon closes remaining II-V gaps
+- Skill targeting now uses Manhattan radius: Rewrite 3, Glitch 2, Net 4, Erase 2, Stealth 0. Impulse stays movement 2/3/4. Basic attack stays range 1. Skills no longer hit FirstAlive from any cell.
+- II-3 player start is (1,2), exit is (8,2). startGap removed. Impulse remains required for the 5-turn limit. After the limit, one turret HP 10 dmg 4 appears at (8,3).
+- II-6 summons 2 drones every 2 turns, HP 6 dmg 2, max 2, at (9,2) and (9,6), at the start of the boss turn. V-5 uses HP 8 dmg 3 with the same timing and coords. summonHpGap removed.
+- V-3 fail marks the stage failed, spawns turrets at (8,1), (8,5), (5,6) at the start of turn 6, then closes as failed. failTurretCoordsGap removed.
+- Patrol routes: III-5 (4,2)<->(6,2) and (4,5)<->(6,5); V-4 wave 2 (8,2)<->(6,2) and (8,4)<->(6,4). II-2 unchanged. Patrols without a route still do not walk to (0,0).
+- Damage types Ф/Э implemented: III-6 Инверсия every 3 turns for 2 turns, attack 4 to 3; IV-3 polarity every 2 turns, resist 0.5 / vulnerable 1.5; IV-5 same plus 3 damage orthogonal radius 1. Player start type was not named; physical Ф is the baseline because basic attack 4 becomes 3 on inversion.
+- Closed items removed from ownerGaps. Remaining ownerGaps: none from this canon.
+- ApplyTzGridCampaign.py installed the data into the disposable Unity copy. Validators: tz grid, story, catalog, ability, combat, fighter-handoff PASS.
+- PlayMode was not run. Step 12 is NOT DONE. Nothing committed or pushed. APK was not rebuilt.
+
+## 2027-01-02 — occupancy and stage 9 PlayMode bugs
+- Player Step now refuses a cell occupied by a living unit. Impulse reverts if the landing cell is occupied.
+- Enemy MoveToward and patrol FollowRoute use CanOccupy, which refuses the player cell and any other living unit.
+- Adjacent units can attack again because they no longer stack on the same cell.
+- PlayMode: stage 9 closed after Rewrite. Stages 11 and 27: boss stayed on a neighbouring cell, boss HP dropped, no shared cell. Stage 11 was not cleared, Erase did not unlock. Stage 27 was not cleared; Architect phases 40-21 and <=20 were not confirmed.
+- Validators PASS. Full 6-28 clear is not claimed. Step 12 is NOT DONE. Nothing committed or pushed. APK was not rebuilt.
+
+## 2027-01-02 — PlayMode 10-28, V-3 Rewrite cooldown, safe visual polish
+- PlayMode stages 10-28: cleared 10, 12, 13, 15, 16, 18, 19, 20, 23, 26. Stage 28 epilogue closed only after test unlock, not after Architect.
+- Stages 11, 14, 17, 21, 22, 24, 25, 27 were played and not cleared. Smotritel min HP 32, Erase did not unlock from a real stage 11 win. Architect min HP 52; phases 40-21 and <=20 were not reached.
+- Occupancy held: no shared cells.
+- TZ runtime fix: V-3 Rewrite no longer applies combat cooldown, matching puzzle Rewrite. Combat numbers unchanged.
+- Safe visual polish: HP bars over units, slightly higher readable camera, larger grid skill buttons, primitive floor/rune lines hidden so they do not fight the owner arena plate. Owner PNGs unchanged. No new character art. No 3D.
+- Validators PASS. Full 6-28 clear is not claimed. Step 12 is NOT DONE. Nothing committed or pushed. APK was not rebuilt.
+
+## 2027-01-02 — remaining stages PlayMode, stealth duration, Net share
+- PlayMode remaining stages 11, 14, 17, 21, 22, 24, 25, 27. Owner combat numbers unchanged. No commit, push, or APK. Owner art unchanged.
+- Runtime fix: Stealth duration is not consumed on the cast turn, so backstab can happen on the following turn. Net share uses incoming hit damage and still goes through shield/HP.
+- Stage 14 cleared. Stages 11, 17, 21, 22, 24, 25, 27 not cleared.
+- Stage 11: Erase locked; Rewrite window dropped Smotritel 40 to 32; player died. TZ conflict: weakness is Erase shield, Erase unlocks only after this win.
+- Stage 27: Erase removed shield 12; Architect min HP 44; phases 40-21 and <=20 not reached. Erase was a test flag, not a real stage 11 unlock.
+- Stage 25: Rewrite applied; Glitch/Net/Erase cannot finish inside 5 turns with one action per turn and owner radii.
+- Validators PASS. Full 6-28 clear is not claimed. Step 12 is NOT DONE.

@@ -1,104 +1,1868 @@
 {
   "schemaVersion": 1,
+  "stageCount": 28,
+  "gridStageFirst": 6,
+  "gridStageLast": 28,
   "playerHpBase": 30,
   "playerHpPerChapter": 5,
+  "playerHpByChapter": [
+    {
+      "chapter": 2,
+      "hp": 35
+    },
+    {
+      "chapter": 3,
+      "hp": 40
+    },
+    {
+      "chapter": 4,
+      "hp": 45
+    },
+    {
+      "chapter": 5,
+      "hp": 50
+    }
+  ],
   "playerEnergyMax": 6,
   "playerEnergyPerTurn": 1,
   "basicAttack": 4,
   "skillUpgrade": [
-    { "from": 1, "to": 2, "cores": 1, "credits": 50 },
-    { "from": 2, "to": 3, "cores": 2, "credits": 120 }
+    {
+      "from": 1,
+      "to": 2,
+      "cores": 1,
+      "credits": 50
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "cores": 2,
+      "credits": 120
+    }
   ],
-  "skills": ["Сеть", "Маскировка", "Глитч", "Перезапись", "Импульс", "Стирание", "Перехват"],
+  "skills": [
+    "Net",
+    "Stealth",
+    "Glitch",
+    "Rewrite",
+    "Impulse",
+    "Erase",
+    "Intercept"
+  ],
+  "eraseLockedUntilStage": 11,
+  "puzzleRewriteCost": 2,
+  "puzzleGlitchCost": 2,
+  "puzzleNetCost": 3,
+  "puzzleEraseCost": 2,
+  "switchRewriteCost": 1,
+  "puzzleGlitchGuaranteedSkip": true,
+  "coreChecksumByChapter": [
+    {
+      "chapter": 2,
+      "cores": 5
+    },
+    {
+      "chapter": 3,
+      "cores": 4
+    },
+    {
+      "chapter": 4,
+      "cores": 4
+    },
+    {
+      "chapter": 5,
+      "cores": 5
+    }
+  ],
   "chapters": [
-    { "id": 2, "title": "Туманный узел", "startStage": 6, "endStage": 11 },
-    { "id": 3, "title": "Стеклянный архив", "startStage": 12, "endStage": 17 },
-    { "id": 4, "title": "Ржавый контур", "startStage": 18, "endStage": 22 },
-    { "id": 5, "title": "Ядро", "startStage": 23, "endStage": 28 }
+    {
+      "id": 2,
+      "title": "Туманный узел",
+      "startStage": 6,
+      "endStage": 11,
+      "unlockAfterStage": 5
+    },
+    {
+      "id": 3,
+      "title": "Стеклянный архив",
+      "startStage": 12,
+      "endStage": 17,
+      "unlockAfterStage": 11
+    },
+    {
+      "id": 4,
+      "title": "Ржавый контур",
+      "startStage": 18,
+      "endStage": 22,
+      "unlockAfterStage": 17
+    },
+    {
+      "id": 5,
+      "title": "Ядро",
+      "startStage": 23,
+      "endStage": 28,
+      "unlockAfterStage": 22
+    }
   ],
   "scenes": [
     {
       "eventId": "ch2_lin_entry",
       "stageNumber": 6,
       "trigger": "BeforeFirstBattle",
-      "sceneTitleRu": "ВХОД В УЗЕЛ",
+      "sceneTitleRu": "Вход в узел",
       "oncePerStage": true,
       "lines": [
-        { "speakerNameRu": "Лин", "textRu": "Туман здесь не природный. Это старый протокол сокрытия. Если свяжешь двух врагов — они начнут глушить друг друга.", "glikaSignal": false },
-        { "speakerNameRu": "Игрок", "textRu": "А если их трое?", "glikaSignal": false },
-        { "speakerNameRu": "Лин", "textRu": "Тогда свяжи тех, кто ближе. Сеть не любит толпу.", "glikaSignal": false }
+        {
+          "speakerNameRu": "Лин",
+          "textRu": "Туман здесь не природный. Это старый протокол сокрытия. Если свяжешь двух врагов — они начнут глушить друг друга.",
+          "glikaSignal": false
+        },
+        {
+          "speakerNameRu": "Игрок",
+          "textRu": "А если их трое?",
+          "glikaSignal": false
+        },
+        {
+          "speakerNameRu": "Лин",
+          "textRu": "Тогда свяжи тех, кто ближе. Сеть не любит толпу.",
+          "glikaSignal": false
+        }
       ]
     },
     {
       "eventId": "ch3_archivist",
       "stageNumber": 12,
       "trigger": "BeforeFirstBattle",
-      "sceneTitleRu": "СТЕКЛЯННЫЙ АРХИВ",
+      "sceneTitleRu": "Архив",
       "oncePerStage": true,
       "lines": [
-        { "speakerNameRu": "Архивист", "textRu": "Каждая копия — это чей-то страх. Копировщик не создаёт врагов, он их вспоминает.", "glikaSignal": false },
-        { "speakerNameRu": "Игрок", "textRu": "Значит, у него есть и моя копия?", "glikaSignal": false },
-        { "speakerNameRu": "Архивист", "textRu": "Уже есть. И она знает твои умения.", "glikaSignal": false }
+        {
+          "speakerNameRu": "Архивист",
+          "textRu": "Каждая копия — это чей-то страх. Копировщик не создаёт врагов, он их вспоминает.",
+          "glikaSignal": false
+        },
+        {
+          "speakerNameRu": "Игрок",
+          "textRu": "Значит, у него есть и моя копия?",
+          "glikaSignal": false
+        },
+        {
+          "speakerNameRu": "Архивист",
+          "textRu": "Уже есть. И она знает твои умения.",
+          "glikaSignal": false
+        }
       ]
     },
     {
       "eventId": "ch4_mechanic",
       "stageNumber": 18,
       "trigger": "BeforeFirstBattle",
-      "sceneTitleRu": "РЖАВЫЙ КОНТУР",
+      "sceneTitleRu": "Спуск",
       "oncePerStage": true,
       "lines": [
-        { "speakerNameRu": "Механик", "textRu": "Конвейер не остановишь. Но можно переписать его на себя — и он начнёт давить своих.", "glikaSignal": false },
-        { "speakerNameRu": "Игрок", "textRu": "А реактор?", "glikaSignal": false },
-        { "speakerNameRu": "Механик", "textRu": "Реактор любит тройки. Свяжи трёх — и он захлебнётся.", "glikaSignal": false }
+        {
+          "speakerNameRu": "Механик",
+          "textRu": "Конвейер не остановишь. Но можно переписать его на себя — и он начнёт давить своих.",
+          "glikaSignal": false
+        },
+        {
+          "speakerNameRu": "Игрок",
+          "textRu": "А реактор?",
+          "glikaSignal": false
+        },
+        {
+          "speakerNameRu": "Механик",
+          "textRu": "Реактор любит тройки. Свяжи трёх — и он захлебнётся.",
+          "glikaSignal": false
+        }
       ]
     },
     {
       "eventId": "ch5_architect",
       "stageNumber": 23,
       "trigger": "BeforeFirstBattle",
-      "sceneTitleRu": "ЯДРО",
+      "sceneTitleRu": "Внешний контур",
       "oncePerStage": true,
       "lines": [
-        { "speakerNameRu": "Архитектор", "textRu": "Ты стёр мой архив, переписал конвейер, связал реактор. Но ядро — это не система. Это выбор.", "glikaSignal": false },
-        { "speakerNameRu": "Игрок", "textRu": "Чей?", "glikaSignal": false },
-        { "speakerNameRu": "Архитектор", "textRu": "Твой. Ядро покажет, кем ты стал.", "glikaSignal": false }
+        {
+          "speakerNameRu": "Архитектор",
+          "textRu": "Ты стёр мой архив, переписал конвейер, связал реактор. Но ядро — это не система. Это выбор.",
+          "glikaSignal": false
+        },
+        {
+          "speakerNameRu": "Игрок",
+          "textRu": "Чей?",
+          "glikaSignal": false
+        },
+        {
+          "speakerNameRu": "Архитектор",
+          "textRu": "Твой. Ядро покажет, кем ты стал.",
+          "glikaSignal": false
+        }
       ]
     },
     {
       "eventId": "ch5_epilogue",
       "stageNumber": 28,
       "trigger": "BeforeFirstBattle",
-      "sceneTitleRu": "ВЫБОР",
+      "sceneTitleRu": "Эпилог",
       "oncePerStage": true,
       "lines": [
-        { "speakerNameRu": "Архитектор", "textRu": "Ты выбрал… стереть или переписать?", "glikaSignal": false }
+        {
+          "speakerNameRu": "Архитектор",
+          "textRu": "Ты выбрал… стереть или переписать?",
+          "glikaSignal": false
+        }
       ]
     }
   ],
+  "endings": [
+    {
+      "id": "A",
+      "choice": "Стереть ядро",
+      "result": "система падает, хаос"
+    },
+    {
+      "id": "B",
+      "choice": "Переписать ядро",
+      "result": "новый порядок, правила игрока"
+    },
+    {
+      "id": "C",
+      "choice": "Связать ядро",
+      "result": "сеть на себя, симбиоз",
+      "requiresAllSkillsLevel": 3,
+      "requiresCores": 21
+    }
+  ],
   "stages": [
-    { "n": 6, "ch": 2, "title": "Вход в узел", "kind": "bind", "credits": 80, "cores": 1, "cells": 4, "enemies": [{ "id": "drone", "name": "Патрульный дрон", "hp": 6, "dmg": 2, "radius": 1 }, { "id": "drone", "name": "Патрульный дрон", "hp": 6, "dmg": 2, "radius": 1 }], "bindCount": 2, "selfDestructTurns": 2, "splashPct": 50 },
-    { "n": 7, "ch": 2, "title": "Патруль", "kind": "stealth", "credits": 100, "cores": 0, "cells": 4, "visionRadius": 3, "visionAngle": 90, "enemies": [{ "id": "patrol", "name": "Патруль", "hp": 8, "dmg": 3 }, { "id": "patrol", "name": "Патруль", "hp": 8, "dmg": 3 }, { "id": "patrol", "name": "Патруль", "hp": 8, "dmg": 3 }] },
-    { "n": 8, "ch": 2, "title": "Мост", "kind": "bridge", "credits": 120, "cores": 1, "cells": 6, "glitchCells": 2, "glitchChance": 25, "glitchMissTurns": 1, "enemies": [{ "id": "turret", "name": "Турель", "hp": 10, "dmg": 4 }, { "id": "turret", "name": "Турель", "hp": 10, "dmg": 4 }] },
-    { "n": 9, "ch": 2, "title": "Серверная", "kind": "shield", "credits": 150, "cores": 0, "cells": 4, "enemies": [{ "id": "shield", "name": "Щитоносец", "hp": 14, "shield": 6, "dmg": 3 }] },
-    { "n": 10, "ch": 2, "title": "Засада", "kind": "survive", "credits": 180, "cores": 1, "cells": 4, "surviveTurns": 5, "wave0": [{ "id": "drone", "name": "Дрон", "hp": 6, "dmg": 2 }, { "id": "drone", "name": "Дрон", "hp": 6, "dmg": 2 }, { "id": "drone", "name": "Дрон", "hp": 6, "dmg": 2 }], "wave1": [{ "id": "patrol", "name": "Патруль", "hp": 8, "dmg": 3 }, { "id": "patrol", "name": "Патруль", "hp": 8, "dmg": 3 }, { "id": "shield", "name": "Щитоносец", "hp": 14, "shield": 6, "dmg": 3 }] },
-    { "n": 11, "ch": 2, "title": "Смотритель", "kind": "boss_watch", "credits": 300, "cores": 2, "cells": 4, "unlockErase": true, "enemies": [{ "id": "boss", "name": "Смотритель", "hp": 40, "shield": 10, "dmg": 5 }] },
-    { "n": 12, "ch": 3, "title": "Стеклянный архив", "kind": "dialogue", "credits": 50, "cores": 0, "cells": 1, "enemies": [] },
-    { "n": 13, "ch": 3, "title": "Лазерный зал", "kind": "lasers", "credits": 110, "cores": 0, "cells": 7, "laserDmg": 6, "laserCycle": 2, "laserCount": 4, "enemies": [] },
-    { "n": 14, "ch": 3, "title": "Копии", "kind": "clones", "credits": 140, "cores": 1, "cells": 4, "backstab": 2, "enemies": [{ "id": "clone", "name": "Копия", "hp": 10 }, { "id": "clone", "name": "Копия", "hp": 10 }, { "id": "clone", "name": "Копия", "hp": 10 }] },
-    { "n": 15, "ch": 3, "title": "Переключатели", "kind": "puzzle", "credits": 160, "cores": 0, "cells": 3, "puzzleTurns": 3, "switches": 3, "failEnemies": [{ "id": "turret", "name": "Турель", "hp": 10, "dmg": 4 }, { "id": "turret", "name": "Турель", "hp": 10, "dmg": 4 }] },
-    { "n": 16, "ch": 3, "title": "Побег", "kind": "escape", "credits": 180, "cores": 1, "cells": 6, "escapeTurns": 6, "enemies": [{ "id": "patrol", "name": "Патруль", "hp": 8, "dmg": 3 }, { "id": "patrol", "name": "Патруль", "hp": 8, "dmg": 3 }, { "id": "shield", "name": "Щитоносец", "hp": 14, "shield": 6, "dmg": 3 }] },
-    { "n": 17, "ch": 3, "title": "Копировщик", "kind": "boss_copy", "credits": 350, "cores": 2, "cells": 4, "enemies": [{ "id": "boss", "name": "Копировщик", "hp": 45, "dmg": 4 }] },
-    { "n": 18, "ch": 4, "title": "Ржавый контур", "kind": "dialogue", "credits": 60, "cores": 0, "cells": 1, "enemies": [] },
-    { "n": 19, "ch": 4, "title": "Конвейер", "kind": "conveyor", "credits": 130, "cores": 0, "cells": 4, "pressDmg": 8, "pressCycle": 3, "interceptChance": 30, "enemies": [{ "id": "drone", "name": "Дрон", "hp": 6, "dmg": 2 }, { "id": "drone", "name": "Дрон", "hp": 6, "dmg": 2 }] },
-    { "n": 20, "ch": 4, "title": "Плавун", "kind": "miniboss", "credits": 200, "cores": 1, "cells": 4, "enemies": [{ "id": "boss", "name": "Плавун", "hp": 25, "dmg": 4 }] },
-    { "n": 21, "ch": 4, "title": "Реактор", "kind": "reactor", "credits": 220, "cores": 1, "cells": 4, "bindCount": 3, "sharePct": 50, "enemies": [{ "id": "shield", "name": "Щитоносец", "hp": 14, "shield": 6, "dmg": 3 }, { "id": "shield", "name": "Щитоносец", "hp": 14, "shield": 6, "dmg": 3 }, { "id": "shield", "name": "Щитоносец", "hp": 14, "shield": 6, "dmg": 3 }] },
-    { "n": 22, "ch": 4, "title": "Плавун-старший", "kind": "boss_float", "credits": 400, "cores": 2, "cells": 4, "enemies": [{ "id": "boss", "name": "Плавун-старший", "hp": 50, "dmg": 6 }] },
-    { "n": 23, "ch": 5, "title": "Ядро", "kind": "dialogue", "credits": 70, "cores": 0, "cells": 1, "enemies": [] },
-    { "n": 24, "ch": 5, "title": "Зал отражений", "kind": "mirrors", "credits": 150, "cores": 0, "enemies": [{ "id": "clone", "name": "Копия", "hp": 12 }, { "id": "clone", "name": "Копия", "hp": 12 }, { "id": "turret", "name": "Турель", "hp": 10, "dmg": 4 }, { "id": "turret", "name": "Турель", "hp": 10, "dmg": 4 }] },
-    { "n": 25, "ch": 5, "title": "Финальный пульт", "kind": "final_puzzle", "credits": 200, "cores": 1, "cells": 4, "puzzleTurns": 5, "failEnemies": [{ "id": "turret", "name": "Турель", "hp": 10, "dmg": 4 }, { "id": "turret", "name": "Турель", "hp": 10, "dmg": 4 }, { "id": "turret", "name": "Турель", "hp": 10, "dmg": 4 }] },
-    { "n": 26, "ch": 5, "title": "Арена", "kind": "survive", "credits": 250, "cores": 1, "cells": 4, "surviveTurns": 6, "wave0": [{ "id": "drone", "name": "Дрон", "hp": 6, "dmg": 2 }, { "id": "drone", "name": "Дрон", "hp": 6, "dmg": 2 }, { "id": "drone", "name": "Дрон", "hp": 6, "dmg": 2 }], "wave1": [{ "id": "patrol", "name": "Патруль", "hp": 8, "dmg": 3 }, { "id": "patrol", "name": "Патруль", "hp": 8, "dmg": 3 }, { "id": "shield", "name": "Щитоносец", "hp": 14, "shield": 6, "dmg": 3 }], "wave2": [{ "id": "clone", "name": "Копия", "hp": 12 }, { "id": "clone", "name": "Копия", "hp": 12 }] },
-    { "n": 27, "ch": 5, "title": "Архитектор", "kind": "boss_arch", "credits": 500, "cores": 3, "cells": 4, "enemies": [{ "id": "boss", "name": "Архитектор", "hp": 60, "dmg": 6 }] },
-    { "n": 28, "ch": 5, "title": "Выбор", "kind": "epilogue", "credits": 0, "cores": 0, "cells": 1, "enemies": [] }
-  ]
+    {
+      "n": 6,
+      "ch": 2,
+      "title": "Вход в узел",
+      "kind": "bind",
+      "credits": 80,
+      "cores": 1,
+      "enemies": [
+        {
+          "kind": "patrol drone",
+          "hp": 6,
+          "dmg": 2,
+          "range": 1,
+          "x": 6,
+          "y": 2
+        },
+        {
+          "kind": "patrol drone",
+          "hp": 6,
+          "dmg": 2,
+          "range": 1,
+          "x": 6,
+          "y": 4
+        }
+      ],
+      "goal": {
+        "skill": "Net",
+        "bindCount": 2,
+        "waitSelfDestruct": true,
+        "splashPct": 50,
+        "selfDestructTurns": 2
+      },
+      "goalTurns": 3,
+      "fieldW": 8,
+      "fieldH": 6,
+      "startX": 1,
+      "startY": 3,
+      "softTurnLimit": true
+    },
+    {
+      "n": 7,
+      "ch": 2,
+      "title": "Патруль",
+      "kind": "stealth",
+      "credits": 100,
+      "cores": 0,
+      "visionRadius": 3,
+      "visionAngle": 90,
+      "stealthClearsAggroTurns": 1,
+      "enemies": [
+        {
+          "kind": "patrol",
+          "hp": 8,
+          "dmg": 3,
+          "x": 2,
+          "y": 2,
+          "range": 1
+        },
+        {
+          "kind": "patrol",
+          "hp": 8,
+          "dmg": 3,
+          "x": 2,
+          "y": 5,
+          "range": 1
+        },
+        {
+          "kind": "patrol",
+          "hp": 8,
+          "dmg": 3,
+          "x": 6,
+          "y": 2,
+          "range": 1
+        }
+      ],
+      "goal": {
+        "reachExit": true,
+        "avoidVisionCone": true
+      },
+      "goalTurns": 6,
+      "fieldW": 8,
+      "fieldH": 6,
+      "startX": 1,
+      "startY": 1,
+      "exitX": 8,
+      "exitY": 6,
+      "hiddenCore": "undetected",
+      "patrols": [
+        {
+          "x": 2,
+          "y": 2,
+          "toX": 5,
+          "toY": 2
+        },
+        {
+          "x": 2,
+          "y": 5,
+          "toX": 5,
+          "toY": 5
+        },
+        {
+          "x": 6,
+          "y": 2,
+          "toX": 6,
+          "toY": 5
+        }
+      ],
+      "softTurnLimit": true,
+      "undetectedNeverEnteredCone": true
+    },
+    {
+      "n": 8,
+      "ch": 2,
+      "title": "Мост",
+      "kind": "bridge",
+      "credits": 120,
+      "cores": 1,
+      "bridgeCells": 6,
+      "glitchCells": [
+        {
+          "x": 3,
+          "y": 2,
+          "name": "B2"
+        },
+        {
+          "x": 6,
+          "y": 2,
+          "name": "B5"
+        }
+      ],
+      "glitchChancePct": 25,
+      "glitchMissTurns": 1,
+      "enemies": [
+        {
+          "kind": "turret",
+          "hp": 10,
+          "dmg": 4,
+          "static": true,
+          "x": 1,
+          "y": 3,
+          "range": 3
+        },
+        {
+          "kind": "turret",
+          "hp": 10,
+          "dmg": 4,
+          "static": true,
+          "x": 8,
+          "y": 1,
+          "range": 3
+        }
+      ],
+      "goal": {
+        "crossBridge": true
+      },
+      "goalTurns": 5,
+      "fieldW": 8,
+      "fieldH": 3,
+      "bridgeY": 2,
+      "bridgeX0": 2,
+      "bridgeX1": 7,
+      "glitchGuaranteed": true,
+      "glitchCellsCount": 2,
+      "startX": 1,
+      "startY": 2,
+      "exitX": 8,
+      "exitY": 2,
+      "impulseRequiredForTurnLimit": true,
+      "impulseRequiredToSurvive": false,
+      "coreRequiresTurnLimit": true,
+      "softTurnLimit": true,
+      "penaltyEnemies": [
+        {
+          "kind": "turret",
+          "hp": 10,
+          "dmg": 4,
+          "x": 8,
+          "y": 3,
+          "range": 3,
+          "static": true
+        }
+      ],
+      "penaltyAfterTurns": 5
+    },
+    {
+      "n": 9,
+      "ch": 2,
+      "title": "Серверная",
+      "kind": "shield",
+      "credits": 150,
+      "cores": 0,
+      "enemies": [
+        {
+          "kind": "shield",
+          "hp": 14,
+          "shield": 6,
+          "dmg": 3,
+          "x": 6,
+          "y": 3,
+          "range": 1,
+          "damageType": "physical"
+        }
+      ],
+      "goal": {
+        "skill": "Rewrite",
+        "rewriteDamageToOpposite": true,
+        "shieldBecomesVulnerable": true
+      },
+      "goalTurns": 4,
+      "rewriteOffTurns": 2,
+      "rewriteDamageTakenPct": 50,
+      "failRestoreShield": 6,
+      "failDamageBonus": 2,
+      "fieldW": 7,
+      "fieldH": 5,
+      "startX": 1,
+      "startY": 3,
+      "softTurnLimit": true
+    },
+    {
+      "n": 10,
+      "ch": 2,
+      "title": "Засада",
+      "kind": "survive",
+      "credits": 180,
+      "cores": 1,
+      "surviveTurns": 5,
+      "waves": [
+        {
+          "enemies": [
+            {
+              "kind": "drone",
+              "hp": 6,
+              "dmg": 2,
+              "x": 7,
+              "y": 1,
+              "range": 1
+            },
+            {
+              "kind": "drone",
+              "hp": 6,
+              "dmg": 2,
+              "x": 7,
+              "y": 3,
+              "range": 1
+            },
+            {
+              "kind": "drone",
+              "hp": 6,
+              "dmg": 2,
+              "x": 7,
+              "y": 5,
+              "range": 1
+            }
+          ]
+        },
+        {
+          "enemies": [
+            {
+              "kind": "patrol",
+              "hp": 8,
+              "dmg": 3,
+              "x": 8,
+              "y": 2,
+              "range": 1
+            },
+            {
+              "kind": "patrol",
+              "hp": 8,
+              "dmg": 3,
+              "x": 8,
+              "y": 4,
+              "range": 1
+            },
+            {
+              "kind": "shield",
+              "hp": 14,
+              "shield": 6,
+              "dmg": 3,
+              "x": 8,
+              "y": 3,
+              "range": 1
+            }
+          ]
+        }
+      ],
+      "goalTurns": 5,
+      "waveStartTurns": [
+        1,
+        4
+      ],
+      "fieldW": 8,
+      "fieldH": 6,
+      "startX": 1,
+      "startY": 3,
+      "softTurnLimit": true
+    },
+    {
+      "n": 11,
+      "ch": 2,
+      "title": "Смотритель",
+      "kind": "boss",
+      "credits": 300,
+      "cores": 2,
+      "unlockErase": true,
+      "enemies": [
+        {
+          "kind": "Смотритель",
+          "hp": 40,
+          "shield": 10,
+          "dmg": 5,
+          "x": 8,
+          "y": 4,
+          "range": 1
+        }
+      ],
+      "phasesInOrder": [
+        {
+          "order": 1,
+          "hpFrom": 40,
+          "hpTo": 25,
+          "shield": 10,
+          "summonCount": 2,
+          "summonKind": "drone",
+          "summonEveryTurns": 2,
+          "summonHp": 6,
+          "summonDmg": 2,
+          "summonMax": 2
+        },
+        {
+          "order": 2,
+          "hpFrom": 24,
+          "hpTo": 13,
+          "erasePlayerBuffsEveryTurns": 3
+        },
+        {
+          "order": 3,
+          "hpFrom": 12,
+          "hpTo": 0,
+          "rage": true,
+          "dmg": 7
+        }
+      ],
+      "weakness": [
+        "Erase shield",
+        "Net on drones"
+      ],
+      "goalTurns": 8,
+      "fieldW": 10,
+      "fieldH": 8,
+      "startX": 1,
+      "startY": 4,
+      "softTurnLimit": true,
+      "summonPositions": [
+        {
+          "x": 9,
+          "y": 2
+        },
+        {
+          "x": 9,
+          "y": 6
+        }
+      ],
+      "summonHp": 6,
+      "summonDmg": 2,
+      "summonMax": 2,
+      "summonEveryTurns": 2,
+      "summonAtBossTurnStart": true
+    },
+    {
+      "n": 12,
+      "ch": 3,
+      "title": "Архив",
+      "kind": "dialogue",
+      "credits": 50,
+      "cores": 0,
+      "enemies": [],
+      "bossHintIsThisDialogue": true,
+      "goalTurns": 0
+    },
+    {
+      "n": 13,
+      "ch": 3,
+      "title": "Лазерный зал",
+      "kind": "lasers",
+      "credits": 110,
+      "cores": 0,
+      "hallCells": 7,
+      "laserCount": 4,
+      "laserDmgPerTurn": 6,
+      "laserCycleTurns": 4,
+      "laserCycle": "2on/2off",
+      "goal": {
+        "crossCells": 7,
+        "skill": "Impulse",
+        "dashThroughObstacle": true
+      },
+      "goalTurns": 5,
+      "fieldW": 7,
+      "fieldH": 3,
+      "hallY": 2,
+      "laserCells": [
+        2,
+        3,
+        5,
+        6
+      ],
+      "safeCells": [
+        1,
+        4,
+        7
+      ],
+      "laserOnTurns": 2,
+      "laserOffTurns": 2,
+      "startX": 1,
+      "startY": 2,
+      "exitX": 7,
+      "exitY": 2,
+      "laserOnAtTurn1": true,
+      "softTurnLimit": true
+    },
+    {
+      "n": 14,
+      "ch": 3,
+      "title": "Копии",
+      "kind": "clones",
+      "credits": 140,
+      "cores": 1,
+      "enemies": [
+        {
+          "kind": "clone",
+          "hp": 10,
+          "copiesOneSkill": true,
+          "dmg": 4,
+          "copiesSkill": "Impulse",
+          "x": 6,
+          "y": 1,
+          "range": 1
+        },
+        {
+          "kind": "clone",
+          "hp": 10,
+          "copiesOneSkill": true,
+          "dmg": 4,
+          "copiesSkill": "Impulse",
+          "x": 6,
+          "y": 3,
+          "range": 1
+        },
+        {
+          "kind": "clone",
+          "hp": 10,
+          "copiesOneSkill": true,
+          "dmg": 4,
+          "copiesSkill": "Impulse",
+          "x": 6,
+          "y": 5,
+          "range": 1
+        }
+      ],
+      "goal": {
+        "skill": "Stealth",
+        "clonesLoseTarget": true,
+        "backstabMultiplier": 2
+      },
+      "goalTurns": 5,
+      "copiesSkill": "Impulse",
+      "fieldW": 8,
+      "fieldH": 6,
+      "startX": 1,
+      "startY": 3,
+      "softTurnLimit": true
+    },
+    {
+      "n": 15,
+      "ch": 3,
+      "title": "Ядро архива",
+      "kind": "puzzle",
+      "credits": 160,
+      "cores": 0,
+      "puzzleTurns": 3,
+      "switches": 3,
+      "goal": {
+        "skill": "Rewrite",
+        "rewriteEachSwitchToNeededType": true
+      },
+      "failEnemies": [
+        {
+          "kind": "turret",
+          "hp": 10,
+          "dmg": 4,
+          "x": 3,
+          "y": 1,
+          "range": 3
+        },
+        {
+          "kind": "turret",
+          "hp": 10,
+          "dmg": 4,
+          "x": 5,
+          "y": 5,
+          "range": 3
+        }
+      ],
+      "goalTurns": 3,
+      "switchOrder": [
+        "A",
+        "B",
+        "C"
+      ],
+      "switchStart": "physical",
+      "switchGoal": "energy",
+      "fieldW": 7,
+      "fieldH": 5,
+      "hiddenCore": "solveIn3NoFail",
+      "startX": 1,
+      "startY": 3,
+      "softTurnLimit": true,
+      "switchesPos": [
+        {
+          "name": "A",
+          "x": 2,
+          "y": 4
+        },
+        {
+          "name": "B",
+          "x": 4,
+          "y": 3
+        },
+        {
+          "name": "C",
+          "x": 6,
+          "y": 2
+        }
+      ]
+    },
+    {
+      "n": 16,
+      "ch": 3,
+      "title": "Побег",
+      "kind": "escape",
+      "credits": 180,
+      "cores": 1,
+      "escapeTurns": 6,
+      "enemies": [
+        {
+          "kind": "patrol",
+          "hp": 8,
+          "dmg": 3,
+          "x": 4,
+          "y": 2,
+          "range": 1
+        },
+        {
+          "kind": "patrol",
+          "hp": 8,
+          "dmg": 3,
+          "x": 4,
+          "y": 5,
+          "range": 1
+        },
+        {
+          "kind": "shield",
+          "hp": 14,
+          "shield": 6,
+          "dmg": 3,
+          "x": 6,
+          "y": 3,
+          "range": 1,
+          "static": true
+        }
+      ],
+      "goal": {
+        "exitInTurns": 6,
+        "skill": "Impulse",
+        "impulseShortensPath": true,
+        "impulseShortenCells": 2
+      },
+      "goalTurns": 6,
+      "pathLength": 8,
+      "fieldW": 8,
+      "fieldH": 6,
+      "startX": 1,
+      "startY": 2,
+      "exitX": 8,
+      "exitY": 3,
+      "hardFail": true,
+      "softTurnLimit": false,
+      "visionRadius": 3,
+      "visionAngle": 90,
+      "patrols": [
+        {
+          "x": 4,
+          "y": 2,
+          "toX": 6,
+          "toY": 2
+        },
+        {
+          "x": 4,
+          "y": 5,
+          "toX": 6,
+          "toY": 5
+        }
+      ]
+    },
+    {
+      "n": 17,
+      "ch": 3,
+      "title": "Копировщик",
+      "kind": "boss",
+      "credits": 350,
+      "cores": 2,
+      "enemies": [
+        {
+          "kind": "Копировщик",
+          "hp": 45,
+          "dmg": 4,
+          "x": 8,
+          "y": 4,
+          "range": 1
+        }
+      ],
+      "cloneHp": 10,
+      "cloneEveryTurns": 2,
+      "cloneMax": 3,
+      "phasesInOrder": [
+        {
+          "order": 1,
+          "hpFrom": 45,
+          "hpTo": 28,
+          "clones": true
+        },
+        {
+          "order": 2,
+          "hpFrom": 27,
+          "hpTo": 14,
+          "rewriteChangesPlayerDamageType": true
+        },
+        {
+          "order": 3,
+          "hpFrom": 13,
+          "hpTo": 0,
+          "clonesExplode": true,
+          "explodeDmg": 5,
+          "aoe": true
+        }
+      ],
+      "weakness": [
+        "Erase removes clones",
+        "Net links clones to boss"
+      ],
+      "goalTurns": 10,
+      "cloneDmg": 3,
+      "fieldW": 10,
+      "fieldH": 8,
+      "copiesSkill": "Rewrite",
+      "startX": 1,
+      "startY": 4,
+      "softTurnLimit": true,
+      "summonPositions": [
+        {
+          "x": 9,
+          "y": 2
+        },
+        {
+          "x": 9,
+          "y": 6
+        },
+        {
+          "x": 7,
+          "y": 7
+        }
+      ],
+      "inversionEveryTurns": 3,
+      "inversionDurationTurns": 2,
+      "inversionAttack": 3,
+      "inversionCooldown": 3,
+      "inversionNameRu": "Инверсия"
+    },
+    {
+      "n": 18,
+      "ch": 4,
+      "title": "Спуск",
+      "kind": "dialogue",
+      "credits": 60,
+      "cores": 0,
+      "enemies": [],
+      "goalTurns": 0
+    },
+    {
+      "n": 19,
+      "ch": 4,
+      "title": "Конвейер",
+      "kind": "conveyor",
+      "credits": 130,
+      "cores": 0,
+      "pressCount": 3,
+      "pressDmg": 8,
+      "pressCycleTurns": 3,
+      "interceptChancePct": 30,
+      "interceptStealEnergy": 1,
+      "enemies": [
+        {
+          "kind": "drone",
+          "hp": 6,
+          "dmg": 2,
+          "x": 4,
+          "y": 1,
+          "range": 1
+        },
+        {
+          "kind": "drone",
+          "hp": 6,
+          "dmg": 2,
+          "x": 6,
+          "y": 5,
+          "range": 1
+        }
+      ],
+      "goalTurns": 5,
+      "fieldW": 8,
+      "fieldH": 6,
+      "startX": 1,
+      "startY": 3,
+      "exitX": 8,
+      "exitY": 3,
+      "pathSteps": 7,
+      "pressCells": [
+        {
+          "x": 3,
+          "y": 3
+        },
+        {
+          "x": 5,
+          "y": 3
+        },
+        {
+          "x": 7,
+          "y": 3
+        }
+      ],
+      "pressHitTurns": [
+        2,
+        5,
+        8
+      ],
+      "softTurnLimit": true
+    },
+    {
+      "n": 20,
+      "ch": 4,
+      "title": "Свалка",
+      "kind": "miniboss",
+      "credits": 200,
+      "cores": 1,
+      "enemies": [
+        {
+          "kind": "Плавун",
+          "hp": 25,
+          "dmg": 4,
+          "x": 6,
+          "y": 3,
+          "range": 1,
+          "damageType": "physical"
+        }
+      ],
+      "damageTypeChangeEveryTurns": 2,
+      "weakness": [
+        "Glitch 25% miss",
+        "Rewrite"
+      ],
+      "goalTurns": 6,
+      "fieldW": 8,
+      "fieldH": 6,
+      "hiddenCore": "noDamage",
+      "startX": 1,
+      "startY": 3,
+      "softTurnLimit": true,
+      "noDamageHpNeverDecreased": true,
+      "polarityNameRu": "Смена полярности",
+      "polarityEveryTurns": 2,
+      "polarityResistPct": 50,
+      "polarityVulnPct": 150
+    },
+    {
+      "n": 21,
+      "ch": 4,
+      "title": "Реактор",
+      "kind": "reactor",
+      "credits": 220,
+      "cores": 1,
+      "enemies": [
+        {
+          "kind": "shield",
+          "hp": 14,
+          "shield": 6,
+          "dmg": 3,
+          "x": 5,
+          "y": 2,
+          "range": 1
+        },
+        {
+          "kind": "shield",
+          "hp": 14,
+          "shield": 6,
+          "dmg": 3,
+          "x": 6,
+          "y": 3,
+          "range": 1
+        },
+        {
+          "kind": "shield",
+          "hp": 14,
+          "shield": 6,
+          "dmg": 3,
+          "x": 5,
+          "y": 4,
+          "range": 1
+        }
+      ],
+      "goal": {
+        "skill": "Net",
+        "bindCount": 3,
+        "sharePct": 50
+      },
+      "goalTurns": 4,
+      "fieldW": 7,
+      "fieldH": 5,
+      "startX": 1,
+      "startY": 3,
+      "softTurnLimit": true
+    },
+    {
+      "n": 22,
+      "ch": 4,
+      "title": "Плавун-старший",
+      "kind": "boss",
+      "credits": 400,
+      "cores": 2,
+      "enemies": [
+        {
+          "kind": "Плавун-старший",
+          "hp": 50,
+          "dmg": 6,
+          "x": 8,
+          "y": 4,
+          "range": 1,
+          "damageType": "physical"
+        }
+      ],
+      "damageTypeChangeEveryTurns": 2,
+      "summonCount": 2,
+      "summonKind": "drone",
+      "phasesInOrder": [
+        {
+          "order": 1,
+          "hpFrom": 50,
+          "hpTo": 31,
+          "typeChange": true
+        },
+        {
+          "order": 2,
+          "hpFrom": 30,
+          "hpTo": 16,
+          "glitchOnPlayer": true,
+          "missChancePct": 25
+        },
+        {
+          "order": 3,
+          "hpFrom": 15,
+          "hpTo": 0,
+          "rage": true,
+          "dmg": 8
+        }
+      ],
+      "weakness": [
+        "Rewrite",
+        "Net on drones"
+      ],
+      "goalTurns": 9,
+      "fieldW": 10,
+      "fieldH": 8,
+      "startX": 1,
+      "startY": 4,
+      "softTurnLimit": true,
+      "summonPositions": [
+        {
+          "x": 9,
+          "y": 2
+        },
+        {
+          "x": 9,
+          "y": 6
+        }
+      ],
+      "polarityNameRu": "Ускоренная полярность",
+      "polarityEveryTurns": 2,
+      "polarityResistPct": 50,
+      "polarityVulnPct": 150,
+      "acceleratedPolarityDamage": 3,
+      "acceleratedPolarityRadius": 1
+    },
+    {
+      "n": 23,
+      "ch": 5,
+      "title": "Внешний контур",
+      "kind": "dialogue",
+      "credits": 70,
+      "cores": 0,
+      "enemies": [],
+      "goalTurns": 0
+    },
+    {
+      "n": 24,
+      "ch": 5,
+      "title": "Зал отражений",
+      "kind": "mirrors",
+      "credits": 150,
+      "cores": 0,
+      "enemies": [
+        {
+          "kind": "clone",
+          "hp": 12,
+          "dmg": 4,
+          "copiesSkill": "Stealth",
+          "x": 6,
+          "y": 2,
+          "range": 1
+        },
+        {
+          "kind": "clone",
+          "hp": 12,
+          "dmg": 4,
+          "copiesSkill": "Stealth",
+          "x": 6,
+          "y": 4,
+          "range": 1
+        },
+        {
+          "kind": "turret",
+          "hp": 10,
+          "dmg": 4,
+          "x": 8,
+          "y": 1,
+          "range": 3,
+          "static": true
+        },
+        {
+          "kind": "turret",
+          "hp": 10,
+          "dmg": 4,
+          "x": 8,
+          "y": 5,
+          "range": 3,
+          "static": true
+        }
+      ],
+      "goal": {
+        "sequence": [
+          "Stealth",
+          "Impulse through turret",
+          "backstab"
+        ],
+        "backstabMultiplier": 2
+      },
+      "goalTurns": 5,
+      "copiesSkill": "Stealth",
+      "fieldW": 8,
+      "fieldH": 6,
+      "startX": 1,
+      "startY": 3,
+      "softTurnLimit": true
+    },
+    {
+      "n": 25,
+      "ch": 5,
+      "title": "финальная головоломка",
+      "kind": "final_puzzle",
+      "credits": 200,
+      "cores": 1,
+      "puzzleTurns": 5,
+      "goal": {
+        "sequence": [
+          "Rewrite shield",
+          "Glitch turret",
+          "Net two enemies",
+          "Erase boss buff"
+        ]
+      },
+      "failEnemies": [
+        {
+          "kind": "turret",
+          "hp": 10,
+          "dmg": 4,
+          "x": 8,
+          "y": 1,
+          "range": 3,
+          "static": true
+        },
+        {
+          "kind": "turret",
+          "hp": 10,
+          "dmg": 4,
+          "x": 8,
+          "y": 5,
+          "range": 3,
+          "static": true
+        },
+        {
+          "kind": "turret",
+          "hp": 10,
+          "dmg": 4,
+          "x": 5,
+          "y": 6,
+          "range": 3,
+          "static": true
+        }
+      ],
+      "goalTurns": 5,
+      "enemies": [
+        {
+          "kind": "страж",
+          "hp": 25,
+          "shield": 12,
+          "dmg": 6,
+          "regen": 3,
+          "x": 7,
+          "y": 3,
+          "range": 1
+        },
+        {
+          "kind": "turret",
+          "hp": 10,
+          "dmg": 4,
+          "x": 8,
+          "y": 1,
+          "range": 3,
+          "static": true
+        },
+        {
+          "kind": "drone",
+          "hp": 6,
+          "dmg": 2,
+          "x": 6,
+          "y": 2,
+          "range": 1
+        },
+        {
+          "kind": "drone",
+          "hp": 6,
+          "dmg": 2,
+          "x": 6,
+          "y": 4,
+          "range": 1
+        }
+      ],
+      "rewriteOffTurns": 2,
+      "rewriteDamageTakenPct": 50,
+      "bossAttackTurns": [
+        2,
+        4
+      ],
+      "turretAttackTurns": [
+        2,
+        4
+      ],
+      "droneAttackTurns": [
+        1,
+        3
+      ],
+      "fieldW": 8,
+      "fieldH": 6,
+      "playerHpStart": 50,
+      "playerHpAfterTurns": [
+        46,
+        40,
+        36,
+        26,
+        26
+      ],
+      "scriptedNoDamageTurn": 5,
+      "startX": 1,
+      "startY": 3,
+      "hardFail": true,
+      "softTurnLimit": false,
+      "failSpawnAtTurn": 6,
+      "failSpawnBeforePlayer": true
+    },
+    {
+      "n": 26,
+      "ch": 5,
+      "title": "Арена",
+      "kind": "survive",
+      "credits": 250,
+      "cores": 1,
+      "surviveTurns": 6,
+      "waves": [
+        {
+          "enemies": [
+            {
+              "kind": "drone",
+              "hp": 6,
+              "dmg": 2,
+              "x": 7,
+              "y": 1,
+              "range": 1
+            },
+            {
+              "kind": "drone",
+              "hp": 6,
+              "dmg": 2,
+              "x": 7,
+              "y": 3,
+              "range": 1
+            },
+            {
+              "kind": "drone",
+              "hp": 6,
+              "dmg": 2,
+              "x": 7,
+              "y": 5,
+              "range": 1
+            }
+          ]
+        },
+        {
+          "enemies": [
+            {
+              "kind": "patrol",
+              "hp": 8,
+              "dmg": 3,
+              "x": 8,
+              "y": 2,
+              "range": 1
+            },
+            {
+              "kind": "patrol",
+              "hp": 8,
+              "dmg": 3,
+              "x": 8,
+              "y": 4,
+              "range": 1
+            },
+            {
+              "kind": "shield",
+              "hp": 14,
+              "shield": 6,
+              "dmg": 3,
+              "x": 8,
+              "y": 3,
+              "range": 1
+            }
+          ]
+        },
+        {
+          "enemies": [
+            {
+              "kind": "clone",
+              "hp": 12,
+              "dmg": 4,
+              "copiesSkill": "Glitch",
+              "x": 7,
+              "y": 2,
+              "range": 1
+            },
+            {
+              "kind": "clone",
+              "hp": 12,
+              "dmg": 4,
+              "copiesSkill": "Glitch",
+              "x": 7,
+              "y": 4,
+              "range": 1
+            }
+          ]
+        }
+      ],
+      "goalTurns": 6,
+      "waveStartTurns": [
+        1,
+        3,
+        5
+      ],
+      "fieldW": 8,
+      "fieldH": 6,
+      "startX": 1,
+      "startY": 3,
+      "softTurnLimit": true,
+      "visionRadius": 3,
+      "visionAngle": 90,
+      "patrols": [
+        {
+          "x": 8,
+          "y": 2,
+          "toX": 6,
+          "toY": 2
+        },
+        {
+          "x": 8,
+          "y": 4,
+          "toX": 6,
+          "toY": 4
+        }
+      ]
+    },
+    {
+      "n": 27,
+      "ch": 5,
+      "title": "Архитектор",
+      "kind": "boss",
+      "credits": 500,
+      "cores": 3,
+      "enemies": [
+        {
+          "kind": "Архитектор",
+          "hp": 60,
+          "dmg": 6,
+          "shield": 12,
+          "x": 8,
+          "y": 4,
+          "range": 1
+        }
+      ],
+      "phases": [
+        {
+          "order": 1,
+          "hpFrom": 60,
+          "hpTo": 41,
+          "shield": 12,
+          "summonCount": 2,
+          "summonKind": "drone",
+          "summonEveryTurns": 2,
+          "summonHp": 8,
+          "summonDmg": 3,
+          "summonMax": 2
+        },
+        {
+          "order": 2,
+          "hpFrom": 40,
+          "hpTo": 21,
+          "erasePlayerBuffsEveryTurns": 2,
+          "dmg": 7
+        },
+        {
+          "order": 3,
+          "hpFrom": 20,
+          "hpTo": 0,
+          "rage": true,
+          "dmg": 9,
+          "doubleAttackEveryOtherTurn": true
+        }
+      ],
+      "weakness": [
+        "Erase shield",
+        "Rewrite",
+        "Net drones",
+        "Glitch in rage"
+      ],
+      "goalTurns": 12,
+      "fieldW": 10,
+      "fieldH": 8,
+      "startX": 1,
+      "startY": 4,
+      "softTurnLimit": true,
+      "summonPositions": [
+        {
+          "x": 9,
+          "y": 2
+        },
+        {
+          "x": 9,
+          "y": 6
+        }
+      ],
+      "summonHp": 8,
+      "summonDmg": 3,
+      "summonMax": 2,
+      "summonEveryTurns": 2,
+      "summonAtBossTurnStart": true
+    },
+    {
+      "n": 28,
+      "ch": 5,
+      "title": "Эпилог",
+      "kind": "epilogue",
+      "credits": 0,
+      "cores": 0,
+      "enemies": [],
+      "noReward": true,
+      "goalTurns": 0
+    }
+  ],
+  "skillCosts": [
+    {
+      "skill": "Impulse",
+      "cost": 2
+    },
+    {
+      "skill": "Stealth",
+      "cost": 3
+    },
+    {
+      "skill": "Intercept",
+      "cost": 0
+    },
+    {
+      "skill": "Rewrite",
+      "cost": 2
+    },
+    {
+      "skill": "Glitch",
+      "cost": 2
+    },
+    {
+      "skill": "Net",
+      "cost": 3
+    },
+    {
+      "skill": "Erase",
+      "cost": 2
+    }
+  ],
+  "skillLevels": [
+    {
+      "skill": "Impulse",
+      "level": 1,
+      "rangeCells": 2,
+      "ignoreCells": 1,
+      "turns": 0,
+      "chancePct": 0,
+      "cooldown": 0,
+      "splashPct": 0,
+      "stealEnergy": 0,
+      "stealCredits": 0,
+      "removeCount": 0,
+      "radius": 2,
+      "manhattan": true,
+      "self": true,
+      "movement": true
+    },
+    {
+      "skill": "Impulse",
+      "level": 2,
+      "rangeCells": 3,
+      "ignoreCells": 2,
+      "turns": 0,
+      "chancePct": 0,
+      "cooldown": 0,
+      "splashPct": 0,
+      "stealEnergy": 0,
+      "stealCredits": 0,
+      "removeCount": 0,
+      "radius": 3,
+      "manhattan": true,
+      "self": true,
+      "movement": true
+    },
+    {
+      "skill": "Impulse",
+      "level": 3,
+      "rangeCells": 4,
+      "ignoreCells": 2,
+      "turns": 0,
+      "chancePct": 0,
+      "cooldown": 0,
+      "splashPct": 0,
+      "stealEnergy": 0,
+      "stealCredits": 0,
+      "removeCount": 0,
+      "radius": 4,
+      "manhattan": true,
+      "self": true,
+      "movement": true
+    },
+    {
+      "skill": "Stealth",
+      "level": 1,
+      "turns": 1,
+      "radius": 0,
+      "manhattan": true,
+      "self": true
+    },
+    {
+      "skill": "Stealth",
+      "level": 2,
+      "turns": 2,
+      "radius": 0,
+      "manhattan": true,
+      "self": true
+    },
+    {
+      "skill": "Stealth",
+      "level": 3,
+      "turns": 3,
+      "radius": 0,
+      "manhattan": true,
+      "self": true
+    },
+    {
+      "skill": "Intercept",
+      "level": 1,
+      "chancePct": 30,
+      "stealEnergy": 1,
+      "stealCredits": 0,
+      "radius": 0,
+      "passive": true,
+      "manhattan": true
+    },
+    {
+      "skill": "Intercept",
+      "level": 2,
+      "chancePct": 40,
+      "stealEnergy": 1,
+      "stealCredits": 0,
+      "radius": 0,
+      "passive": true,
+      "manhattan": true
+    },
+    {
+      "skill": "Intercept",
+      "level": 3,
+      "chancePct": 50,
+      "stealEnergy": 1,
+      "stealCredits": 1,
+      "radius": 0,
+      "passive": true,
+      "manhattan": true
+    },
+    {
+      "skill": "Rewrite",
+      "level": 1,
+      "turns": 2,
+      "cooldown": 4,
+      "radius": 3,
+      "manhattan": true
+    },
+    {
+      "skill": "Rewrite",
+      "level": 2,
+      "turns": 3,
+      "cooldown": 4,
+      "radius": 3,
+      "manhattan": true
+    },
+    {
+      "skill": "Rewrite",
+      "level": 3,
+      "turns": 3,
+      "cooldown": 3,
+      "radius": 3,
+      "manhattan": true
+    },
+    {
+      "skill": "Glitch",
+      "level": 1,
+      "chancePct": 25,
+      "turns": 1,
+      "radius": 2,
+      "manhattan": true
+    },
+    {
+      "skill": "Glitch",
+      "level": 2,
+      "chancePct": 35,
+      "turns": 1,
+      "radius": 2,
+      "manhattan": true
+    },
+    {
+      "skill": "Glitch",
+      "level": 3,
+      "chancePct": 50,
+      "turns": 1,
+      "radius": 2,
+      "manhattan": true
+    },
+    {
+      "skill": "Net",
+      "level": 1,
+      "splashPct": 50,
+      "turns": 2,
+      "radius": 4,
+      "manhattan": true
+    },
+    {
+      "skill": "Net",
+      "level": 2,
+      "splashPct": 65,
+      "turns": 2,
+      "radius": 4,
+      "manhattan": true
+    },
+    {
+      "skill": "Net",
+      "level": 3,
+      "splashPct": 75,
+      "turns": 3,
+      "radius": 4,
+      "manhattan": true
+    },
+    {
+      "skill": "Erase",
+      "level": 1,
+      "removeCount": 1,
+      "radius": 2,
+      "manhattan": true
+    },
+    {
+      "skill": "Erase",
+      "level": 2,
+      "removeCount": 2,
+      "radius": 2,
+      "manhattan": true
+    },
+    {
+      "skill": "Erase",
+      "level": 3,
+      "removeCount": 99,
+      "radius": 2,
+      "manhattan": true
+    }
+  ],
+  "hiddenCores": [
+    {
+      "stage": 7,
+      "condition": "undetected"
+    },
+    {
+      "stage": 15,
+      "condition": "solveIn3NoFail"
+    },
+    {
+      "stage": 20,
+      "condition": "noDamage"
+    }
+  ],
+  "endingCRequiresCores": 21,
+  "endingCRequiresAllSkillsLevel": 3,
+  "interceptPassive": true,
+  "glitchDurationTurns": 1,
+  "backstabMultiplier": 2,
+  "phaseSwitchAt": "endOfRound",
+  "phaseStartsAt": "nextBossTurn",
+  "waveSpawnAt": "startOfTurnBeforePlayer",
+  "playerAction": "oneOfStepAttackSkill",
+  "stepCells": 1,
+  "stepOrthogonal": true,
+  "attackRange": 1,
+  "attackOrthogonal": true,
+  "roundOrder": [
+    "spawns",
+    "player",
+    "enemies",
+    "endDurationsAndBossPhase"
+  ],
+  "softTurnLimits": true,
+  "hardFailStages": [
+    16,
+    25
+  ],
+  "deathRetriesStage": true,
+  "deathPermanentPenalty": false,
+  "hiddenCoreOncePerSave": true,
+  "defaultAttackRange": 1,
+  "turretAttackRange": 3,
+  "turretOrthogonal": true,
+  "patrolChaseCells": 3,
+  "ai": [
+    {
+      "kind": "patrol",
+      "followRoute": true,
+      "chaseIfDetected": true,
+      "chaseCells": 3,
+      "attackRange": 1
+    },
+    {
+      "kind": "drone",
+      "moveTowardPlayer": 1,
+      "attackRange": 1
+    },
+    {
+      "kind": "shield",
+      "moveTowardPlayer": 1,
+      "attackRange": 1,
+      "shieldActive": true
+    },
+    {
+      "kind": "clone",
+      "moveTowardPlayer": 1,
+      "attackRange": 1,
+      "copiesStageSkill": true
+    },
+    {
+      "kind": "turret",
+      "stationary": true,
+      "attackRange": 3,
+      "orthogonalOnly": true
+    }
+  ],
+  "undetectedRequiresNeverEnteredCone": true,
+  "noDamageMeansHpNeverDecreased": true,
+  "interceptL3CreditPerProc": 1,
+  "interceptProcRequiresHpDamage": true,
+  "ownerGaps": [],
+  "skillRadiusManhattan": true,
+  "rewriteRadius": 3,
+  "glitchRadius": 2,
+  "netRadius": 4,
+  "eraseRadius": 2,
+  "stealthRadius": 0,
+  "impulseSelf": true,
+  "interceptPassiveNoTarget": true,
+  "playerStartDamageType": "physical",
+  "playerStartDamageTypeNote": "owner did not name starting type; physical is baseline because basic attack 4 becomes 3 on inversion",
+  "damageTypePhysical": "Ф",
+  "damageTypeEnergy": "Э",
+  "inversionEveryTurns": 3,
+  "inversionDurationTurns": 2,
+  "inversionAttack": 3,
+  "inversionCooldown": 3,
+  "polarityEveryTurns": 2,
+  "polarityResistPct": 50,
+  "polarityVulnPct": 150,
+  "acceleratedPolarityDamage": 3,
+  "acceleratedPolarityRadius": 1,
+  "patrolSpeed": 1,
+  "patrolPauseTurns": 1,
+  "patrolConeRadius": 3,
+  "patrolConeAngle": 90
 }

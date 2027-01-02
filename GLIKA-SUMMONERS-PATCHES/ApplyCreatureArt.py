@@ -62,7 +62,21 @@ factory = replace(factory, "        private static void Limb(", """        priva
             var material = Resources.Load<Material>("GLIKA_Sprite");
             if (material != null) renderer.sharedMaterial = material;
             renderer.flipX = enemy;   // the art looks to the right; enemies must face the player
+            renderer.sortingOrder = 8;
             go.AddComponent<GuardianBillboard>();
+            var shadow = new GameObject("Shadow");
+            shadow.transform.SetParent(root, false);
+            shadow.transform.localPosition = new Vector3(0f, .03f, 0f);
+            shadow.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            shadow.transform.localScale = new Vector3(1.15f, .42f, 1f);
+            var shade = shadow.AddComponent<SpriteRenderer>();
+            var glow = Resources.Load<Texture2D>("Fx/glow");
+            if (glow != null)
+                shade.sprite = Sprite.Create(glow, new Rect(0, 0, glow.width, glow.height), new Vector2(.5f, .5f), glow.width);
+            var spriteMaterial = Resources.Load<Material>("GLIKA_Sprite");
+            if (spriteMaterial != null) shade.sharedMaterial = spriteMaterial;
+            shade.color = new Color(0f, 0f, 0f, .42f);
+            shade.sortingOrder = 2;
         }
 
         private static void Limb(""", "standee methods")
